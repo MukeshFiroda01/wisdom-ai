@@ -24,6 +24,9 @@ def test_no_new_direct_provider_calls():
     offenders = []
     for p in ROOT.rglob("*.py"):
         rel = p.relative_to(ROOT).as_posix()
+        if any(part in {".venv", "venv", "site-packages", "node_modules", ".git"}
+               for part in rel.split("/")):
+            continue
         if rel.startswith(("tests/", ".pytest_cache", "apply_privacy_patch", "wisdom_patch_bundle")) or "/__pycache__/" in rel:
             continue
         if PROVIDER_HOSTS.search(p.read_text(encoding="utf-8", errors="ignore")) and rel not in KNOWN_LEAKS:
