@@ -91,6 +91,33 @@ def _router_post(json=None, timeout=None, **_ignored):
     return _RouterResp(text)
 
 
+class _VisionBlocked(RuntimeError):
+    """Cloud vision refused by the privacy policy (distinct from an ordinary API failure)."""
+
+
+def _router_vision(b64: str, prompt: str, max_tokens: int = 320) -> str:
+    """Ask a vision model about a screenshot via AIRouter.
+
+    Screens are private: cloud vision needs explicit consent and the answer is never kept as
+    training data. Raises _VisionBlocked when the privacy policy blocks it.
+    """
+    import base64 as _b64
+    from backend.providers.router import get_router
+    text = (get_router().generate_with_image(
+        prompt, _b64.b64decode(b64), mime_type="image/jpeg", task_type="vision",
+        temperature=0.05, max_tokens=max_tokens, domain="screen", private=True) or "").strip()
+    if text.startswith("\U0001F512"):
+        raise _VisionBlocked(text)
+    if not text or text.startswith(_ROUTER_FAIL) or text.startswith("I'm unable"):
+        raise RuntimeError("vision model unavailable")
+    return text
+
+
+if "logger" not in globals():     # wisdom_agent.py logged through `logger` but never defined it
+    import logging as _logging
+    logger = _logging.getLogger("wisdom_agent")
+
+
 
 def _load_env_file():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
@@ -487,6 +514,21 @@ def _floating_orb_run_main_thread():
             import httpx as _hx, io as _io
             groq_key = os.getenv("GROQ_API_KEY","")
             if not groq_key: return ""
+            try:
+                from backend.privacy.gateway import external_allowed, note_external_blocked
+                _voice_ok = external_allowed()
+            except Exception:
+                _voice_ok = False            # fail closed: never upload audio if the gateway is missing
+            if not _voice_ok:
+                try:
+                    note_external_blocked()
+                except Exception:
+                    pass
+                if not getattr(_orb_transcribe, "_warned", False):
+                    _orb_transcribe._warned = True
+                    logger.warning("Voice transcription skipped: cloud speech-to-text needs consent "
+                                   "(set CLOUD_CONSENT_DEFAULT=true in .env to allow it, or use local STT)")
+                return ""
             r = _hx.post(
                 "https://api.groq.com/openai/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {groq_key}"},
@@ -4535,9 +4577,8 @@ def vision_act_loop(goal: str, max_steps: int = 5,
     """
     import urllib.request as _ur, json as _j, re as _r
 
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    if not groq_key:
-        return {"success": False, "error": "GROQ_API_KEY not set", "steps": []}
+    if not _llm_ready():
+        return {"success": False, "error": "AI model router unavailable", "steps": []}
     if not PYAUTOGUI_OK:
         return {"success": False, "error": "pyautogui not installed", "steps": []}
 
@@ -4683,27 +4724,12 @@ def vision_act_loop(goal: str, max_steps: int = 5,
             + answer_ctx
         )
 
-        # 2. Call Groq vision
-        payload = _j.dumps({
-            "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-            "messages": [{"role": "user", "content": [
-                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
-                {"type": "text", "text": VISION_PROMPT},
-            ]}],
-            "max_tokens": 320,
-            "temperature": 0.05,
-        }).encode("utf-8")
-
+        # 2. Ask a vision model via AIRouter (screens are private: consent required)
         try:
-            req = _ur.Request(
-                "https://api.groq.com/openai/v1/chat/completions",
-                data=payload,
-                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                method="POST",
-            )
-            with _ur.urlopen(req, timeout=22) as resp:
-                raw_json = _j.loads(resp.read())
-            raw_text = raw_json["choices"][0]["message"]["content"].strip()
+            raw_text = _router_vision(b64, VISION_PROMPT, max_tokens=320)
+        except _VisionBlocked as e:
+            steps_log.append({"step": step_num+1, "error": str(e)})
+            return {"success": False, "error": str(e), "steps": steps_log}
         except Exception as e:
             steps_log.append({"step": step_num+1, "error": f"Vision API: {e}"})
             history_summary.append(f"[API error: {e}]")

@@ -374,3 +374,13 @@
 {"ts": "2026-12-15T10:46:27Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.25, "prompt": "Test DNS rebind"}
 {"ts": "2026-12-15T10:46:27Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.5, "prompt": "Test redirect block"}
 {"ts": "2026-12-15T10:46:27Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 4.0, "prompt": "Explain Python indentation"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "gemini", "model": "gemini-2.0-flash", "score": 2.25, "prompt": "hello gemini"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 1.5, "prompt": "Hello WISDOM"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.25, "prompt": "Bypass check"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "node:kaggle", "model": "qwen2.5-7b-instruct", "score": 3.25, "prompt": "Write binary search in Python"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.5, "prompt": "Explain binary search complexity"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "node:kaggle", "model": "qwen2.5-7b", "score": 1.5, "prompt": "Verify DNS pin"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.5, "prompt": "Prod HTTP check"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.25, "prompt": "Test DNS rebind"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 2.5, "prompt": "Test redirect block"}
+{"ts": "2026-12-15T10:50:42Z", "provider": "groq", "model": "llama-3.3-70b-versatile", "score": 4.0, "prompt": "Explain Python indentation"}
