@@ -1396,6 +1396,7 @@ class AIRouter:
         temperature: float = 0.7,
         max_tokens:  int   = 0,
         domain:      str   = "general",
+        private:     bool  = False,
     ) -> str:
         """
         Generate response from image + text.
@@ -1403,6 +1404,11 @@ class AIRouter:
         Returns text description/analysis of the image.
         """
         max_tok = max_tokens or cfg.providers.max_tokens
+
+        if private and not _privacy.external_allowed():
+            _privacy.note_external_blocked()
+            return ("\U0001F512 Privacy policy (" + _privacy.policy() + ") blocked cloud vision for this "
+                    "private image. Screenshots are never sent to cloud models without consent.")
 
         for candidate in self._select_candidates(task_type, vision=True):
             h_key = candidate.health_key or candidate.provider_name
@@ -1420,13 +1426,14 @@ class AIRouter:
                 if h:
                     h.record_success()
                 # Vision responses are high-quality training data for multimodal learning
-                self.teacher.process(
-                    prompt   = f"[IMAGE ANALYSIS] {prompt}",
-                    response = result.text,
-                    provider = candidate.provider_name,
-                    model    = candidate.model_id,
-                    domain   = domain,
-                )
+                if not private:  # private images (screenshots) are never training data
+                    self.teacher.process(
+                        prompt   = f"[IMAGE ANALYSIS] {prompt}",
+                        response = result.text,
+                        provider = candidate.provider_name,
+                        model    = candidate.model_id,
+                        domain   = domain,
+                    )
                 logger.info(f"Vision response: {candidate.provider_name}/{candidate.model_id}")
                 return result.text
 
