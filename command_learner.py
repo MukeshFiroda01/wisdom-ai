@@ -28,9 +28,32 @@ from monitoring.logger import get_logger
 
 logger = get_logger("sentient.command_learner")
 
-_GROQ_KEY  = os.getenv("GROQ_API_KEY", "")
-_GROQ_URL  = "https://api.groq.com/openai/v1/chat/completions"
-_MODEL     = "llama-3.3-70b-versatile"
+_FAIL = ("\U0001F512", "\U0001F50C", "\u26a0", "All configured providers")
+
+
+def _llm_json(system: str, user: str, max_tokens: int, temperature: float) -> Optional[dict]:
+    """One JSON answer via AIRouter (consent, redaction, self-hosted routing apply).
+
+    Returns None when the router is blocked/unavailable or the answer is not a JSON object.
+    """
+    try:
+        from backend.providers.router import get_router
+        text = get_router().generate(user, task_type="fast", system=system, temperature=temperature,
+                                     max_tokens=max_tokens, domain="general", no_cache=True)
+    except Exception as e:
+        logger.debug(f"LLM error: {e}")
+        return None
+    text = (text or "").strip()
+    if not text or text.startswith(_FAIL):
+        return None
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        data = json.loads(m.group(0))
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -195,8 +218,6 @@ def _classify_command(raw_text: str, context: str = "") -> Optional[dict]:
     Ask the LLM to classify a command into a structured action.
     Returns {action, params, reasoning, is_unknown} or None.
     """
-    if not _GROQ_KEY:
-        return None
 
     system = """You are a command classifier for a Windows AI assistant.
 Convert natural language commands (English, Hindi, Hinglish) into structured actions.
@@ -237,31 +258,7 @@ If the command is completely unrecognisable, set is_unknown=true and action="cha
     if context:
         user_msg += f"\n\n{context}"
 
-    try:
-        import httpx as _hx
-        resp = _hx.post(
-            _GROQ_URL,
-            headers={"Authorization": f"Bearer {_GROQ_KEY}",
-                     "Content-Type": "application/json"},
-            json={
-                "model": _MODEL,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user",   "content": user_msg},
-                ],
-                "max_tokens":  200,
-                "temperature": 0.1,
-                "response_format": {"type": "json_object"},
-            },
-            timeout=10,
-        )
-        if resp.status_code == 200:
-            content = resp.json()["choices"][0]["message"]["content"]
-            data    = json.loads(content)
-            return data
-    except Exception as e:
-        logger.debug(f"Classification API error: {e}")
-    return None
+    return _llm_json(system, user_msg, max_tokens=200, temperature=0.1)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -349,8 +346,6 @@ def _reason_about_unknown(raw_text: str) -> Optional[dict]:
     Ask LLM to reason about what an unknown command probably means.
     Returns {best_action, params, explanation, confidence}.
     """
-    if not _GROQ_KEY:
-        return None
 
     system = """You are helping an AI assistant understand an unusual command.
 The user said something that wasn't recognised. Reason about what they probably want.
@@ -368,29 +363,7 @@ Respond ONLY in JSON:
   "confidence": 0.0-1.0
 }"""
 
-    try:
-        import httpx as _hx
-        resp = _hx.post(
-            _GROQ_URL,
-            headers={"Authorization": f"Bearer {_GROQ_KEY}",
-                     "Content-Type": "application/json"},
-            json={
-                "model": _MODEL,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user",   "content": f"Unknown command: {raw_text}"},
-                ],
-                "max_tokens":  150,
-                "temperature": 0.2,
-                "response_format": {"type": "json_object"},
-            },
-            timeout=10,
-        )
-        if resp.status_code == 200:
-            return json.loads(resp.json()["choices"][0]["message"]["content"])
-    except Exception as e:
-        logger.debug(f"Unknown reasoning error: {e}")
-    return None
+    return _llm_json(system, f"Unknown command: {raw_text}", max_tokens=150, temperature=0.2)
 
 
 def _get_alternative_approach(
@@ -401,38 +374,19 @@ def _get_alternative_approach(
     """
     When the first attempt fails, ask LLM for a different approach.
     """
-    if not _GROQ_KEY:
-        return None
-    try:
-        import httpx as _hx
-        resp = _hx.post(
-            _GROQ_URL,
-            headers={"Authorization": f"Bearer {_GROQ_KEY}",
-                     "Content-Type": "application/json"},
-            json={
-                "model": _MODEL,
-                "messages": [{
-                    "role": "user",
-                    "content": (
-                        f"Command: '{raw_text}'\n"
-                        f"Tried: {failed_action} → Error: {error_msg}\n"
-                        "Suggest a different action to achieve the same goal.\n"
-                        "Respond ONLY in JSON: "
-                        '{"action": "...", "params": {}, "reasoning": "..."}'
-                    ),
-                }],
-                "max_tokens":  120,
-                "temperature": 0.3,
-                "response_format": {"type": "json_object"},
-            },
-            timeout=8,
-        )
-        if resp.status_code == 200:
-            data = json.loads(resp.json()["choices"][0]["message"]["content"])
-            if data.get("action") and data["action"] != failed_action:
-                return data
-    except Exception:
-        pass
+    data = _llm_json(
+        "",
+        (
+            f"Command: '{raw_text}'\n"
+            f"Tried: {failed_action} → Error: {error_msg}\n"
+            "Suggest a different action to achieve the same goal.\n"
+            "Respond ONLY in JSON: "
+            '{"action": "...", "params": {}, "reasoning": "..."}'
+        ),
+        max_tokens=120, temperature=0.3,
+    )
+    if data and data.get("action") and data["action"] != failed_action:
+        return data
     return None
 
 
