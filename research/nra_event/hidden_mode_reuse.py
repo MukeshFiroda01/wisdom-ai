@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import Sequence
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class AffineMode:
@@ -23,50 +25,38 @@ class AffineMode:
         return self.intercept + sum(w * x for w, x in zip(self.weights, values))
 
 
-def _solve(matrix: list[list[float]], rhs: list[float]) -> list[float] | None:
-    """Gaussian elimination with partial pivoting; returns None if singular."""
-    n = len(rhs)
-    a = [row[:] + [rhs[i]] for i, row in enumerate(matrix)]
-    for col in range(n):
-        pivot = max(range(col, n), key=lambda row: abs(a[row][col]))
-        if abs(a[pivot][col]) < 1e-10:
-            return None
-        a[col], a[pivot] = a[pivot], a[col]
-        scale = a[col][col]
-        for j in range(col, n + 1):
-            a[col][j] /= scale
-        for row in range(n):
-            if row == col:
-                continue
-            factor = a[row][col]
-            for j in range(col, n + 1):
-                a[row][j] -= factor * a[col][j]
-    return [a[i][n] for i in range(n)]
-
-
 def fit_affine(examples: Sequence[tuple[Sequence[float], float]]) -> AffineMode | None:
-    """Fit a full-rank affine model by least squares via normal equations."""
+    """Fit a full-rank affine model using SVD-backed least squares.
+
+    Avoids normal equations, which square the design matrix condition number.
+    """
     if not examples:
         return None
     dimensions = len(examples[0][0])
     width = dimensions + 1
     if dimensions < 1 or any(len(x) != dimensions for x, _ in examples):
         return None
-    gram = [[0.0] * width for _ in range(width)]
-    cross = [0.0] * width
+
+    design_rows: list[tuple[float, ...]] = []
+    targets: list[float] = []
     for x, y in examples:
         row = (1.0, *(float(v) for v in x))
-        if not all(isfinite(v) for v in (*row, float(y))):
+        target = float(y)
+        if not all(isfinite(v) for v in (*row, target)):
             return None
-        for i in range(width):
-            cross[i] += row[i] * float(y)
-            for j in range(width):
-                gram[i][j] += row[i] * row[j]
-    solution = _solve(gram, cross)
-    if solution is None:
-        return None
-    return AffineMode(tuple(solution[1:]), solution[0], len(examples))
+        design_rows.append(row)
+        targets.append(target)
 
+    design = np.asarray(design_rows, dtype=np.float64)
+    target_array = np.asarray(targets, dtype=np.float64)
+    coefficients, _, rank, _ = np.linalg.lstsq(design, target_array, rcond=None)
+    if rank < width:
+        return None
+    return AffineMode(
+        weights=tuple(float(value) for value in coefficients[1:]),
+        intercept=float(coefficients[0]),
+        observations=len(examples),
+    )
 
 class HiddenModeLibrary:
     """Prediction-first model library with quarantine and recurrence reuse.
