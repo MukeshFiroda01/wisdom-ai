@@ -83,3 +83,5 @@ jobs:
 
       - name: Benchmark example-to-program induction and held-out generalization
         run: python -m research.nra_event.benchmark_program_induction --tasks 100 --train-examples 6
+      - name: Benchmark reusable primitive library on held-out programs
+        run: python -m research.nra_event.benchmark_program_library --train-tasks 60 --held-out-tasks 40
