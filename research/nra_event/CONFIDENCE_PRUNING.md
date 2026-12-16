@@ -37,3 +37,12 @@ The dedicated NRA workflow tests multiple graph sizes, degrees and thresholds,
 then benchmarks full inference plus filtering against thresholded traversal.
 No result is claimed until CI completes. Even if it wins, the optimization is
 caller-specific: it trades away below-threshold results by explicit request.
+
+## Operational caveat
+
+The prototype intentionally skips some calls to `KnowledgeBase.query`. Those
+calls normally update the KB's LRU recency order. Therefore, even with identical
+returned inference results, it does **not** preserve future eviction behavior.
+The benchmark measures inference output and work, not LRU-state equivalence.
+It is not a drop-in production replacement unless the KB's cache-touch policy
+is redesigned or equivalent touches are preserved.
