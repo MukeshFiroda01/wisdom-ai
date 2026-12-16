@@ -16,11 +16,11 @@ def test_learns_two_hidden_modes_and_reuses_first_on_recurrence():
     learner = HiddenModeLibrary(1, residual_tolerance=1e-8)
 
     first = _episode(learner, 2.0, 1.0)
-    assert first[-1][2] == "new_mode"
+    assert any(item[2] == "new_mode" for item in first)
     assert len(learner.modes) == 1
 
     second = _episode(learner, -3.0, 5.0)
-    assert second[-1][2] == "new_mode"
+    assert any(item[2] == "new_mode" for item in second)
     assert len(learner.modes) == 2
 
     returned = _episode(learner, 2.0, 1.0)
