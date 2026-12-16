@@ -85,3 +85,46 @@ The adjacency cache also does not reproduce the original query() LRU touch
 order; exact inferred outputs and stale-eviction filtering are tested, but
 full behavioural equivalence is not. Do not integrate it as a transparent
 replacement. No process RSS, energy, or dynamic graph-update cost is measured.
+
+## Compact CSR-like adjacency results (commit 80c5f16)
+
+The compact representation stores node offsets, target IDs, and confidence
+values in NumPy arrays. The benchmark verifies exact inferred-output
+equivalence against `KnowledgeBase.infer()` before timing. It does not update
+the production KB and does not reproduce `query()` LRU side effects; this is
+an isolated read-only traversal comparison, not a drop-in implementation.
+
+Representative 100-query batches from the dedicated CI run:
+
+| Nodes | Degree | Numeric array payload | Build (ms) | Baseline batch (ms) | Compact batch (ms) | Total incl. build (ms) | Amortized speedup |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 256 | 2 | 8.2 KB | 0.462 | 1.988 | 1.550 | 2.011 | 0.99x |
+| 256 | 8 | 26.6 KB | 1.039 | 10.684 | 7.633 | 8.672 | 1.23x |
+| 1,024 | 2 | 32.8 KB | 1.366 | 1.496 | 1.146 | 2.512 | 0.60x |
+| 1,024 | 8 | 106.5 KB | 3.160 | 11.833 | 7.863 | 11.023 | 1.07x |
+| 4,096 | 2 | 131.1 KB | 7.008 | 1.508 | 1.147 | 8.155 | 0.19x |
+| 4,096 | 8 | 426.0 KB | 25.500 | 12.719 | 7.860 | 33.359 | 0.38x |
+
+The compact traversal is about 1.3–1.6x faster in steady state in these
+representative cases, but construction cost dominates at 4,096 nodes and
+degree-2 at 1,024 nodes. It amortizes only narrowly at 256 nodes/degree-8 and
+1,024 nodes/degree-8 in this 100-query sweep. The 256-node/degree-2 result is
+approximately break-even. A 256-node/degree-2 one-query build measurement was
+a large outlier (34.5 ms), so do not use that individual build sample to infer
+normal construction cost.
+
+The reported payload is only `indptr + targets + confidences` NumPy array
+bytes. It excludes the Python node-name list/dictionary, fact-ID references,
+fact objects, allocator overhead, and process RSS. The compact cache still
+retains one fact-ID reference per edge. No total-memory or energy advantage
+has been established.
+
+## Decision
+
+Do not integrate either object adjacency or compact adjacency into production
+inference yet. The compact form is a better candidate for a future
+high-reuse, mostly-static graph path, but it needs (1) end-to-end memory/RSS
+measurement, (2) incremental update and invalidation costs, (3) a deliberate
+LRU/access-order policy, and (4) validation on an exported representative
+WISDOM graph. For the current small, disconnected seed KB, these synthetic
+graph results do not justify a production change.
