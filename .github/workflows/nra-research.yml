@@ -62,6 +62,7 @@ jobs:
           tests/research/test_nra_event_stability_sparse_affine.py
           tests/research/test_nra_event_contextual_sparse_affine.py
           tests/research/test_nra_event_predictive_state_updates.py
+          tests/research/test_nra_event_noncommutative_transforms.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -129,5 +130,7 @@ jobs:
 
       - name: Compare replay, incremental, memoized and predictive state updates
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
+      - name: Benchmark non-commutative compact transformation representations
+        run: python -m research.nra_event.benchmark_noncommutative_transforms --moduli 5 11 23 --lengths 32 128 512 --repeats 5
       - name: Benchmark sparse-observation predictive updates
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
