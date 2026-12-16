@@ -50,12 +50,15 @@ def infer_thresholded(
                             "_raw_confidence": new_confidence,
                         }
                 if obj not in visited:
+                    # Preserve the baseline BFS visited semantics even when
+                    # expansion is pruned; a later alternate path must not
+                    # revisit a node that the full algorithm marked visited.
+                    visited.add(obj)
                     # Every future edge has confidence <= 1 and incurs the
                     # same decay. Therefore this is an upper bound for the
                     # next hop and all descendants.
                     best_next = round(new_confidence * kb._DECAY_PER_HOP, 3)
                     if hop < limit and best_next >= min_result_confidence:
-                        visited.add(obj)
                         next_frontier.append((obj, new_confidence, path + [obj]))
                     else:
                         pruned_paths += 1
