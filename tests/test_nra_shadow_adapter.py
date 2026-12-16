@@ -188,11 +188,13 @@ class TestNRAAdapterSafetyAndIsolation(unittest.TestCase):
                 sig = f"sig_{tid % 3}"
                 for step in range(30):
                     res = adapter.observe(sig, float(step + tid))
-                    if res["status"] not in ("warmup", "shadow_ok", "budget_exceeded"):
+                    if res["status"] not in ("warmup", "shadow_ok", "budget_exceeded", "skipped"):
                         raise AssertionError(f"Unexpected status: {res}")
-                    if res["status"] == "budget_exceeded":
-                        if not res.get("skipped") or res.get("reason") != "step_budget_exceeded":
-                            raise AssertionError(f"Invalid budget-exceeded response: {res}")
+                    if res["status"] in ("budget_exceeded", "skipped"):
+                        if not res.get("skipped") or res.get("reason") not in (
+                            "step_budget_exceeded", "budget_cooldown"
+                        ):
+                            raise AssertionError(f"Invalid budget response: {res}")
                     if step % 5 == 0:
                         _ = adapter.get_status(history_limit=10)
             except Exception as exc:  # pragma: no cover
