@@ -24,3 +24,14 @@ index consumes additional memory. End-to-end performance must include build
 and update costs and measure RSS, not just tracemalloc. Production integration
 also needs a reliable store/update/delete event contract; LRU eviction is not
 a semantic deletion because evicted facts remain persisted.
+
+
+## Benchmark interpretation update
+
+The benchmark now reports an estimated break-even call count and amortized
+incremental cost per call at 1, 2, 5, 10, and 50 repeated candidate queries.
+It also reports currently live Python-traced allocations after index
+construction. These are still not process RSS, and the benchmark does not yet
+measure sustained insertion/update throughput or production event-hook costs.
+Treat break-even as a rough estimate from median timings, not a deployment
+guarantee.
