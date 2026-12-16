@@ -1,4 +1,4 @@
-from research.nra_event.program_library import expand_program, learn_library
+from research.nra_event.program_library import compress_program, expand_program, learn_library
 
 
 def test_discovers_repeated_subprogram_and_preserves_exact_execution():
@@ -47,3 +47,17 @@ def test_validation():
         learn_library([], min_frequency=1)
     with pytest.raises(ValueError):
         learn_library([], max_primitive_length=1)
+
+
+
+def test_learned_library_compresses_held_out_programs_without_changing_meaning():
+    training = [
+        ("reverse", "add_one", "negate", "sort"),
+        ("reverse", "add_one", "negate", "unique"),
+        ("reverse", "add_one", "negate", "keep_even"),
+    ]
+    result = learn_library(training, min_frequency=3, max_primitive_length=3)
+    held_out = ("reverse", "add_one", "negate", "keep_odd")
+    encoded = compress_program(held_out, result.library)
+    assert encoded == ("learned_1", "keep_odd")
+    assert expand_program(encoded, result.library) == held_out
