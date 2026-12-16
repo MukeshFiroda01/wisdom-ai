@@ -138,3 +138,5 @@ jobs:
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
       - name: Benchmark black-box modular affine generator discovery
         run: python -m research.nra_event.benchmark_affine_transform_discovery --tasks 100 --modulus 31
+      - name: Compare exhaustive, adaptive, and generator-table identity discovery
+        run: python -m research.nra_event.benchmark_transformation_identity_discovery --tasks 30 --states 17 --max-length 5
