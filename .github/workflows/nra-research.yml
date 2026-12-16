@@ -64,3 +64,5 @@ jobs:
 
       - name: Benchmark cached adjacency for transitive KB inference
         run: python -m research.nra_event.benchmark_kb_graph_inference --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
+      - name: Benchmark compact CSR-like adjacency for transitive KB inference
+        run: python -m research.nra_event.benchmark_kb_graph_inference --compact --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
