@@ -12,7 +12,7 @@ from research.nra_event.noisy_sparse_affine_discovery import (
 )
 
 
-def run(tasks: int = 12, seed: int = 20261217) -> dict:
+def run(tasks: int = 100, seed: int = 20261217) -> dict:
     rng = np.random.default_rng(seed)
     records = []
     for correlation in (0.0, 0.9, 0.99):
@@ -97,7 +97,7 @@ def run(tasks: int = 12, seed: int = 20261217) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tasks", type=int, default=12)
+    parser.add_argument("--tasks", type=int, default=100)
     parser.add_argument("--seed", type=int, default=20261217)
     args = parser.parse_args()
     print(json.dumps(run(args.tasks, args.seed), indent=2))
