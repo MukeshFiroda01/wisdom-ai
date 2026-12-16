@@ -25,9 +25,12 @@ def test_discovers_hidden_three_state_event_machine():
 
 
 def test_generalizes_to_longer_held_out_sequences():
-    traces = []
-    for events in ((0,), (1,), (0, 0), (0, 1), (1, 0), (1, 1)):
-        traces.append((events, _cycle_three(events)))
+    from itertools import product
+
+    traces = [
+        (events, _cycle_three(events))
+        for events in product((0, 1), repeat=4)
+    ]
     machine = discover_stateful_primitive(traces)
     assert machine is not None
     held_out = (1, 0, 1, 1, 0, 0, 1, 0)
