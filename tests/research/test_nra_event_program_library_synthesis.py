@@ -31,3 +31,13 @@ def test_library_synthesizer_handles_identity():
     result = synthesize_with_library([([1, 2], [1, 2])], {}, max_depth=0)
     assert result.program == ()
     assert result.expanded_operator_count == 0
+
+
+
+def test_library_synthesizer_rejects_cyclic_or_unknown_library_definitions():
+    import pytest
+
+    with pytest.raises(ValueError, match="cyclic"):
+        synthesize_with_library([([1], [1])], {"a": ("b",), "b": ("a",)})
+    with pytest.raises(ValueError, match="unknown operator"):
+        synthesize_with_library([([1], [1])], {"a": ("not_an_operator",)})
