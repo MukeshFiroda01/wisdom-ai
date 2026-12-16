@@ -60,3 +60,12 @@ positive result would justify testing nonlinear, coupled, stochastic, and
 partially observed systems. A negative result would still narrow the search:
 ordinary incremental state maintenance may explain the apparent gain without
 requiring a new NRA primitive.
+
+
+## Sparse observation scheduling experiment
+
+- Added a separate baseline that predicts every event but reads/corrects against observations only at fixed intervals (1, 5, 10, 25, 50 steps).
+- The benchmark sweeps correction thresholds and reports prediction RMSE, transition evaluations, observation checks, correction count and retained state count.
+- Scheduled checks occur at indices k-1, 2k-1, etc.; a trailing partial interval is not force-checked. This makes observation-read counts explicit.
+- The benchmark does not measure physical sensor activation, communication energy, or wall-clock savings. It is a synthetic diagonal affine process, so no architecture-level novelty or energy claim follows.
+- CI is pending.

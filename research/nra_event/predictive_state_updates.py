@@ -180,6 +180,48 @@ def predictive_updates_with_correction(
     )
 
 
+
+def predictive_updates_with_sparse_observations(
+    events: FloatArray,
+    initial_state: FloatArray,
+    transition: DiagonalTransition,
+    observations: FloatArray,
+    correction_threshold: float,
+    observation_stride: int,
+) -> UpdateRun:
+    """Predict every event, but inspect observations only at scheduled steps.
+
+    A stride of k checks indices k-1, 2k-1, ... . A trailing partial interval
+    is not force-checked. Unscheduled observation rows are never read.
+    """
+    events, state = _validated_sequence(events, initial_state)
+    observations = np.asarray(observations, dtype=np.float64)
+    if transition.dimensions != state.size or observations.shape != events.shape:
+        raise ValueError("transition and observation dimensions must match events")
+    if not np.all(np.isfinite(observations)):
+        raise ValueError("observations must be finite")
+    if correction_threshold < 0 or not np.isfinite(correction_threshold):
+        raise ValueError("correction_threshold must be finite and non-negative")
+    if not isinstance(observation_stride, (int, np.integer)) or observation_stride < 1:
+        raise ValueError("observation_stride must be a positive integer")
+    output = np.empty_like(observations)
+    checks = corrections = 0
+    for index, event in enumerate(events):
+        state = transition.step(state, event)
+        if (index + 1) % observation_stride == 0:
+            checks += 1
+            if np.linalg.norm(observations[index] - state) > correction_threshold:
+                state = observations[index].copy()
+                corrections += 1
+        output[index] = state
+    return UpdateRun(
+        output,
+        events.shape[0],
+        observation_checks=checks,
+        corrections=corrections,
+        retained_state_count=1,
+    )
+
 def root_mean_squared_error(predicted: FloatArray, actual: FloatArray) -> float:
     predicted = np.asarray(predicted, dtype=np.float64)
     actual = np.asarray(actual, dtype=np.float64)

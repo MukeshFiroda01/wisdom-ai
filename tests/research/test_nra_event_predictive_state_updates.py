@@ -8,6 +8,7 @@ from research.nra_event.predictive_state_updates import (
     fit_diagonal_transition,
     memoize_prefix_states,
     predictive_updates_with_correction,
+    predictive_updates_with_sparse_observations,
     replay_every_prefix,
     root_mean_squared_error,
     update_incrementally,
@@ -92,3 +93,46 @@ def test_predictive_state_benchmark_smoke_and_oracle_reference():
     assert result["tasks"] == 1
     assert result["mean_rmse"]["oracle_incremental_after_change"] < 1e-10
     assert result["mean_transition_evaluations_per_task"]["predictive_correction"] == 30
+
+
+def test_sparse_observation_schedule_checks_only_scheduled_steps():
+    events = np.ones((11, 1))
+    observations = np.full((11, 1), 100.0)
+    transition = DiagonalTransition(np.array([1.0]), np.array([0.0]), np.zeros(1))
+    result = predictive_updates_with_sparse_observations(
+        events, np.zeros(1), transition, observations,
+        correction_threshold=0.1, observation_stride=5,
+    )
+    assert result.observation_checks == 2
+    assert result.corrections == 2
+    np.testing.assert_allclose(result.states[[0, 1, 2, 3, 4], 0], [0, 0, 0, 0, 100])
+    np.testing.assert_allclose(result.states[[5, 6, 7, 8, 9], 0], [100, 100, 100, 100, 100])
+    assert result.states[10, 0] == 100
+
+
+def test_sparse_observation_stride_one_matches_per_step_correction():
+    rng = np.random.default_rng(71)
+    events = rng.normal(size=(17, 3))
+    transition = DiagonalTransition(
+        np.full(3, 0.8), np.full(3, 0.2), np.zeros(3)
+    )
+    initial = np.zeros(3)
+    observations = rng.normal(size=(17, 3))
+    dense = predictive_updates_with_correction(
+        events, initial, transition, observations, 0.25
+    )
+    sparse = predictive_updates_with_sparse_observations(
+        events, initial, transition, observations, 0.25, 1
+    )
+    np.testing.assert_allclose(sparse.states, dense.states)
+    assert sparse.observation_checks == dense.observation_checks
+    assert sparse.corrections == dense.corrections
+
+
+@pytest.mark.parametrize("stride", [0, -1, 1.5, True])
+def test_sparse_observation_rejects_invalid_stride(stride):
+    transition = DiagonalTransition(np.ones(1), np.ones(1), np.zeros(1))
+    with pytest.raises(ValueError):
+        predictive_updates_with_sparse_observations(
+            np.ones((3, 1)), np.zeros(1), transition, np.zeros((3, 1)), 0.1, stride
+        )

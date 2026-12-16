@@ -129,3 +129,5 @@ jobs:
 
       - name: Compare replay, incremental, memoized and predictive state updates
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
+      - name: Benchmark sparse-observation predictive updates
+        run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180

@@ -11,6 +11,7 @@ from research.nra_event.predictive_state_updates import (
     fit_diagonal_transition,
     memoize_prefix_states,
     predictive_updates_with_correction,
+    predictive_updates_with_sparse_observations,
     replay_every_prefix,
     root_mean_squared_error,
     update_incrementally,
@@ -51,6 +52,7 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
     if tasks < 1 or dimensions < 1 or train_steps < 10 or test_steps < 1:
         raise ValueError("tasks/dimensions/test_steps must be positive and training sufficiently long")
     thresholds = (0.05, 0.15, 0.35)
+    observation_strides = (1, 5, 10, 25, 50)
     rows = []
     for task in range(tasks):
         (train_events, train_states, test_events, truth, observations,
@@ -95,6 +97,7 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
                 "transition_evaluations": test_steps,
             },
             "predictive_correction": [],
+            "sparse_observation_correction": [],
         }
         for threshold in thresholds:
             predictive = predictive_updates_with_correction(
@@ -108,6 +111,20 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
                 "corrections": predictive.corrections,
                 "retained_state_count": predictive.retained_state_count,
             })
+        for stride in observation_strides:
+            for threshold in thresholds:
+                sparse = predictive_updates_with_sparse_observations(
+                    test_events, initial, learned, observations, threshold, stride
+                )
+                row["sparse_observation_correction"].append({
+                    "observation_stride": stride,
+                    "threshold": threshold,
+                    "rmse": root_mean_squared_error(sparse.states, truth),
+                    "transition_evaluations": sparse.transition_evaluations,
+                    "observation_checks": sparse.observation_checks,
+                    "corrections": sparse.corrections,
+                    "retained_state_count": sparse.retained_state_count,
+                })
         rows.append(row)
 
     def avg(path):
@@ -140,6 +157,21 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
                 for threshold in thresholds
             },
         },
+        "sparse_observation_mean_rmse": {
+            str(stride): {
+                str(threshold): float(np.mean([
+                    next(item["rmse"] for item in row["sparse_observation_correction"]
+                         if item["observation_stride"] == stride and item["threshold"] == threshold)
+                    for row in rows
+                ]))
+                for threshold in thresholds
+            }
+            for stride in observation_strides
+        },
+        "mean_observation_checks_per_task": {
+            str(stride): int(np.floor(test_steps / stride))
+            for stride in observation_strides
+        },
         "mean_transition_evaluations_per_task": {
             "full_replay": avg(["full_replay", "transition_evaluations"]),
             "learned_incremental": avg(["learned_incremental", "transition_evaluations"]),
@@ -150,13 +182,14 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
             "Replay repeats every prefix and is intentionally quadratic.",
             "Incremental update is the fair computational baseline for a known transition.",
             "Prefix memoization has the same append arithmetic as incremental update but retains O(Td) state.",
-            "Predictive correction pays for an observation check at every step; corrections do not make it cheaper than incremental updates here.",
+            "Per-step predictive correction checks every observation; sparse schedules reduce observation reads but may increase drift error.",
+            "Sparse observation checks are counted separately from transition evaluations; sensor generation/communication energy is not measured.",
             "The post-change oracle knows the new transition and is a lower-bound reference, not a learned method.",
         ],
         "limitations": [
             "Synthetic diagonal affine dynamics only.",
             "A single abrupt transition change; no high-dimensional nonlinear dynamics.",
-            "Observation checks are assumed available at every step and their sensor-generation cost is not measured.",
+            "Sparse schedules inspect only selected rows, but the benchmark does not measure physical sensor activation or communication energy.",
             "Transition evaluations are algorithmic counts, not wall-clock latency, energy, or hardware FLOPs.",
         ],
         "tasks_detail": rows,
