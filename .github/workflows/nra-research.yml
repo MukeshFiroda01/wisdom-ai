@@ -54,7 +54,7 @@ jobs:
           tests/research/test_nra_event_behavioral_primitives.py
           tests/research/test_nra_event_stateful_primitives.py
           tests/research/test_nra_event_stateful_composition.py
-          tests/research/test_nra_event_hybrid_primitives.py
+          tests/research/test_nra_event_hybrid_primitives.py\n          tests/research/test_nra_event_hidden_mode_reuse.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
