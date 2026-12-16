@@ -64,3 +64,18 @@ class RelationCompositionLearner:
 
     def predict(self, first_relation: str, second_relation: str) -> CompositionRule | None:
         return self.rules.get((first_relation, second_relation))
+
+    def predict_triple(
+        self,
+        first_edge: tuple[str, str, str],
+        second_edge: tuple[str, str, str],
+    ) -> Triple | None:
+        """Predict the composed endpoint relation for a connected two-edge path."""
+        subject, first_relation, middle = first_edge
+        middle_subject, second_relation, target = second_edge
+        if middle != middle_subject:
+            return None
+        rule = self.predict(first_relation, second_relation)
+        if rule is None:
+            return None
+        return (subject, rule.predicted_relation, target)
