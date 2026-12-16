@@ -37,7 +37,7 @@ class EventGraph:
                 old = row.get(dst, 0.0)
                 row[dst] = old + self.rate * (1.0 - old)
 
-    def predict(self, active: Iterable[int], threshold: float = 0.5) -> set[int]:
+    def predict(self, active: Iterable[int], threshold: float = 0.2) -> set[int]:
         votes: dict[int, float] = defaultdict(float)
         for src in set(active):
             for dst, weight in self.out.get(src, {}).items():
@@ -62,7 +62,7 @@ class DenseReference:
                 old = self.weights[src][dst]
                 self.weights[src][dst] = old + rate * (1.0 - old)
 
-    def predict(self, active: Iterable[int], threshold: float = 0.5) -> set[int]:
+    def predict(self, active: Iterable[int], threshold: float = 0.2) -> set[int]:
         active_set, result = set(active), set()
         for dst in range(self.n):
             score = 0.0
