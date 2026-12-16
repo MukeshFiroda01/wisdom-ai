@@ -1408,7 +1408,8 @@ class AIRouter:
         if private and not _privacy.external_allowed():
             _privacy.note_external_blocked()
             return ("\U0001F512 Privacy policy (" + _privacy.policy() + ") blocked cloud vision for this "
-                    "private image. Screenshots are never sent to cloud models without consent.")
+                    "private image. Allow cloud models first (web app: click the 'Local only' pill; "
+                    "desktop agent: set CLOUD_CONSENT_DEFAULT=true in .env), or use a local vision model.")
 
         for candidate in self._select_candidates(task_type, vision=True):
             h_key = candidate.health_key or candidate.provider_name

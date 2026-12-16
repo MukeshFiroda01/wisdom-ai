@@ -114,6 +114,7 @@ def _vision_analyze(image_b64: str, question: str) -> str:
             task_type="vision",
             temperature=0.4,
             max_tokens=1024,
+            private=True,
         )
         if text and not text.startswith("I'm unable to process images"):
             return text.strip()

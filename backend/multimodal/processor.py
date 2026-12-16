@@ -42,6 +42,7 @@ from backend.providers.router import get_router
 from monitoring.logger import get_logger
 
 logger = get_logger("sentient.multimodal")
+_VISION_FAIL = ("\U0001F512", "\U0001F50C", "\u26a0", "I'm unable")  # blocked/failed replies
 
 
 class ContentType(str, Enum):
@@ -99,7 +100,12 @@ class MultimodalProcessor:
                 image_bytes = image_bytes,
                 mime_type   = mime_type,
                 task_type   = "vision",
+                private     = True,        # user images: consent required, never training data
             )
+            if (description or "").startswith(_VISION_FAIL):   # blocked / unavailable is an error, not a description
+                return ProcessedContent(
+                    content_type=ContentType.IMAGE, text="", original="image",
+                    success=False, error=description)
             logger.info(f"Image processed: {len(image_bytes)} bytes → {len(description)} chars")
             return ProcessedContent(
                 content_type = ContentType.IMAGE,
@@ -238,6 +244,13 @@ class MultimodalProcessor:
         Supported: mp3, mp4, wav, webm, ogg, flac
         """
         import os
+        from backend.privacy import gateway as _privacy
+        if not _privacy.external_allowed():
+            _privacy.note_external_blocked()
+            return ProcessedContent(
+                content_type=ContentType.AUDIO, text="", original=filename, success=False,
+                error="Privacy policy blocked cloud transcription (audio cannot be redacted). "
+                      "Allow cloud models or use local speech-to-text.")
         api_key = os.getenv("GROQ_API_KEY", "")
         if not api_key:
             return ProcessedContent(

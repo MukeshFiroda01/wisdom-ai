@@ -628,6 +628,7 @@ async def edit_background(req: BackgroundEditRequest):
                 task_type="vision",
                 temperature=0.1,
                 max_tokens=120,
+                private=True,
             )
             m = re.search(r"\{.*\}", raw or "", re.DOTALL)
             if m:

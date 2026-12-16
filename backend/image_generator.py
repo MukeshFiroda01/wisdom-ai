@@ -498,6 +498,7 @@ def generate_edit_mask(image_b64: str, instruction: str) -> Optional[str]:
             task_type="vision",
             temperature=0.1,
             max_tokens=120,
+            private=True,
         )
         m = re.search(r"\{.*\}", raw or "", re.DOTALL)
         if m:
