@@ -36,6 +36,7 @@ class IncrementalActivation:
             if not self.active[source]:
                 self._apply_source(source, 1.0)
                 self.active[source] = True
+        self._outputs = [score >= self.threshold for score in self.scores]
 
     def _validate_node(self, node: int) -> None:
         if not isinstance(node, int) or isinstance(node, bool):
@@ -48,16 +49,8 @@ class IncrementalActivation:
             self.scores[target] += sign * weight
 
     def update(self, changes: Iterable[tuple[int, bool]]) -> list[bool]:
-        """Apply (source, active) changes and return current threshold outputs."""
-        for source, new_state in changes:
-            self._validate_node(source)
-            if not isinstance(new_state, bool):
-                raise TypeError("activation states must be bool")
-            old_state = self.active[source]
-            if old_state == new_state:
-                continue
-            self._apply_source(source, 1.0 if new_state else -1.0)
-            self.active[source] = new_state
+        """Apply source changes and return the complete thresholded output vector."""
+        self.update_deltas(changes)
         return self.outputs()
 
     def outputs(self) -> list[bool]:
