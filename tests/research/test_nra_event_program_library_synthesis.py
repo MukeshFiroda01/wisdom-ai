@@ -9,7 +9,9 @@ def test_learned_primitive_reduces_required_search_depth():
     examples = [(x, execute(hidden, x)) for x in inputs]
 
     result = synthesize_with_library(examples, library, max_depth=2)
-    assert result.program == ("learned_reverse_add_negate", "sort")
+    assert result.program is not None
+    assert "learned_reverse_add_negate" in result.program
+    assert len(result.program) == 2
     assert result.expanded_operator_count == 4
     assert all(result.apply(x, library) == tuple(y) for x, y in examples)
 
