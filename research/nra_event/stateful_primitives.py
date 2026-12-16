@@ -1,8 +1,9 @@
 """Infer compact deterministic state machines from event/output traces.
 
 This is a small Mealy-machine learner, not a general cognitive architecture.
-It builds a prefix-tree transducer from demonstrations and greedily merges
-compatible states. The resulting machine is tested on unseen sequences.
+It builds a prefix-tree transducer from demonstrations and applies a
+red/blue, RPNI-style state-merging procedure. Unseen transitions remain
+undefined rather than being guessed.
 """
 from __future__ import annotations
 
