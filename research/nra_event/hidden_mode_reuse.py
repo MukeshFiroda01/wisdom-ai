@@ -68,11 +68,6 @@ def fit_affine(examples: Sequence[tuple[Sequence[float], float]]) -> AffineMode 
     return AffineMode(tuple(solution[1:]), solution[0], len(examples))
 
 
-@dataclass
-class _Candidate:
-    examples: list[tuple[tuple[float, ...], float]]
-
-
 class HiddenModeLibrary:
     """Prediction-first model library with quarantine and recurrence reuse.
 
@@ -161,4 +156,4 @@ class HiddenModeLibrary:
         self.admission_count += 1
         self.last_mode = new_index
         self.quarantine.clear()
-        return candidate.predict(x), new_index, "new_mode"
+        return pre_prediction, new_index, "new_mode"
