@@ -65,3 +65,17 @@ def test_compact_adjacency_matches_kb_infer_and_reports_compact_payload():
     assert result["numeric_array_payload_bytes"] > 0
     assert result["edges"] == 48 * 3
     assert result["compact_build_plus_query_ms"] >= result["compact_query_batch_ms"]
+
+def test_compact_cache_build_preserves_lru_and_skips_evicted_facts():
+    baseline = make_graph_kb(64, 4)
+    candidate = make_graph_kb(64, 4)
+    initial_order = list(candidate._facts)
+    compact = build_compact_adjacency(candidate)
+    assert list(candidate._facts) == initial_order
+
+    baseline._evict_lru()
+    candidate._evict_lru()
+    expected = baseline.infer("node_0", "is_a", 4)
+    actual = compact_adjacency_infer(compact, "node_0", 4, kb=candidate)
+    assert actual == expected
+
