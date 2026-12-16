@@ -11,12 +11,12 @@ def _cycle_three(events):
 
 
 def test_discovers_hidden_three_state_event_machine():
-    traces = []
-    for first in (0, 1):
-        for second in (0, 1):
-            for third in (0, 1):
-                events = (first, second, third)
-                traces.append((events, _cycle_three(events)))
+    from itertools import product
+
+    traces = [
+        (events, _cycle_three(events))
+        for events in product((0, 1), repeat=5)
+    ]
     machine = discover_stateful_primitive(traces)
     assert machine is not None
     assert machine.state_count == 3
