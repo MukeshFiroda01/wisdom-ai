@@ -37,6 +37,7 @@ jobs:
           tests/research/test_nra_event_relation_composition.py
           tests/research/test_nra_event_kernel_benchmarks.py
           tests/research/test_nra_event_incremental_activation.py
+          tests/research/test_nra_event_activation_backends.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
