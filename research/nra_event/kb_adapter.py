@@ -38,9 +38,9 @@ class EventIndexedKB:
                 self._by_subject_predicate.pop(key, None)
 
     def infer(self, subject: str, predicate: str, max_hops: int = 4) -> list[dict]:
-        # Match KnowledgeBase.infer/query semantics, including its candidate-set
-        # construction. Iterating the overlay's tuple index directly can change
-        # tie ordering because Python set iteration depends on set construction.
+        # Preserve the existing KB's query order: candidates are first formed
+        # from the subject index, intersected with the predicate index, then
+        # sorted by fact confidence. Stable sorting preserves tie behavior.
         p = predicate.strip().lower().replace(" ", "_")
         if p not in self.kb.TRANSITIVE_PREDICATES:
             return []
@@ -53,11 +53,13 @@ class EventIndexedKB:
             for node, conf, path in frontier:
                 candidates = set(self.kb._by_subject.get(node, set()))
                 candidates.intersection_update(self.kb._by_predicate.get(p, set()))
-                for fid in candidates:
-                    fact = self.kb._facts.get(fid)
-                    if fact is None or fact.confidence < 0.3:
-                        continue
-                    self.edge_visits += 1
+                facts = [
+                    self.kb._facts[fid]
+                    for fid in candidates
+                    if fid in self.kb._facts and self.kb._facts[fid].confidence >= 0.3
+                ]
+                facts.sort(key=lambda fact: fact.confidence, reverse=True)
+                for fact in facts:
                     obj = fact.obj
                     new_conf = conf * fact.confidence * self.kb._DECAY_PER_HOP
                     if obj not in derived or new_conf > derived[obj]["confidence"]:
