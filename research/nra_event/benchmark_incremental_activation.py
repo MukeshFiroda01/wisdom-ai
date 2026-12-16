@@ -10,6 +10,7 @@ import json
 import random
 import statistics
 import time
+from collections import defaultdict
 
 from research.nra_event.incremental_activation import IncrementalActivation
 
@@ -24,14 +25,13 @@ def make_graph(n: int, degree: int, seed: int) -> list[tuple[int, int, float]]:
 
 
 def recompute(
-    n: int, edges: list[tuple[int, int, float]], active: list[bool], threshold: float
+    n: int, rows: dict[int, list[tuple[int, float]]], active: list[bool], threshold: float
 ) -> list[bool]:
     scores = [0.0] * n
     for source, is_active in enumerate(active):
         if is_active:
-            for edge_source, target, weight in edges:
-                if edge_source == source:
-                    scores[target] += weight
+            for target, weight in rows.get(source, ()):
+                scores[target] += weight
     return [score >= threshold for score in scores]
 
 
@@ -48,6 +48,9 @@ def median_operation_ms(factory, repeats: int) -> float:
 def run_case(n: int, degree: int, active_fraction: float,
              changed_fraction: float, repeats: int, seed: int) -> dict:
     edges = make_graph(n, degree, seed)
+    rows: dict[int, list[tuple[int, float]]] = defaultdict(list)
+    for source, target, weight in edges:
+        rows[source].append((target, weight))
     rng = random.Random(seed + n + degree)
     active_count = max(1, min(n, round(n * active_fraction)))
     initial = set(rng.sample(range(n), active_count))
@@ -69,7 +72,7 @@ def run_case(n: int, degree: int, active_fraction: float,
         def operation():
             for source, new_state in changes:
                 active[source] = new_state
-            return recompute(n, edges, active, threshold)
+            return recompute(n, rows, active, threshold)
         return operation
 
     # Validate exact output equivalence before collecting timing.
