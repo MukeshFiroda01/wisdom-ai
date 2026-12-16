@@ -63,7 +63,7 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
         replay = replay_every_prefix(test_events, initial, learned)
         incremental = update_incrementally(test_events, initial, learned)
         memoized = memoize_prefix_states(test_events, initial, learned)
-        oracle = update_incrementally(test_events, initial, oracle_transition)
+        oracle_states = np.empty_like(truth)\n        oracle_state = initial.copy()\n        for index, event in enumerate(test_events):\n            transition = oracle_before if index < change_at else oracle_after\n            oracle_state = transition.step(oracle_state, event)\n            oracle_states[index] = oracle_state
         row = {
             "task": task,
             "dimensions": dimensions,
