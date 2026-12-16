@@ -1,4 +1,4 @@
-from research.nra_event.program_induction import execute
+from research.nra_event.program_induction import execute, synthesize
 from research.nra_event.program_library_synthesis import synthesize_with_library
 
 
@@ -8,6 +8,7 @@ def test_learned_primitive_reduces_required_search_depth():
     inputs = ([1, 2, 3], [0, -2, 5], [4, 4, -1])
     examples = [(x, execute(hidden, x)) for x in inputs]
 
+    assert synthesize(examples, max_depth=2).program is None
     result = synthesize_with_library(examples, library, max_depth=2)
     assert result.program is not None
     assert "learned_reverse_add_negate" in result.program
