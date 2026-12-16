@@ -96,3 +96,6 @@ jobs:
 
       - name: Benchmark hidden-state event primitive discovery
         run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
+
+      - name: Compare stateful learning sample efficiency across generator families
+        run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 30
