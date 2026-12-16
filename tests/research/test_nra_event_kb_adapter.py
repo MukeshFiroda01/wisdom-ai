@@ -82,6 +82,9 @@ def test_event_index_only_visits_reachable_matching_predicate_edges():
     assert event.edge_visits == 2
 
 
-def test_cycles_do_not_loop_forever():
-    event = EventIndexedKB([Fact("a", "is_a", "b"), Fact("b", "is_a", "a")])
-    assert event.infer("a", "is_a") == []
+def test_cycles_match_reference_and_terminate():
+    facts = [Fact("a", "is_a", "b"), Fact("b", "is_a", "a")]
+    event = EventIndexedKB(facts)
+    reference = ReferenceKB(facts)
+    assert event.infer("a", "is_a") == reference.infer("a", "is_a")
+    assert event.infer("a", "is_a")[0]["object"] == "a"
