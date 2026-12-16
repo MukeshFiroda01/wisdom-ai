@@ -14,6 +14,7 @@ groq==1.7.0
 # fighting a battle this file can't win. Fixed at the actual source
 # instead: upgraded chromadb to a version with real numpy 2.x support.
 chromadb==1.5.9
+tokenizers<1.0              # chromadb 1.5.x needs Tokenizer.enable_truncation (removed in 1.0.0)
 supabase==2.16.0
 gotrue==2.12.4
 requests==2.31.0
