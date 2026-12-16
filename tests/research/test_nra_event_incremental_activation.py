@@ -63,9 +63,9 @@ def test_output_deltas_match_full_outputs_and_only_report_transitions() -> None:
     assert state.outputs() == state.full_recompute()
     assert state.update_deltas([(1, True)]) == {2: True}
     assert state.outputs() == state.full_recompute()
-    assert state.update_deltas([(0, False)]) == {}
+    assert state.update_deltas([(0, False)]) == {2: False}
     assert state.outputs() == state.full_recompute()
-    assert state.update_deltas([(1, False)]) == {2: False}
+    assert state.update_deltas([(1, False)]) == {}
     assert state.outputs() == state.full_recompute()
 
 
