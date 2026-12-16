@@ -24,14 +24,11 @@ import threading
 import json
 from typing import Optional, Callable
 
-import httpx
 from monitoring.logger import get_logger
 
 logger = get_logger("sentient.verifier")
 
-_GROQ_KEY        = os.getenv("GROQ_API_KEY", "")
-_GROQ_VISION_URL = "https://api.groq.com/openai/v1/chat/completions"
-_VISION_MODEL    = "meta-llama/llama-4-scout-17b-16e-instruct"
+_VISION_FAIL     = ("\U0001F512", "\U0001F50C", "\u26a0", "I'm unable")
 _MAX_RETRIES     = 3
 
 
@@ -69,35 +66,34 @@ def _capture_b64() -> str:
 # Vision-based verification
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _vision_available() -> bool:
+    try:
+        from backend.providers.router import get_router  # noqa: F401
+        return True
+    except Exception as e:
+        logger.debug(f"AIRouter unavailable for verification: {e}")
+        return False
+
+
 def _ask_vision(b64: str, prompt: str, max_tokens: int = 200) -> str:
-    """Ask Groq vision model about a screenshot."""
-    if not _GROQ_KEY or not b64:
+    """Ask a vision model about a screenshot via AIRouter.
+
+    Screenshots are private: cloud vision needs explicit consent and the answer is never
+    stored as training data. Returns "" when blocked or unavailable (callers handle that).
+    """
+    if not b64:
         return ""
     try:
-        resp = httpx.post(
-            _GROQ_VISION_URL,
-            headers={"Authorization": f"Bearer {_GROQ_KEY}",
-                     "Content-Type": "application/json"},
-            json={
-                "model": _VISION_MODEL,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url",
-                         "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
-                        {"type": "text", "text": prompt},
-                    ],
-                }],
-                "max_tokens": max_tokens,
-                "temperature": 0.1,
-            },
-            timeout=15,
-        )
-        if resp.status_code == 200:
-            return resp.json()["choices"][0]["message"]["content"].strip()
+        from backend.providers.router import get_router
+        text = (get_router().generate_with_image(
+            prompt, base64.b64decode(b64), mime_type="image/jpeg", task_type="vision",
+            temperature=0.1, max_tokens=max_tokens, domain="screen", private=True) or "").strip()
     except Exception as e:
-        logger.debug(f"Vision API error: {e}")
-    return ""
+        logger.debug(f"Vision error: {e}")
+        return ""
+    if not text or text.startswith(_VISION_FAIL):
+        return ""
+    return text
 
 
 def verify_task(
@@ -128,9 +124,9 @@ def verify_task(
                 "reason":  "Could not capture screenshot -- verification skipped, trusting action result",
                 "suggestion": ""}
 
-    if not _GROQ_KEY:
+    if not _vision_available():
         return {"success": True, "confidence": 0.0, "verified": False,
-                "reason":  "GROQ_API_KEY not set -- verification skipped, trusting action result",
+                "reason":  "No vision model available -- verification skipped, trusting action result",
                 "suggestion": ""}
 
     prompt = f"""Two screenshots: BEFORE and AFTER attempting this task:

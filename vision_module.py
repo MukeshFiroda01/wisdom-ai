@@ -63,11 +63,6 @@ try:
 except ImportError:
     NP_OK = False
 
-try:
-    import httpx
-    HTTPX_OK = True
-except ImportError:
-    HTTPX_OK = False
 
 try:
     import mss
@@ -101,9 +96,9 @@ _state = {
 }
 
 _yolo_model      = None    # loaded lazily
-_groq_key        = os.getenv("GROQ_API_KEY", "")
-_GROQ_VISION_URL = "https://api.groq.com/openai/v1/chat/completions"
-_VISION_MODEL    = "meta-llama/llama-4-scout-17b-16e-instruct"
+_VISION_FAIL     = ("\U0001F512", "\U0001F50C", "\u26a0", "I'm unable")
+_VISION_COOLDOWN = 60.0      # seconds to pause after a blocked/failed answer
+_vision_blocked_until = 0.0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -183,39 +178,28 @@ def _frame_to_b64(frame) -> str:
         return ""
 
 
-def _ask_vision(b64_image: str, prompt: str, max_tokens: int = 256) -> str:
-    """Send a base64 image + prompt to Groq vision model."""
-    if not _groq_key or not HTTPX_OK or not b64_image:
+def _ask_vision(b64_image: str, prompt: str, max_tokens: int = 256, domain: str = "screen") -> str:
+    """Ask a vision model about a camera frame / screen capture via AIRouter.
+
+    These images are private: cloud vision needs explicit consent and answers are never kept
+    as training data. After a blocked/failed answer we stop asking for a minute so the
+    background camera/screen loops do not hammer the router.
+    """
+    global _vision_blocked_until
+    if not b64_image or time.time() < _vision_blocked_until:
         return ""
     try:
-        resp = httpx.post(
-            _GROQ_VISION_URL,
-            headers={
-                "Authorization": f"Bearer {_groq_key}",
-                "Content-Type":  "application/json",
-            },
-            json={
-                "model": _VISION_MODEL,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url",
-                         "image_url": {"url": f"data:image/jpeg;base64,{b64_image}"}},
-                        {"type": "text", "text": prompt},
-                    ],
-                }],
-                "max_tokens": max_tokens,
-                "temperature": 0.1,
-            },
-            timeout=15,
-        )
-        if resp.status_code == 200:
-            return resp.json()["choices"][0]["message"]["content"].strip()
-        logger.warning(f"Groq vision {resp.status_code}: {resp.text[:100]}")
-        return ""
+        from backend.providers.router import get_router
+        text = (get_router().generate_with_image(
+            prompt, base64.b64decode(b64_image), mime_type="image/jpeg", task_type="vision",
+            temperature=0.1, max_tokens=max_tokens, domain=domain, private=True) or "").strip()
     except Exception as e:
-        logger.debug(f"Vision API error: {e}")
+        logger.debug(f"Vision error: {e}")
+        text = ""
+    if not text or text.startswith(_VISION_FAIL):
+        _vision_blocked_until = time.time() + _VISION_COOLDOWN
         return ""
+    return text
 
 
 def describe_camera_scene(frame) -> str:
@@ -230,6 +214,7 @@ def describe_camera_scene(frame) -> str:
         "what the person is doing, objects visible, their posture/state. "
         "Be specific and factual. No greetings or preamble.",
         max_tokens=150,
+        domain="camera",
     )
 
 
@@ -264,6 +249,7 @@ def full_scene_analysis(cam_frame=None, screen_b64: str = "") -> str:
             "anything notable. Be specific about body posture, hand positions, "
             "facial expression if visible. 2-3 sentences.",
             max_tokens=200,
+            domain="camera",
         )
         if scene:
             parts.append(f"Camera: {scene}")

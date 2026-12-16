@@ -37,6 +37,88 @@ from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, HTTPException, Header, Request
 
 # ── Load .env file from same directory (no python-dotenv needed) ──────────────
+# --- AIRouter bridge (privacy gateway): replaces direct cloud chat calls -------------------
+class _RouterResp:
+    """Minimal stand-in for an HTTP response so existing call sites keep working unchanged."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.status_code = 200 if text else 503
+
+    def raise_for_status(self):
+        if not self.text:
+            raise RuntimeError("AI model unavailable (blocked by privacy policy or no provider)")
+
+    def json(self):
+        return {"choices": [{"message": {"content": self.text}}]}
+
+
+_ROUTER_FAIL = ("\U0001F512", "\U0001F50C", "\u26a0", "All configured providers")
+
+
+def _llm_ready() -> bool:
+    try:
+        from backend.providers.router import get_router  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _router_post(json=None, timeout=None, **_ignored):
+    """Drop-in for the old direct chat-completions POST: same payload, routed via AIRouter
+    (cloud consent, redaction and self-hosted routing apply). Headers/model are ignored."""
+    payload = json or {}
+    messages = payload.get("messages") or []
+    system = "\n".join(m["content"] for m in messages
+                       if m.get("role") == "system" and isinstance(m.get("content"), str))
+    turns = [m for m in messages if m.get("role") != "system" and isinstance(m.get("content"), str)]
+    if len(turns) == 1:
+        prompt = turns[0]["content"]
+    else:
+        prompt = "\n\n".join(f"{m.get('role', 'user')}: {m['content']}" for m in turns)
+    max_tokens = int(payload.get("max_tokens") or 512)
+    try:
+        from backend.providers.router import get_router
+        text = get_router().generate(
+            prompt, task_type="coding" if max_tokens >= 2000 else "fast",
+            temperature=float(payload.get("temperature", 0.3)), max_tokens=max_tokens,
+            system=system, domain="code", no_cache=True)
+    except Exception:
+        text = ""
+    text = (text or "").strip()
+    if text.startswith(_ROUTER_FAIL):
+        text = ""
+    return _RouterResp(text)
+
+
+class _VisionBlocked(RuntimeError):
+    """Cloud vision refused by the privacy policy (distinct from an ordinary API failure)."""
+
+
+def _router_vision(b64: str, prompt: str, max_tokens: int = 320) -> str:
+    """Ask a vision model about a screenshot via AIRouter.
+
+    Screens are private: cloud vision needs explicit consent and the answer is never kept as
+    training data. Raises _VisionBlocked when the privacy policy blocks it.
+    """
+    import base64 as _b64
+    from backend.providers.router import get_router
+    text = (get_router().generate_with_image(
+        prompt, _b64.b64decode(b64), mime_type="image/jpeg", task_type="vision",
+        temperature=0.05, max_tokens=max_tokens, domain="screen", private=True) or "").strip()
+    if text.startswith("\U0001F512"):
+        raise _VisionBlocked(text)
+    if not text or text.startswith(_ROUTER_FAIL) or text.startswith("I'm unable"):
+        raise RuntimeError("vision model unavailable")
+    return text
+
+
+if "logger" not in globals():     # wisdom_agent.py logged through `logger` but never defined it
+    import logging as _logging
+    logger = _logging.getLogger("wisdom_agent")
+
+
+
 def _load_env_file():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     if not os.path.exists(env_path):
@@ -432,6 +514,21 @@ def _floating_orb_run_main_thread():
             import httpx as _hx, io as _io
             groq_key = os.getenv("GROQ_API_KEY","")
             if not groq_key: return ""
+            try:
+                from backend.privacy.gateway import external_allowed, note_external_blocked
+                _voice_ok = external_allowed()
+            except Exception:
+                _voice_ok = False            # fail closed: never upload audio if the gateway is missing
+            if not _voice_ok:
+                try:
+                    note_external_blocked()
+                except Exception:
+                    pass
+                if not getattr(_orb_transcribe, "_warned", False):
+                    _orb_transcribe._warned = True
+                    logger.warning("Voice transcription skipped: cloud speech-to-text needs consent "
+                                   "(set CLOUD_CONSENT_DEFAULT=true in .env to allow it, or use local STT)")
+                return ""
             r = _hx.post(
                 "https://api.groq.com/openai/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {groq_key}"},
@@ -3190,7 +3287,7 @@ sys.exit(1)
 
         def _llm_fix(error_output: str, file_contents: dict) -> dict:
             """Ask Groq to fix errors. Returns {filename: fixed_content, ...}"""
-            if not groq_key:
+            if not _llm_ready():
                 return {}
             files_snippet = "\n\n".join(
                 f"### {fn}\n```\n{content[:1500]}\n```"
@@ -3205,8 +3302,7 @@ sys.exit(1)
             )
             try:
                 import httpx as _hx
-                r = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                r = _router_post(
                     json={"model": "llama-3.3-70b-versatile",
                           "messages": [{"role": "user", "content": prompt}],
                           "max_tokens": 4096, "temperature": 0.1},
@@ -3243,7 +3339,7 @@ sys.exit(1)
             return result
 
         # ── 4. Quality check (AI-generated, generic, unprofessional content) ──
-        if check_quality and groq_key:
+        if check_quality and _llm_ready():
             src = _collect_source_files()
             # Sample a few text/doc files for quality
             quality_files = {k: v for k, v in src.items()
@@ -3259,8 +3355,7 @@ sys.exit(1)
                 )
                 try:
                     import httpx as _hx
-                    r = _hx.post(
-                        "https://api.groq.com/openai/v1/chat/completions",
+                    r = _router_post(
                         json={"model": "llama-3.3-70b-versatile",
                               "messages": [{"role": "user", "content": q_prompt}],
                               "max_tokens": 2048, "temperature": 0.3},
@@ -3285,7 +3380,7 @@ sys.exit(1)
         # Runs whenever check_quality=True (same flag — it's part of quality uplift).
         # Steps: understand project → find competitors → scrape their features →
         #        diff against our project → implement the best missing ones.
-        if check_quality and groq_key:
+        if check_quality and _llm_ready():
             try:
                 import httpx as _hx
 
@@ -3305,8 +3400,7 @@ sys.exit(1)
                     + "\n\nReturn ONLY JSON:\n"
                     '{"purpose": "...", "category": "...", "competitors": ["site1.com", "site2.com", ...]}'
                 )
-                ru = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                ru = _router_post(
                     json={"model": "llama-3.3-70b-versatile",
                           "messages": [{"role": "user", "content": understand_prompt}],
                           "max_tokens": 512, "temperature": 0.2},
@@ -3355,8 +3449,7 @@ sys.exit(1)
                             f"PAGE TEXT:\n{text}\n\n"
                             'Return ONLY JSON: {"features": ["feature 1", "feature 2", ...]}'
                         )
-                        rf = _hx.post(
-                            "https://api.groq.com/openai/v1/chat/completions",
+                        rf = _router_post(
                             json={"model": "llama-3.1-8b-instant",
                                   "messages": [{"role": "user", "content": feat_prompt}],
                                   "max_tokens": 512, "temperature": 0.1},
@@ -3402,8 +3495,7 @@ sys.exit(1)
                         '{"missing_features": [{"feature": "name", "description": "what it does", '
                         '"priority": "high|medium|low", "source": "competitor.com"}]}'
                     )
-                    rd = _hx.post(
-                        "https://api.groq.com/openai/v1/chat/completions",
+                    rd = _router_post(
                         json={"model": "llama-3.3-70b-versatile",
                               "messages": [{"role": "user", "content": diff_prompt}],
                               "max_tokens": 1024, "temperature": 0.2},
@@ -3450,8 +3542,7 @@ sys.exit(1)
                             "Return ONLY JSON:\n"
                             '{"files": [{"path": "relative/path.ext", "content": "complete file content"}]}'
                         )
-                        ri = _hx.post(
-                            "https://api.groq.com/openai/v1/chat/completions",
+                        ri = _router_post(
                             json={"model": "llama-3.3-70b-versatile",
                                   "messages": [{"role": "user", "content": implement_prompt}],
                                   "max_tokens": 4096, "temperature": 0.2},
@@ -3650,8 +3741,8 @@ sys.exit(1)
                 return ActionResult(success=True, output="\n".join(log_lines))
 
             log_lines.append(f"🔧 Round {round_n} error:\n{out[:500]}")
-            if not groq_key or not file_path:
-                log_lines.append("⚠️ No GROQ_API_KEY or file_path — cannot auto-fix")
+            if not _llm_ready() or not file_path:
+                log_lines.append("⚠️ No AI model available or no file_path — cannot auto-fix")
                 break
 
             # Read current file
@@ -3671,8 +3762,7 @@ sys.exit(1)
             )
             try:
                 import httpx as _hx
-                r = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                r = _router_post(
                     json={"model": "llama-3.3-70b-versatile",
                           "messages": [{"role": "user", "content": fix_prompt}],
                           "max_tokens": 4096, "temperature": 0.1},
@@ -3718,8 +3808,8 @@ sys.exit(1)
 
         if not path or not os.path.exists(path):
             return ActionResult(success=False, error=f"Path not found: {path!r}")
-        if not groq_key:
-            return ActionResult(success=False, error="GROQ_API_KEY required for humanize action")
+        if not _llm_ready():
+            return ActionResult(success=False, error="No AI model available for humanize (blocked by privacy policy or router unavailable)")
 
         # Collect files
         if os.path.isfile(path):
@@ -3759,8 +3849,7 @@ sys.exit(1)
             )
             try:
                 import httpx as _hx
-                r = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                r = _router_post(
                     json={"model": "llama-3.1-8b-instant",
                           "messages": [{"role": "user", "content": ai_detect_prompt}],
                           "max_tokens": 256, "temperature": 0.1},
@@ -3797,8 +3886,7 @@ sys.exit(1)
                 "Return ONLY the rewritten content — no explanation, no preamble."
             )
             try:
-                r2 = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                r2 = _router_post(
                     json={"model": "llama-3.3-70b-versatile",
                           "messages": [{"role": "user", "content": rewrite_prompt}],
                           "max_tokens": 4096, "temperature": 0.4},
@@ -3873,8 +3961,7 @@ sys.exit(1)
                     + "\n\nReturn ONLY JSON:\n"
                     '{"purpose": "...", "category": "...", "competitors": ["site1.com", "site2.com", ...]}'
                 )
-                ru = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                ru = _router_post(
                     json={"model": "llama-3.3-70b-versatile",
                           "messages": [{"role": "user", "content": understand_prompt}],
                           "max_tokens": 512, "temperature": 0.2},
@@ -3911,8 +3998,7 @@ sys.exit(1)
                         text = _html_mod.unescape(text)
                         text = _re.sub(r"\s+", " ", text).strip()[:4000]
 
-                        rf = _hx.post(
-                            "https://api.groq.com/openai/v1/chat/completions",
+                        rf = _router_post(
                             json={"model": "llama-3.1-8b-instant",
                                   "messages": [{"role": "user", "content":
                                       f"Extract all notable features and capabilities from this {category} product page.\n\n"
@@ -3944,8 +4030,7 @@ sys.exit(1)
                         'Return ONLY JSON: {"missing_features": [{"feature": "name", "description": "what it does", '
                         '"priority": "high|medium|low", "source": "site.com"}]}'
                     )
-                    rd = _hx.post(
-                        "https://api.groq.com/openai/v1/chat/completions",
+                    rd = _router_post(
                         json={"model": "llama-3.3-70b-versatile",
                               "messages": [{"role": "user", "content": diff_prompt}],
                               "max_tokens": 1024, "temperature": 0.2},
@@ -3971,8 +4056,7 @@ sys.exit(1)
                             + "\n\nReturn ONLY JSON:\n"
                             '{"files": [{"path": "relative/path.ext", "content": "complete file content"}]}'
                         )
-                        ri = _hx.post(
-                            "https://api.groq.com/openai/v1/chat/completions",
+                        ri = _router_post(
                             json={"model": "llama-3.3-70b-versatile",
                                   "messages": [{"role": "user", "content": impl_prompt}],
                                   "max_tokens": 4096, "temperature": 0.2},
@@ -4018,8 +4102,8 @@ sys.exit(1)
 
         if not project_path or not os.path.exists(project_path):
             return ActionResult(success=False, error=f"project_path not found: {project_path!r}")
-        if not groq_key:
-            return ActionResult(success=False, error="GROQ_API_KEY required for audit_project")
+        if not _llm_ready():
+            return ActionResult(success=False, error="No AI model available for audit_project (blocked by privacy policy or router unavailable)")
 
         severity_rank = {"low": 1, "medium": 2, "high": 3, "critical": 4}
         threshold_val = severity_rank.get(threshold, 2)
@@ -4060,8 +4144,7 @@ sys.exit(1)
                 '"fixed_content": "complete fixed file if any fixes applied, else null"}'
             )
             try:
-                r = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                r = _router_post(
                     json={"model": "llama-3.1-8b-instant",
                           "messages": [{"role": "user", "content": audit_prompt}],
                           "max_tokens": 2048, "temperature": 0.1},
@@ -4138,7 +4221,7 @@ sys.exit(1)
 
             log_lines.append(f"❌ Attempt {attempt}: {out[:300]}")
 
-            if not smart_retry or not groq_key or attempt == max_attempts:
+            if not smart_retry or not _llm_ready() or attempt == max_attempts:
                 continue
 
             # Ask LLM to suggest a fixed command
@@ -4151,8 +4234,7 @@ sys.exit(1)
             )
             try:
                 import httpx as _hx
-                r = _hx.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                r = _router_post(
                     json={"model": "llama-3.1-8b-instant",
                           "messages": [{"role": "user", "content": fix_prompt}],
                           "max_tokens": 256, "temperature": 0.1},
@@ -4495,9 +4577,8 @@ def vision_act_loop(goal: str, max_steps: int = 5,
     """
     import urllib.request as _ur, json as _j, re as _r
 
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    if not groq_key:
-        return {"success": False, "error": "GROQ_API_KEY not set", "steps": []}
+    if not _llm_ready():
+        return {"success": False, "error": "AI model router unavailable", "steps": []}
     if not PYAUTOGUI_OK:
         return {"success": False, "error": "pyautogui not installed", "steps": []}
 
@@ -4643,27 +4724,12 @@ def vision_act_loop(goal: str, max_steps: int = 5,
             + answer_ctx
         )
 
-        # 2. Call Groq vision
-        payload = _j.dumps({
-            "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-            "messages": [{"role": "user", "content": [
-                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
-                {"type": "text", "text": VISION_PROMPT},
-            ]}],
-            "max_tokens": 320,
-            "temperature": 0.05,
-        }).encode("utf-8")
-
+        # 2. Ask a vision model via AIRouter (screens are private: consent required)
         try:
-            req = _ur.Request(
-                "https://api.groq.com/openai/v1/chat/completions",
-                data=payload,
-                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                method="POST",
-            )
-            with _ur.urlopen(req, timeout=22) as resp:
-                raw_json = _j.loads(resp.read())
-            raw_text = raw_json["choices"][0]["message"]["content"].strip()
+            raw_text = _router_vision(b64, VISION_PROMPT, max_tokens=320)
+        except _VisionBlocked as e:
+            steps_log.append({"step": step_num+1, "error": str(e)})
+            return {"success": False, "error": str(e), "steps": steps_log}
         except Exception as e:
             steps_log.append({"step": step_num+1, "error": f"Vision API: {e}"})
             history_summary.append(f"[API error: {e}]")
