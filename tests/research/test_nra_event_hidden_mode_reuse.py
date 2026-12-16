@@ -7,7 +7,7 @@ from research.nra_event.hidden_mode_reuse import HiddenModeLibrary, fit_affine
 
 def _episode(learner: HiddenModeLibrary, slope: float, intercept: float):
     outcomes = []
-    for x in (0.0, 1.0, 2.0, 3.0):
+    for x in (0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0):
         outcomes.append(learner.observe((x,), slope * x + intercept))
     return outcomes
 
