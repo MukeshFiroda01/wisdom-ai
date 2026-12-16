@@ -200,6 +200,8 @@ def run(
                     "valid_tasks": len(rows),
                     "median_exact_rate": median([r["exact_rate"] for r in rows]) if rows else None,
                     "median_defined_rate": median([r["defined_rate"] for r in rows]) if rows else None,
+                    "median_event_accuracy_on_defined": median([r["event_accuracy_on_defined"] for r in rows]) if rows else None,
+                    "median_event_coverage": median([r["event_coverage"] for r in rows]) if rows else None,
                     "median_states": median([r["states"] for r in rows]) if rows else None,
                     "median_serialized_bytes": median([r["serialized_bytes"] for r in rows]) if rows else None,
                     "median_build_ms": 1000 * median([r["build_seconds"] for r in rows]) if rows else None,
