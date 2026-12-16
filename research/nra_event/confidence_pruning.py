@@ -40,7 +40,7 @@ def infer_thresholded(
                 obj = fact.obj
                 new_confidence = confidence * fact.confidence * kb._DECAY_PER_HOP
                 rounded_confidence = round(new_confidence, 3)
-                if hop > 1 and rounded_confidence >= min_result_confidence:
+                if hop > 1:
                     if obj not in derived or new_confidence > derived[obj]["_raw_confidence"]:
                         derived[obj] = {
                             "object": obj,
@@ -69,6 +69,7 @@ def infer_thresholded(
     results = [
         {key: value for key, value in item.items() if key != "_raw_confidence"}
         for item in derived.values()
+        if item["confidence"] >= min_result_confidence
     ]
     results.sort(key=lambda item: item["confidence"], reverse=True)
     return results, {
