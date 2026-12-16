@@ -62,6 +62,7 @@ jobs:
           tests/research/test_nra_event_stability_sparse_affine.py
           tests/research/test_nra_event_contextual_sparse_affine.py
           tests/research/test_nra_event_contextual_validation.py
+          tests/research/test_nra_event_contextual_negative_controls.py
           tests/research/test_nra_event_predictive_state_updates.py
           tests/research/test_nra_event_noncommutative_transforms.py
           tests/research/test_nra_event_affine_transform_discovery.py
@@ -111,9 +112,9 @@ jobs:
       - name: Benchmark context-gated sparse mechanism discovery
         run: python -m research.nra_event.benchmark_contextual_sparse_affine --tasks 12
       - name: Test false discovery on contextual negative controls
-        run: python -m research.nra_event.benchmark_contextual_negative_controls --tasks 3
+        run: python -m research.nra_event.benchmark_contextual_negative_controls --tasks 50
       - name: Validate contextual mechanisms on independent held-out data
-        run: python -m research.nra_event.benchmark_contextual_validation --tasks 12
+        run: python -m research.nra_event.benchmark_contextual_validation --tasks 50
       - name: Benchmark behavior-first primitive discovery
         run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
       - name: Benchmark hidden-state event primitive discovery

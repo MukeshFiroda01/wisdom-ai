@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from math import sqrt
 from statistics import mean
 
 import numpy as np
@@ -16,6 +17,21 @@ import numpy as np
 from research.nra_event.contextual_sparse_affine import (
     discover_contextual_sparse_affine_map,
 )
+
+
+def _wilson(successes: int, trials: int, z: float = 1.959963984540054) -> list[float] | None:
+    """Two-sided Wilson score interval for a binomial task-level rate."""
+    if trials <= 0:
+        return None
+    rate = successes / trials
+    denominator = 1.0 + z * z / trials
+    center = (rate + z * z / (2.0 * trials)) / denominator
+    margin = (
+        z
+        * sqrt(rate * (1.0 - rate) / trials + z * z / (4.0 * trials * trials))
+        / denominator
+    )
+    return [max(0.0, center - margin), min(1.0, center + margin)]
 
 
 def run(tasks: int = 3, seed: int = 20261218) -> dict:
@@ -58,6 +74,7 @@ def run(tasks: int = 3, seed: int = 20261218) -> dict:
             "tasks": tasks,
             "false_contextual_acceptances": accepted,
             "false_acceptance_rate": accepted / tasks,
+            "false_acceptance_wilson_95": _wilson(accepted, tasks),
             "selected_gate_feature_counts": {
                 str(feature): selected_gates.count(feature)
                 for feature in sorted(set(selected_gates))
@@ -75,13 +92,12 @@ def run(tasks: int = 3, seed: int = 20261218) -> dict:
         "controls": results,
         "interpretation": (
             "Any accepted model is a false discovery of a hard two-regime "
-            "mechanism for these data-generating processes. This small stress "
-            "test estimates failure modes; it is not a calibrated false-positive "
-            "rate for arbitrary distributions."
+            "mechanism for these data-generating processes. Wilson intervals "
+            "describe task-level uncertainty for these two controls only."
         ),
         "limitations": [
             "Only two synthetic negative-control families.",
-            "Small task count; uncertainty intervals are not estimated.",
+            "Finite task counts; intervals do not cover arbitrary distributions.",
             "No claim about latent or high-dimensional context.",
         ],
     }
