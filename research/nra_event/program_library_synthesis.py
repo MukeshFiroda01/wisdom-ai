@@ -47,6 +47,13 @@ def synthesize_with_library(
     if max_depth < 0:
         raise ValueError("max_depth must be non-negative")
 
+    if set(library).intersection(OPERATORS):
+        raise ValueError("library symbols cannot shadow base operators")
+    for symbol in library:
+        expanded_definition = expand_program((symbol,), library)
+        if any(name not in OPERATORS for name in expanded_definition):
+            raise ValueError(f"library symbol {symbol!r} contains an unknown operator")
+
     normalized = tuple((tuple(x), tuple(y)) for x, y in examples)
     names = tuple(OPERATORS) + tuple(sorted(library))
     started = perf_counter()
