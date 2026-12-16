@@ -72,7 +72,7 @@ class _Partition:
         if b < a:
             a, b = b, a
         left, right = self.edges[a], self.edges[b]
-        for symbol in left.keys() & right.keys():
+        for symbol in sorted(left.keys() & right.keys()):
             left_output, left_target = left[symbol]
             right_output, right_target = right[symbol]
             if left_output != right_output:
@@ -124,19 +124,34 @@ def discover_stateful_primitive(
                 node = target
 
     partition = _Partition(edges)
-    changed = True
-    while changed:
-        changed = False
-        roots = [i for i in range(len(edges)) if partition.find(i) == i]
-        for position, first in enumerate(roots):
-            for second in roots[position + 1:]:
-                trial = partition.clone()
-                if trial.merge(first, second):
-                    partition = trial
-                    changed = True
-                    break
-            if changed:
+    # RPNI-style red/blue learning. Only frontier states are considered for
+    # merging into established states; incompatible candidates are promoted.
+    red = [0]
+    blue = {
+        partition.find(target)
+        for _, target in partition.edges[0].values()
+    }
+    while blue:
+        candidate = min(blue)
+        blue.remove(candidate)
+        merged = False
+        for established in red:
+            trial = partition.clone()
+            if trial.merge(established, candidate):
+                partition = trial
+                merged = True
                 break
+        if not merged:
+            representative = partition.find(candidate)
+            if representative not in red:
+                red.append(representative)
+        red = [partition.find(state) for state in red]
+        blue = set()
+        for state in red:
+            for _, target in partition.edges[partition.find(state)].values():
+                target_root = partition.find(target)
+                if target_root not in red:
+                    blue.add(target_root)
 
     root_to_state: dict[int, int] = {}
     queue = [partition.find(0)]
