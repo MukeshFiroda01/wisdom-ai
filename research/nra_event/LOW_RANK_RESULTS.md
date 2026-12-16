@@ -93,3 +93,33 @@ It is not yet a result: the updated dedicated CI workflow must pass and its
 timings/errors must be recorded before drawing a conclusion. Randomized methods
 can also fail to capture weak or flat-spectrum directions; oversampling and
 power iterations add computation.
+
+## Randomized range-finding CI results (commit ea34530)
+
+The dedicated workflow passed, including randomized-factorization correctness
+tests and the expanded benchmark. Representative 256 × 256, 100-vector batch:
+
+| Spectrum | Rank | Mean relative L2 error | Randomized build (ms) | Dense batch (ms) | Factor batch (ms) | Build + factor batch (ms) | Amortized speedup |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Flat | 8 | 0.9843 | 1.0132 | 0.6961 | 0.6009 | 1.6141 | 0.43× |
+| Decay | 8 | 0.7498 | 1.0858 | 0.7486 | 0.5992 | 1.6850 | 0.44× |
+| Decay | 16 | 0.5710 | 1.5161 | 0.7669 | 0.6372 | 2.1533 | 0.36× |
+| Decay | 32 | 0.3207 | 2.9151 | 0.7467 | 0.6810 | 3.5961 | 0.21× |
+| Decay | 64 | 0.1004 | 6.5909 | 0.7461 | 0.7870 | 7.3779 | 0.10× |
+
+Randomized range finding reduced factorization build time materially versus the
+full SVD implementation (for example, roughly 1–6 ms versus 13–17 ms at
+256 × 256). However, it did not repay its build cost over the tested 100-query
+batch. At rank 8–32, factor-query latency was sometimes 1.1–1.4× faster, but
+the approximation error was too high for a convincing useful-quality result.
+At rank 64, error was around 10%, and factor-query latency was no faster than
+dense BLAS.
+
+At 128 × 128, randomized factor-query latency was slower than dense BLAS across
+the tested ranks. Flat-spectrum error remained very high (roughly 0.70–0.99).
+Randomized SVD therefore improves setup cost, not the overall conclusion:
+**neither exact nor randomized truncated SVD is a practical general compute
+win in this experiment.**
+
+These results remain synthetic matrix-vector tests. They do not establish
+transformer weight compressibility or end-to-end model speedups.
