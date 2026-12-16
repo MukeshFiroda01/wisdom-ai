@@ -25,3 +25,13 @@ Interpretation:
 - Next compare against CSR/CSC sparse graph traversal and optimized dense
   kernels, then evaluate noisy, uncertain, changing, and partially observed
   relations.
+
+
+## Balanced evaluation correction
+
+The query set now contains equal numbers of positive and negative examples.
+Positive examples have a two-hop path but no direct edge. Negative examples
+have no path within the configured depth. The reported positive fraction makes
+the class balance explicit; exact query accuracy is evaluated against these
+labels. This prevents a benchmark made entirely of reachable pairs from being
+misread as generalization accuracy.
