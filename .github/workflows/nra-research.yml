@@ -47,3 +47,5 @@ jobs:
         run: python -m research.nra_event.benchmark_incremental_activation --sizes 256 1024 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.1 0.5 --repeats 5
       - name: Benchmark sparse activation output deltas
         run: python -m research.nra_event.benchmark_activation_deltas --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.1 0.5 --repeats 5
+      - name: Compare incremental activation with dense and CSR backends
+        run: python -m research.nra_event.benchmark_activation_backends --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.02 0.05 0.1 0.2 0.5 1.0 --repeats 3
