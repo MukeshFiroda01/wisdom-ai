@@ -37,15 +37,25 @@ def test_generalizes_to_unseen_entities():
         ("new_b", "r_beta", "new_c"),
     ]
     assert ("new_a", "r_gamma", "new_c") not in held_out
-    rule = learner.predict(held_out[0][1], held_out[1][1])
-    assert rule is not None
-    assert rule.predicted_relation == "r_gamma"
+    prediction = learner.predict_triple(held_out[0], held_out[1])
+    assert prediction == ("new_a", "r_gamma", "new_c")
 
 
 def test_does_not_invent_rule_for_unseen_composition():
     learner = RelationCompositionLearner(min_support=3).fit(training_facts())
     assert learner.predict("r_noise", "r_noise") is None
     assert learner.predict("unknown", "relation") is None
+    assert learner.predict_triple(
+        ("x", "r_noise", "y"), ("y", "r_noise", "z")
+    ) is None
+
+
+def test_rejects_disconnected_edges():
+    learner = RelationCompositionLearner(min_support=3).fit(training_facts())
+    assert learner.predict_triple(
+        ("new_a", "r_alpha", "new_b"),
+        ("wrong_middle", "r_beta", "new_c"),
+    ) is None
 
 
 def test_confidence_threshold_blocks_ambiguous_rule():
