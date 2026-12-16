@@ -73,7 +73,7 @@ def main() -> None:
     build_start = time.perf_counter()
     tracemalloc.start()
     index = IncrementalConceptIndex(facts)
-    _, index_peak_bytes = tracemalloc.get_traced_memory()
+    index_current_bytes, index_peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
     index_build_ms = (time.perf_counter() - build_start) * 1000
     incremental = lambda: index.candidates(
@@ -88,17 +88,29 @@ def main() -> None:
     equivalent = batch_values == inc_values
     if not equivalent:
         raise SystemExit("Candidate mismatch: incremental output differs from batch ConceptFormation")
+    batch_ms = measure(batch, args.repeats)["median_ms"]
+    incremental_ms = measure(incremental, args.repeats)["median_ms"]
+    break_even = None
+    if batch_ms > incremental_ms:
+        break_even = max(1, int(index_build_ms / (batch_ms - incremental_ms)) + 1)
+    amortized = {
+        str(calls): round((index_build_ms + calls * incremental_ms) / calls, 3)
+        for calls in (1, 2, 5, 10, 50)
+    }
     print(json.dumps({
         "facts": len(facts),
         "categories": args.categories,
         "members_per_category": args.members,
         "properties_per_member": args.properties,
         "exact_candidate_equivalence": equivalent,
-        "batch": measure(batch, args.repeats),
-        "incremental_query": measure(incremental, args.repeats),
+        "batch_median_ms": batch_ms,
+        "incremental_query_median_ms": incremental_ms,
+        "incremental_amortized_ms_per_call": amortized,
+        "estimated_break_even_calls": break_even,
         "incremental_index_build_ms": round(index_build_ms, 3),
+        "incremental_index_persistent_tracemalloc_bytes": index_current_bytes,
         "incremental_index_build_peak_tracemalloc_bytes": index_peak_bytes,
-        "note": "Incremental query timing excludes build; build time and peak allocations are reported separately. Neither tracemalloc nor these timings equal process RSS."
+        "note": "Break-even is an estimate using median timings. Persistent tracemalloc bytes are Python-traced live allocations, not process RSS; update throughput and production lifecycle costs are not yet measured."
     }, indent=2))
 
 
