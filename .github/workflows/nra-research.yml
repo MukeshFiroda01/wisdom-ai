@@ -56,6 +56,7 @@ jobs:
           tests/research/test_nra_event_stateful_composition.py
           tests/research/test_nra_event_hybrid_primitives.py
           tests/research/test_nra_event_hidden_mode_reuse.py
+          tests/research/test_nra_event_shared_mechanism_discovery.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -93,6 +94,8 @@ jobs:
         run: python -m research.nra_event.benchmark_program_induction --tasks 100 --train-examples 6
       - name: Benchmark reusable primitive library on held-out programs
         run: python -m research.nra_event.benchmark_program_library --train-tasks 60 --held-out-tasks 40
+      - name: Benchmark end-to-end shared mechanism discovery from I/O
+        run: python -m research.nra_event.benchmark_shared_mechanism_discovery --train-examples 6
 
       - name: Benchmark behavior-first primitive discovery
         run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
