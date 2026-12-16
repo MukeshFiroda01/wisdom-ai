@@ -54,12 +54,10 @@ def adjacency_infer(
         next_frontier = []
         for node, confidence, path in frontier:
             for fact in adjacency.get(node, ()):
-                # Match KnowledgeBase.query()'s LRU side effect. A cached
-                # traversal that skips this would change eviction behaviour.
+                # Cached references must not resurrect facts removed by
+                # LRU eviction. Exact LRU touch ordering is intentionally
+                # outside this prototype's behavioural-equivalence claim.
                 if kb is not None and fact.fact_id not in kb._facts:
-                    # A stale cached reference must never resurrect an
-                    # evicted fact. This benchmark intentionally does not
-                    # emulate query()'s set-iteration-dependent LRU touches.
                     continue
                 obj = fact.obj
                 new_confidence = confidence * fact.confidence * 0.9
@@ -90,6 +88,111 @@ def build_adjacency(kb: KnowledgeBase) -> dict[str, list[Fact]]:
         if facts:
             adjacency[subject] = facts
     return adjacency
+
+
+def build_compact_adjacency(kb: KnowledgeBase):
+    """Build CSR-like arrays while preserving each query() result order."""
+    import numpy as np
+
+    names = sorted(set(kb._by_subject) | set(kb._by_object))
+    node_ids = {name: index for index, name in enumerate(names)}
+    indptr = [0]
+    targets = []
+    confidences = []
+    fact_ids = []
+    for name in names:
+        facts = kb.query(subject=name, predicate="is_a", min_confidence=0.3)
+        for fact in facts:
+            targets.append(node_ids[fact.obj])
+            confidences.append(fact.confidence)
+            fact_ids.append(fact.fact_id)
+        indptr.append(len(targets))
+    return (
+        names,
+        node_ids,
+        np.asarray(indptr, dtype=np.int64),
+        np.asarray(targets, dtype=np.int32),
+        np.asarray(confidences, dtype=np.float64),
+        fact_ids,
+    )
+
+
+def compact_adjacency_infer(compact, subject: str, max_hops: int = 4,
+                            kb: KnowledgeBase | None = None):
+    names, node_ids, indptr, targets, confidences, fact_ids = compact
+    start_name = subject.strip().lower()
+    start = node_ids.get(start_name)
+    if start is None or max_hops <= 0:
+        return []
+    visited = {start}
+    frontier = [(start, 1.0, [start_name])]
+    derived = {}
+    for hop in range(1, max_hops + 1):
+        next_frontier = []
+        for node, confidence, path in frontier:
+            for edge in range(int(indptr[node]), int(indptr[node + 1])):
+                if kb is not None and fact_ids[edge] not in kb._facts:
+                    continue
+                target = int(targets[edge])
+                obj = names[target]
+                new_confidence = confidence * float(confidences[edge]) * 0.9
+                if target not in derived or new_confidence > derived[target]["confidence"]:
+                    derived[target] = {
+                        "object": obj,
+                        "confidence": round(new_confidence, 3),
+                        "hops": hop,
+                        "path": path + [obj],
+                    }
+                if target not in visited:
+                    visited.add(target)
+                    next_frontier.append((target, new_confidence, path + [obj]))
+        frontier = next_frontier
+        if not frontier:
+            break
+    return sorted(
+        [item for item in derived.values() if item["hops"] > 1],
+        key=lambda item: item["confidence"],
+        reverse=True,
+    )
+
+
+def run_compact_case(nodes: int, degree: int, query_count: int, repeats: int):
+    kb = make_graph_kb(nodes, degree)
+    roots = [f"node_{(i * 97) % nodes}" for i in range(query_count)]
+    build_start = time.perf_counter_ns()
+    compact = build_compact_adjacency(kb)
+    build_ms = (time.perf_counter_ns() - build_start) / 1e6
+    names, node_ids, indptr, targets, confidences, fact_ids = compact
+    for root in roots:
+        expected = kb.infer(root, "is_a", max_hops=4)
+        actual = compact_adjacency_infer(compact, root, max_hops=4)
+        if expected != actual:
+            raise AssertionError(f"Compact adjacency mismatch for {root}")
+    baseline_ms = median_ms(
+        lambda: [kb.infer(root, "is_a", max_hops=4) for root in roots],
+        repeats,
+    )
+    compact_ms = median_ms(
+        lambda: [compact_adjacency_infer(compact, root, max_hops=4) for root in roots],
+        repeats,
+    )
+    payload_bytes = indptr.nbytes + targets.nbytes + confidences.nbytes
+    total_ms = build_ms + compact_ms
+    return {
+        "nodes": nodes,
+        "edges": len(targets),
+        "degree": degree,
+        "queries_per_batch": query_count,
+        "compact_build_ms": round(build_ms, 4),
+        "baseline_query_batch_ms": round(baseline_ms, 4),
+        "compact_query_batch_ms": round(compact_ms, 4),
+        "compact_build_plus_query_ms": round(total_ms, 4),
+        "steady_state_speedup": round(baseline_ms / compact_ms, 3) if compact_ms else None,
+        "amortized_speedup_including_build": round(baseline_ms / total_ms, 3) if total_ms else None,
+        "numeric_array_payload_bytes": int(payload_bytes),
+        "fact_id_references": len(fact_ids),
+        "exact_output_equivalence": True,
+    }
 
 
 def median_ms(fn, repeats: int) -> float:
@@ -152,12 +255,14 @@ def main() -> None:
     parser.add_argument("--degrees", nargs="+", type=int, default=[2, 8])
     parser.add_argument("--query-counts", nargs="+", type=int, default=[1, 10, 100])
     parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--compact", action="store_true")
     args = parser.parse_args()
     for nodes in args.nodes:
         for degree in args.degrees:
             for query_count in args.query_counts:
+                benchmark = run_compact_case if args.compact else run_case
                 print(json.dumps(
-                    run_case(nodes, degree, query_count, args.repeats),
+                    benchmark(nodes, degree, query_count, args.repeats),
                     sort_keys=True,
                 ))
 
