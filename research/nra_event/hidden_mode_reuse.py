@@ -106,17 +106,6 @@ class HiddenModeLibrary:
         self.admission_count = 0
         self.rejected_candidates = 0
 
-    def predict(self, values: Sequence[float]) -> tuple[float, int] | None:
-        if len(values) != self.dimensions:
-            raise ValueError("input dimension does not match library")
-        if not self.modes:
-            return None
-        scored = [(abs(mode.predict(values)), i, mode.predict(values)) for i, mode in enumerate(self.modes)]
-        # Residual-based selection requires y, so prediction() is deliberately
-        # not exposed as a mode selector. This method is a neutral prior only.
-        _, index, value = min(scored, key=lambda item: item[1])
-        return value, index
-
     def observe(self, values: Sequence[float], target: float) -> tuple[float | None, int | None, str]:
         """Return (pre-update prediction, selected mode, outcome)."""
         x = tuple(float(v) for v in values)
@@ -129,10 +118,11 @@ class HiddenModeLibrary:
                            for i, mode in enumerate(self.modes)]
             error, index, prediction = min(predictions, key=lambda item: (item[0], item[1]))
             if error <= self.tolerance:
-                if self.last_mode is not None and index != self.last_mode:
+                switched = self.last_mode is not None and index != self.last_mode
+                if switched:
                     self.reuse_count += 1
                 self.last_mode = index
-                return prediction, index, "reused" if index != self.last_mode else "matched"
+                return prediction, index, "reused" if switched else "matched"
 
         self.quarantine.append((x, y))
         if len(self.quarantine) > self.max_quarantine:
