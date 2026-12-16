@@ -33,3 +33,48 @@ Do not integrate low-rank factors into WISDOM until the method is tested on
 real model weights or representative workload matrices, includes memory/RSS
 and energy measurements, and beats dense/quantized/structured baselines at an
 acceptable quality loss.
+
+## CI results (commit cbc7938)
+
+The dedicated NRA workflow completed successfully, including the low-rank tests
+and benchmark. Measurements below are from its Ubuntu hosted runner; they are
+microbenchmark results, not portable performance guarantees.
+
+### Representative 256 × 256 results, 100-vector batch
+
+| Spectrum | Rank | Mean relative L2 error | Dense batch (ms) | Factor batch (ms) | SVD build (ms) | Build + factor batch (ms) | Payload reduction | FLOP estimate reduction |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Flat | 8 | 0.9862 | 0.7588 | 0.5815 | 14.6065 | 15.1880 | 15.97× | 15.97× |
+| Flat | 16 | 0.9697 | 0.7775 | 0.6069 | 14.7326 | 15.3396 | 7.98× | 7.98× |
+| Flat | 32 | 0.9378 | 0.7491 | 0.6635 | 14.5327 | 15.1962 | 3.99× | 3.99× |
+| Flat | 64 | 0.8655 | 0.6628 | 0.7525 | 14.4742 | 15.2268 | 2.00× | 2.00× |
+| Decay | 8 | 0.7485 | 0.7280 | 0.5837 | 13.3906 | 13.9742 | 15.97× | 15.97× |
+| Decay | 16 | 0.5659 | 0.7319 | 0.6099 | 13.3049 | 13.9147 | 7.98× | 7.98× |
+| Decay | 32 | 0.3208 | 0.7284 | 0.6591 | 13.2379 | 13.8970 | 3.99× | 3.99× |
+| Decay | 64 | 0.0998 | 0.7441 | 0.7492 | 13.6330 | 14.3822 | 2.00× | 2.00× |
+
+At 128 × 128, the factor path was slower than dense BLAS in all measured
+100-vector batches. At 256 × 256, rank 8–32 sometimes showed lower steady-state
+batch latency, but the error was large. Rank 64 reduced decay-spectrum error to
+about 0.10, but provided no latency win and only about 2× numeric payload/FLOP
+reduction.
+
+### Decision
+
+**Truncated SVD is not a viable general NRA compute win in this experiment.**
+
+- Flat-spectrum truncation discards most output signal (relative error roughly
+  0.87–0.99 at the tested ranks).
+- Decaying spectra are more compressible, but useful accuracy required higher
+  ranks; the measured rank-64 case had about 10% relative error.
+- SVD construction cost (~13–17 ms) dwarfed a 100-vector query batch
+  (~0.6–0.75 ms), so build-plus-query was far slower than dense computation.
+- Numeric payload and FLOP reductions are theoretical factor-size estimates;
+  they do not imply equivalent wall-clock or process-RAM reductions.
+- These are small synthetic matrices. No neural-network weight, transformer,
+  task accuracy, process RSS, energy, or online-update benchmark was run.
+
+Next step: test randomized range finding and adaptive rank selection only if
+they can avoid paying full SVD cost and maintain a strict error target. Compare
+against full SVD, dense BLAS, and any low-rank representation that is already
+available before runtime.
