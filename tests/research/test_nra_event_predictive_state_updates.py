@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from research.nra_event.benchmark_predictive_state_updates import run as run_predictive_benchmark
 from research.nra_event.predictive_state_updates import (
     DiagonalTransition,
     fit_diagonal_transition,
@@ -81,3 +82,13 @@ def test_rejects_rank_deficient_training_and_bad_observation_shape():
         predictive_updates_with_correction(
             events, np.zeros(2), transition, np.zeros((9, 2)), 0.1
         )
+
+
+def test_predictive_state_benchmark_smoke_and_oracle_reference():
+    result = run_predictive_benchmark(
+        tasks=1, dimensions=2, train_steps=40, test_steps=30,
+        change_at=12, observation_noise=0.0, seed=17,
+    )
+    assert result["tasks"] == 1
+    assert result["mean_rmse"]["oracle_incremental_after_change"] < 1e-10
+    assert result["mean_transition_evaluations_per_task"]["predictive_correction"] == 30
