@@ -1,0 +1,28 @@
+name: NRA research primitive tests
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/**"
+      - "tests/research/test_nra_event*.py"
+      - ".github/workflows/nra-research.yml"
+  push:
+    branches:
+      - "research/nra-event-driven-primitives"
+    paths:
+      - "research/nra_event/**"
+      - "tests/research/test_nra_event*.py"
+      - ".github/workflows/nra-research.yml"
+
+jobs:
+  test-nra-primitives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest
+      - name: Run isolated NRA research tests
+        run: python -m pytest -q tests/research/test_nra_event.py tests/research/test_nra_event_composition.py
