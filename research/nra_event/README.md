@@ -48,3 +48,34 @@ exclude dictionary/object overhead; tracemalloc reports measured temporary
 Python allocations during prediction, not full resident memory. The dense
 kernel remains a transparent Python loop and must not be presented as a
 competitive BLAS/GPU benchmark.
+
+
+## Optimized kernel baseline
+
+The original dense reference is a transparent Python loop and is not a fair
+performance baseline. `benchmark_kernels.py` now compares the same float32
+weighted adjacency operation across:
+
+- Event-driven Python traversal over active source rows.
+- NumPy dense matrix-vector multiplication (BLAS-backed where NumPy is built
+  with BLAS).
+- SciPy CSR sparse matrix-vector multiplication.
+
+All three must produce exactly the same thresholded output before timings are
+reported. Build/index construction is measured separately from repeated
+inference. The benchmark reports graph density, active fraction, event edge
+visits, CSR nonzeros, dense payload bytes, and CSR array payload bytes.
+
+Run:
+    python -m research.nra_event.benchmark_kernels --sizes 256 512 1024 --degree 8 --active 8 --repeats 7
+
+Limitations:
+- Event index storage uses Python objects; its real RSS can be much larger than
+  the compact edge payload estimate.
+- NumPy/BLAS and SciPy results depend on installed libraries and hardware.
+- CSR matvec visits its stored nonzeros; the event method visits only edges
+  from active sources. This difference is intentional and is reported.
+- The benchmark uses a static graph and one-hop thresholded activation. It
+  does not establish a learning or reasoning advantage.
+- CI runs only a small correctness/performance smoke benchmark. No timing
+  threshold is enforced because shared-runner timing is noisy.
