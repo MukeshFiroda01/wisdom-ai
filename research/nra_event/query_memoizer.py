@@ -51,6 +51,20 @@ class QueryMemoizer:
         min_confidence: float = 0.3,
     ) -> list[Fact]:
         key = self._key(subject, predicate, obj, min_confidence)
+
+        # The unfiltered baseline builds its candidate set from _facts.keys().
+        # That iteration order depends on the current LRU order, so replaying a
+        # prior result would not preserve stable tie ordering after intervening
+        # accesses. Keep this query on the exact baseline path.
+        if key[:3] == (None, None, None):
+            self.misses += 1
+            return self.kb.query(
+                subject=subject,
+                predicate=predicate,
+                obj=obj,
+                min_confidence=min_confidence,
+            )
+
         cached = self._cache.get(key)
         if cached is not None:
             touch_ids, result_ids = cached
