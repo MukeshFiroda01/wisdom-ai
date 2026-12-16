@@ -6,7 +6,7 @@ Can NRA infer a compact mechanism with hidden state from event/output histories,
 
 ## Method
 
-The learner receives reset-to-reset traces of integer events and integer outputs. It builds a prefix-tree transducer, then greedily merges states only when their observed transitions are compatible. Recursive transition constraints are checked transactionally: a failed merge is discarded without corrupting the current model. The final machine is serialized in deterministic breadth-first order.
+The learner receives reset-to-reset traces of integer events and integer outputs. It builds a prefix-tree transducer, then applies red/blue RPNI-style state merging, attempting to merge frontier states into established states only when their observed transitions are compatible. Recursive transition constraints are checked transactionally: a failed merge is discarded without corrupting the current model. The final machine is serialized in deterministic breadth-first order.
 
 Unknown transitions are not guessed. Applying a sequence containing an unobserved transition returns None.
 
