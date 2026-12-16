@@ -63,6 +63,7 @@ def _modular_machine(
     states = rng.randrange(2, 7)
     event_steps = (rng.randrange(1, states), rng.randrange(1, states))
     output_map = [rng.randrange(2) for _ in range(states)]
+    output_map[0], output_map[-1] = 0, 1
 
     def run(events: Sequence[int]) -> tuple[int, ...]:
         state = 0
