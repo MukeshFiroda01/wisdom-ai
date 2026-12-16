@@ -100,13 +100,18 @@ def build_compact_adjacency(kb: KnowledgeBase):
     targets = []
     confidences = []
     fact_ids = []
-    for name in names:
-        facts = kb.query(subject=name, predicate="is_a", min_confidence=0.3)
-        for fact in facts:
-            targets.append(node_ids[fact.obj])
-            confidences.append(fact.confidence)
-            fact_ids.append(fact.fact_id)
-        indptr.append(len(targets))
+    initial_lru = list(kb._facts)
+    try:
+        for name in names:
+            facts = kb.query(subject=name, predicate="is_a", min_confidence=0.3)
+            for fact in facts:
+                targets.append(node_ids[fact.obj])
+                confidences.append(fact.confidence)
+                fact_ids.append(fact.fact_id)
+            indptr.append(len(targets))
+    finally:
+        # Building a read-only cache must not perturb the KB's eviction order.
+        kb._facts = OrderedDict((fid, kb._facts[fid]) for fid in initial_lru)
     return (
         names,
         node_ids,
