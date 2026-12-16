@@ -1,4 +1,4 @@
-""""Composite event index over WISDOM's existing KnowledgeBase.
+"""Composite event index over WISDOM's existing KnowledgeBase.
 
 This is an overlay: it retains references to existing Fact objects and stores
 only fact IDs in a (subject, predicate) index. It does not duplicate triples.
