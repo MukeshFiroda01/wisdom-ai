@@ -19,6 +19,14 @@ def _costs(result: dict) -> dict[str, float]:
     }
 
 
+def _summary(ratios: list[float]) -> dict[str, float]:
+    return {
+        "mean_regret_ratio": round(statistics.mean(ratios), 4),
+        "median_regret_ratio": round(statistics.median(ratios), 4),
+        "worst_regret_ratio": round(max(ratios), 4),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--train-sizes", nargs="+", type=int, default=[256, 1024])
@@ -53,27 +61,39 @@ def main() -> None:
                         model, workload, int(args.memory_budget_mb * 1024 * 1024)
                     )
                     best = min(actual, key=actual.get)
-                    chosen_ms = actual[chosen]
                     best_ms = actual[best]
                     evaluated.append({
                         "nodes": n, "degree": degree, "active_fraction": active,
                         "changed_fraction": changed, "chosen": chosen,
-                        "actual_best": best, "chosen_ms": chosen_ms,
+                        "actual_best": best, "chosen_ms": actual[chosen],
                         "oracle_ms": best_ms,
-                        "regret_ratio": round(chosen_ms / best_ms, 4),
-                        "predicted_ms": {k: round(v, 6) for k, v in predicted.items()},
+                        "regret_ratio": actual[chosen] / best_ms,
+                        "predicted_ms": predicted,
                         "actual_ms": actual,
                         "exact_output_equivalence": result["exact_output_equivalence"],
                     })
-    ratios = [x["regret_ratio"] for x in evaluated]
+
+    ratios = [row["regret_ratio"] for row in evaluated]
+    fixed_baselines = {}
+    for backend in _costs({ "update_ms": {
+        "numba_native_sparse_delta": 1.0,
+        "numba_native_full_output": 1.0,
+        "numpy_dense_blas": 1.0,
+        "scipy_csr": 1.0,
+    }}):
+        fixed_baselines[backend] = _summary([
+            row["actual_ms"][backend] / row["oracle_ms"] for row in evaluated
+        ])
+
     chosen_counts = {}
     for row in evaluated:
         chosen_counts[row["chosen"]] = chosen_counts.get(row["chosen"], 0) + 1
+
     print(json.dumps({
-        "training_cases": len(calibration), "held_out_cases": len(evaluated),
-        "mean_regret_ratio": round(statistics.mean(ratios), 4),
-        "median_regret_ratio": round(statistics.median(ratios), 4),
-        "worst_regret_ratio": round(max(ratios), 4),
+        "training_cases": len(calibration),
+        "held_out_cases": len(evaluated),
+        "planner": _summary(ratios),
+        "fixed_backend_baselines": fixed_baselines,
         "selected_backend_counts": chosen_counts,
         "memory_budget_mb": args.memory_budget_mb,
         "cases": evaluated,
@@ -82,8 +102,9 @@ def main() -> None:
             "Train/test split holds out graph size but uses same generator family.",
             "Only update latency is optimized; backend build costs are excluded.",
             "Memory estimates are numeric payload estimates, not process RSS.",
-            "No energy, concurrency, or end-to-end WISDOM workload is measured."
-        ]
+            "No energy, concurrency, or end-to-end WISDOM workload is measured.",
+            "Three timing repeats on shared CI hardware are noisy.",
+        ],
     }, indent=2, sort_keys=True))
 
 
