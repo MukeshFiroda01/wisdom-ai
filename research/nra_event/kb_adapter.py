@@ -1,4 +1,4 @@
-"""Composite event index over WISDOM's existing KnowledgeBase.
+""""Composite event index over WISDOM's existing KnowledgeBase.
 
 This is an overlay: it retains references to existing Fact objects and stores
 only fact IDs in a (subject, predicate) index. It does not duplicate triples.
@@ -38,8 +38,9 @@ class EventIndexedKB:
                 self._by_subject_predicate.pop(key, None)
 
     def infer(self, subject: str, predicate: str, max_hops: int = 4) -> list[dict]:
-        # Keep the exact normalization, transitivity allowlist, confidence decay,
-        # path handling, cycle behavior, and result shape of KnowledgeBase.infer.
+        # Match KnowledgeBase.infer/query semantics, including its candidate-set
+        # construction. Iterating the overlay's tuple index directly can change
+        # tie ordering because Python set iteration depends on set construction.
         p = predicate.strip().lower().replace(" ", "_")
         if p not in self.kb.TRANSITIVE_PREDICATES:
             return []
@@ -50,8 +51,9 @@ class EventIndexedKB:
         for hop in range(1, max_hops + 1):
             next_frontier = []
             for node, conf, path in frontier:
-                fact_ids = self._by_subject_predicate.get((node, p), ())
-                for fid in fact_ids:
+                candidates = set(self.kb._by_subject.get(node, set()))
+                candidates.intersection_update(self.kb._by_predicate.get(p, set()))
+                for fid in candidates:
                     fact = self.kb._facts.get(fid)
                     if fact is None or fact.confidence < 0.3:
                         continue
