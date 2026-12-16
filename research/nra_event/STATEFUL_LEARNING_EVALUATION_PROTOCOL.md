@@ -56,4 +56,6 @@ Proceed only if the current learner beats the prefix-tree baseline on held-out a
 
 ## Current status
 
-The clean synthetic modular benchmark passes (30/30 tasks and 960/960 held-out sequences on the current CI configuration). Tracks A–D above are planned evaluations; no results are claimed for them yet.
+The original clean modular benchmark passes (30/30 tasks and 960/960 held-out sequences on its recorded CI configuration). A separate sample-efficiency benchmark has now been implemented at `benchmark_stateful_sample_efficiency.py`. It compares prefix-tree memorization with the state-merging learner over nested budgets and two generator families (varied modular machines and random transition/output tables), using shared held-out sequences and reporting coverage, accuracy, model size, and timing.
+
+The new benchmark has not yet produced a validated CI result. Tracks B–D remain planned: controlled truncation is not yet measured, corrupted outputs require a noise-aware learner, and nonstationarity requires a change detector. No robustness or generalization claim is made until those experiments run and pass.
