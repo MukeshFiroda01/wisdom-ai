@@ -70,7 +70,12 @@ def main() -> None:
     kb = build_kb(facts)
     ontology = OntologyStub()
     batch = lambda: ConceptFormation()._generalize_properties(kb, ontology)
+    build_start = time.perf_counter()
+    tracemalloc.start()
     index = IncrementalConceptIndex(facts)
+    _, index_peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    index_build_ms = (time.perf_counter() - build_start) * 1000
     incremental = lambda: index.candidates(
         {f"category_{c}" for c in range(args.categories)}
     )
@@ -88,8 +93,9 @@ def main() -> None:
         "exact_candidate_equivalence": batch_values == inc_values,
         "batch": measure(batch, args.repeats),
         "incremental_query": measure(incremental, args.repeats),
-        "incremental_index_build_ms": None,
-        "note": "Query-only timing excludes index construction; measure end-to-end separately.",
+        "incremental_index_build_ms": round(index_build_ms, 3),
+        "incremental_index_build_peak_tracemalloc_bytes": index_peak_bytes,
+        "note": "Incremental query timing excludes build; build time and peak allocations are reported separately. Neither tracemalloc nor these timings equal process RSS."
     }, indent=2))
 
 
