@@ -42,3 +42,36 @@ def test_rejects_conflicting_outputs_for_same_input():
         ([1, 2], [3, 5]),
         ([1, 3], [4, 7]),
     ]) is None
+
+
+def test_discovers_two_regimes_and_generalizes_outside_training_range():
+    from research.nra_event.behavioral_primitives import (
+        discover_piecewise_affine_primitive,
+    )
+
+    # Hidden rule: 2*x+1 for x <= -1; -x+4 for x > -1.
+    xs = [-3, -2, -1, 0, 1, 2]
+    ys = [2 * x + 1 if x <= -1 else -x + 4 for x in xs]
+    primitive = discover_piecewise_affine_primitive([(xs, ys)])
+    assert primitive is not None
+    assert primitive.left.slope == 2
+    assert primitive.left.intercept == 1
+    assert primitive.right.slope == -1
+    assert primitive.right.intercept == 4
+    assert primitive.apply([-5, -1, 0, 7]) == (-9, -1, 4, -3)
+
+
+def test_piecewise_discovery_rejects_simple_affine_and_underdetermined_data():
+    from research.nra_event.behavioral_primitives import (
+        discover_piecewise_affine_primitive,
+    )
+
+    assert discover_piecewise_affine_primitive([
+        ([-3, -2, -1, 0, 1, 2], [5, 7, 9, 11, 13, 15])
+    ]) is None
+    assert discover_piecewise_affine_primitive([
+        ([0, 1, 2, 3, 4], [0, 1, 4, 9, 16])
+    ]) is None
+    import pytest
+    with pytest.raises(ValueError):
+        discover_piecewise_affine_primitive([([0, 1], [0, 1])], min_points_per_region=1)
