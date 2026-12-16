@@ -128,6 +128,7 @@ class HiddenModeLibrary:
                 if switched:
                     self.reuse_count += 1
                 self.last_mode = index
+                self.quarantine.clear()
                 return pre_prediction, index, "reused" if switched else "matched"
 
         self.quarantine.append((x, y))
