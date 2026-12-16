@@ -100,3 +100,5 @@ jobs:
 
       - name: Compare stateful learning sample efficiency across generator families
         run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 100
+      - name: Benchmark reusable stateful composition across task pairs
+        run: python -m research.nra_event.benchmark_stateful_composition --components-per-side 4 --train-episodes 64
