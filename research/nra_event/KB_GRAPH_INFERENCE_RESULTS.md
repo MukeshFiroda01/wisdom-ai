@@ -128,3 +128,33 @@ measurement, (2) incremental update and invalidation costs, (3) a deliberate
 LRU/access-order policy, and (4) validation on an exported representative
 WISDOM graph. For the current small, disconnected seed KB, these synthetic
 graph results do not justify a production change.
+
+## Re-run after cache-build LRU preservation (commit 097f015)
+
+The dedicated workflow passed all graph-cache tests and benchmarks after the
+compact cache builder was changed to restore the original KB LRU order. These
+measurements supersede the earlier compact-cache timing table for this
+corrected implementation. Every tested inference output matched exactly.
+
+100-query batch measurements:
+
+| Representation | Nodes | Degree | Build (ms) | Baseline batch (ms) | Cached batch (ms) | Total (ms) | Amortized speedup |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Object adjacency | 256 | 2 | 0.254 | 1.947 | 1.163 | 1.416 | 1.37x |
+| Object adjacency | 256 | 8 | 0.749 | 11.887 | 5.976 | 6.725 | 1.77x |
+| Object adjacency | 1,024 | 2 | 1.665 | 1.649 | 0.768 | 2.434 | 0.68x |
+| Object adjacency | 1,024 | 8 | 4.851 | 21.168 | 11.009 | 15.860 | 1.34x |
+| Object adjacency | 4,096 | 2 | 7.412 | 2.240 | 0.739 | 8.151 | 0.27x |
+| Object adjacency | 4,096 | 8 | 27.040 | 23.138 | 14.545 | 41.585 | 0.56x |
+| Compact arrays | 256 | 2 | 0.600 | 2.074 | 1.596 | 2.196 | 0.94x |
+| Compact arrays | 256 | 8 | 1.566 | 12.155 | 7.547 | 9.112 | 1.33x |
+| Compact arrays | 1,024 | 2 | 2.007 | 1.537 | 1.119 | 3.126 | 0.49x |
+| Compact arrays | 1,024 | 8 | 8.783 | 19.927 | 8.247 | 17.029 | 1.17x |
+| Compact arrays | 4,096 | 2 | 10.297 | 1.819 | 1.105 | 11.402 | 0.16x |
+| Compact arrays | 4,096 | 8 | 40.503 | 23.583 | 8.437 | 48.940 | 0.48x |
+
+The object and compact representations each win only in selected high-reuse
+synthetic cases. Compact arrays do not dominate object adjacency: lower
+numeric payload is not enough to guarantee lower construction cost or total
+query cost. The graph remains static and synthetic; no RSS/energy, live KB
+export, concurrent mutation, or production-path benefit is established.
