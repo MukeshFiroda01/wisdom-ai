@@ -103,8 +103,9 @@ def discover_sparse_affine_map(
 ) -> SparseAffineMap | None:
     """Infer the minimum-support exact affine map consistent with examples.
 
-    Requires unique coefficients for each selected support and validates all
-    observations. Search is deterministic, ordered by support size then index.
+    A result is returned only when every output has exactly one identifiable
+    minimum-support rule. If distinct supports explain the demonstrations
+    equally well, the learner abstains instead of choosing by feature order.
     """
     if not examples or max_features < 0:
         return None
@@ -124,8 +125,9 @@ def discover_sparse_affine_map(
     examined = 0
     for output_index in range(output_dimensions):
         rows = [(x, y[output_index]) for x, y in normalized]
-        found = None
+        found: list[SparseOutputRule] = []
         for support_size in range(max_features + 1):
+            candidates: list[SparseOutputRule] = []
             for features in combinations(range(dimensions), support_size):
                 examined += 1
                 coefficients = _unique_solution(rows, features, dimensions)
@@ -133,12 +135,12 @@ def discover_sparse_affine_map(
                     continue
                 rule = SparseOutputRule(features, coefficients)
                 if all(rule.apply(x) == y for x, y in rows):
-                    found = rule
-                    break
-            if found is not None:
+                    candidates.append(rule)
+            if candidates:
+                found = candidates
                 break
-        if found is None:
+        if len(found) != 1:
             return None
-        rules.append(found)
+        rules.append(found[0])
 
     return SparseAffineMap(dimensions, tuple(rules), examined)
