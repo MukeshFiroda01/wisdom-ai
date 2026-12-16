@@ -19,7 +19,8 @@ def test_discovers_multivariable_piecewise_affine_rule():
     model = discover_hybrid_affine_primitive(examples)
     assert model is not None
     assert model.threshold_feature == 0
-    assert model.threshold == Fraction(-1, 2)
+    # Thresholds in (0, 1) implement x <= 0 for integer observations.
+    assert model.threshold == Fraction(1, 2)
     for x in range(-6, 7):
         for y, z in ((-3, 1), (2, -2), (4, 3)):
             assert model.apply((x, y, z)) == _target((x, y, z))
