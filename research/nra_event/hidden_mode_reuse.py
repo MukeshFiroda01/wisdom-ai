@@ -121,7 +121,7 @@ class HiddenModeLibrary:
             self.quarantine.pop(0)
         needed = self.min_candidate_samples
         if len(self.quarantine) < needed:
-            return None, None, "quarantined"
+            return pre_prediction, None, "quarantined"
 
         split = len(self.quarantine) - (needed // 2)
         training = self.quarantine[:split]
@@ -131,16 +131,16 @@ class HiddenModeLibrary:
             if len(self.quarantine) >= self.max_quarantine:
                 self.quarantine.clear()
                 self.rejected_candidates += 1
-            return None, None, "candidate_rank_deficient"
+            return pre_prediction, None, "candidate_rank_deficient"
 
         if any(abs(candidate.predict(vx) - vy) > self.tolerance for vx, vy in validation):
             # Keep a bounded rolling candidate window; no model admitted.
             self.quarantine = self.quarantine[-(needed - 1):]
             self.rejected_candidates += 1
-            return None, None, "candidate_rejected"
+            return pre_prediction, None, "candidate_rejected"
 
         if len(self.modes) >= self.max_modes:
-            return None, None, "library_full"
+            return pre_prediction, None, "library_full"
         self.modes.append(candidate)
         new_index = len(self.modes) - 1
         self.admission_count += 1
