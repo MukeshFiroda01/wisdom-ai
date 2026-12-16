@@ -1,18 +1,18 @@
 from research.nra_event.counterexample_guided import synthesize_with_counterexamples
 
 
-def test_counterexample_refines_spurious_candidate_to_general_rule():
-    # With one example, keep_odd is the first matching candidate. It fails
-    # on [2, 2], where the oracle reveals that the intended operation is unique.
+def test_counterexample_refines_spurious_candidate_to_correct_rule():
+    # On [2, 2], reverse, sort, and rotate_left all fit. The verifier's
+    # mixed-parity input exposes those spurious explanations.
     result = synthesize_with_counterexamples(
-        examples=[([1, 1], [1])],
-        verifier_inputs=[[2, 2], [3, 3], [2, 3, 2]],
-        oracle=lambda x: tuple(dict.fromkeys(x)),
+        examples=[([2, 2], [2, 2])],
+        verifier_inputs=[[4, 5], [6, 7, 8]],
+        oracle=lambda x: tuple(v for v in x if v % 2 == 0),
         max_depth=1,
     )
     assert result.verified
-    assert result.synthesis.program == ("unique",)
-    assert result.counterexamples == (((2, 2), (2,)),)
+    assert result.synthesis.program == ("keep_even",)
+    assert result.counterexamples == (((4, 5), (4,)),)
 
 
 def test_cegis_reports_unresolved_when_grammar_cannot_express_oracle():
