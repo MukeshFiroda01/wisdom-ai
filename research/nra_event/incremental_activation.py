@@ -30,6 +30,7 @@ class IncrementalActivation:
 
         self.active = [False] * node_count
         self.scores = [0.0] * node_count
+        self._outputs = [False] * node_count
         for source in initially_active:
             self._validate_node(source)
             if not self.active[source]:
@@ -60,7 +61,30 @@ class IncrementalActivation:
         return self.outputs()
 
     def outputs(self) -> list[bool]:
-        return [score >= self.threshold for score in self.scores]
+        return self._outputs.copy()
+
+    def update_deltas(self, changes: Iterable[tuple[int, bool]]) -> dict[int, bool]:
+        """Apply source changes and return only targets whose boolean output changed."""
+        touched: set[int] = set()
+        for source, new_state in changes:
+            self._validate_node(source)
+            if not isinstance(new_state, bool):
+                raise TypeError("activation states must be bool")
+            old_state = self.active[source]
+            if old_state == new_state:
+                continue
+            for target, _weight in self.rows.get(source, ()):
+                touched.add(target)
+            self._apply_source(source, 1.0 if new_state else -1.0)
+            self.active[source] = new_state
+
+        deltas: dict[int, bool] = {}
+        for target in touched:
+            new_output = self.scores[target] >= self.threshold
+            if new_output != self._outputs[target]:
+                self._outputs[target] = new_output
+                deltas[target] = new_output
+        return deltas
 
     def full_recompute(self) -> list[bool]:
         """Reference implementation used only for correctness comparisons."""
