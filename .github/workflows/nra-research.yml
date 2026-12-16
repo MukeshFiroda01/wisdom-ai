@@ -47,6 +47,7 @@ jobs:
           tests/research/test_nra_event_confidence_pruning.py
           tests/research/test_nra_event_execution_planner.py
           tests/research/test_nra_event_query_memoizer.py
+          tests/research/test_nra_event_program_induction.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -79,3 +80,6 @@ jobs:
 
       - name: Benchmark repeated KB query memoization
         run: python -m research.nra_event.benchmark_query_memoizer --sizes 1000 10000 --repeats 50
+
+      - name: Benchmark example-to-program induction and held-out generalization
+        run: python -m research.nra_event.benchmark_program_induction --tasks 100 --train-examples 6
