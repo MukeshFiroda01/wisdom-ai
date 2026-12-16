@@ -1,0 +1,42 @@
+import numpy as np
+
+from research.nra_event.noisy_sparse_affine_discovery import (
+    discover_noisy_sparse_affine_map,
+)
+
+
+def test_recovers_sparse_support_with_measurement_noise():
+    rng = np.random.default_rng(20261217)
+    x = rng.normal(size=(500, 8))
+    y = 1.5 + 2.0 * x[:, 1] - 0.7 * x[:, 4]
+    y += rng.normal(scale=0.05, size=len(y))
+    examples = [(row, (target,)) for row, target in zip(x, y)]
+
+    model = discover_noisy_sparse_affine_map(
+        examples, max_features=3, ambiguity_delta_bic=2.0
+    )
+    assert model is not None
+    assert model.outputs[0].features == (1, 4)
+    assert abs(model.outputs[0].coefficients[0] - 1.5) < 0.02
+    assert abs(model.outputs[0].coefficients[1] - 2.0) < 0.02
+    assert abs(model.outputs[0].coefficients[2] + 0.7) < 0.02
+    assert model.outputs[0].residual_rms < 0.06
+
+
+def test_abstains_when_correlated_features_are_not_identifiable():
+    rng = np.random.default_rng(7)
+    z = rng.normal(size=200)
+    x = np.column_stack((z, z, rng.normal(size=200)))
+    y = 3.0 + 2.0 * z
+    examples = [(row, (target,)) for row, target in zip(x, y)]
+
+    assert discover_noisy_sparse_affine_map(
+        examples, max_features=2, ambiguity_delta_bic=2.0
+    ) is None
+
+
+def test_rejects_invalid_numeric_examples():
+    assert discover_noisy_sparse_affine_map(
+        [((1.0, float("nan")), (2.0,)), ((2.0, 3.0), (4.0,))],
+        max_features=1,
+    ) is None
