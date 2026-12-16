@@ -53,3 +53,6 @@ jobs:
         run: python -m research.nra_event.benchmark_activation_backends --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.02 0.05 0.1 0.2 0.5 1.0 --repeats 3
       - name: Benchmark compiled native event activation
         run: python -m research.nra_event.benchmark_activation_native --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.05 0.1 0.2 0.5 1.0 --repeats 3
+
+      - name: Benchmark WISDOM KB inference against NRA event overlay
+        run: python -m research.nra_event.benchmark_kb_overlay --sizes 1000 10000 --repeats 15
