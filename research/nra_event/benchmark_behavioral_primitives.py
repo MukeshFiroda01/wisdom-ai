@@ -5,7 +5,7 @@ import argparse
 import json
 from fractions import Fraction
 
-from research.nra_event.behavioral_primitives import discover_affine_primitive
+from research.nra_event.behavioral_primitives import (\n    discover_affine_primitive,\n    discover_piecewise_affine_primitive,\n)
 
 
 def run(tasks: int = 100, train_values: int = 6) -> dict[str, object]:
