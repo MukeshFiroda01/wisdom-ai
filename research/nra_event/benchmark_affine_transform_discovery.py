@@ -19,7 +19,13 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
     heldout_exact = 0
     heldout_total = 0
     rejected_non_affine = 0
+    accepted_non_affine = 0
+    false_accept_non_affine = 0
     discovery_seconds = 0.0
+    sample_size = max(4, modulus * 3 // 4)
+    if sample_size >= modulus:
+        raise ValueError("modulus must leave at least one held-out state")
+
     for _ in range(tasks):
         hidden = tuple(
             ModularAffine(rng.randrange(modulus), rng.randrange(modulus), modulus)
@@ -27,13 +33,19 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         )
         samples = []
         for transform in hidden:
-            states = rng.sample(range(modulus), k=max(4, modulus * 3 // 4))
+            states = rng.sample(range(modulus), k=sample_size)
             samples.append([(x, transform.apply(x)) for x in states])
         start = perf_counter()
         learned = discover_generators(samples, modulus)
         discovery_seconds += perf_counter() - start
         if learned == hidden:
             recovered += 1
+            # Validate the learned generators on states excluded from fitting.
+            for transform, model, demos in zip(hidden, learned, samples):
+                train_states = {x for x, _ in demos}
+                for state in set(range(modulus)) - train_states:
+                    heldout_total += 1
+                    heldout_exact += model.apply(state) == transform.apply(state)
             for _ in range(20):
                 word = tuple(rng.randrange(2) for _ in range(30))
                 state = rng.randrange(modulus)
@@ -43,15 +55,22 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
                     == apply_word(hidden, word, state)
                 )
 
-        # A random permutation is a negative control. It is only counted as
-        # rejected if the affine learner abstains; accidental affine maps are
-        # valid compact representations and must not be labelled failures.
+        # Split each random permutation into training and unseen states.
+        # An accepted affine fit is only a valid compact explanation if it
+        # also predicts every held-out state correctly.
         permutation = list(range(modulus))
         rng.shuffle(permutation)
-        non_affine_samples = list(enumerate(permutation))
-        non_affine_samples = non_affine_samples[:max(4, modulus * 3 // 4)]
-        if discover_generators([non_affine_samples], modulus) is None:
+        train_states = set(rng.sample(range(modulus), k=sample_size))
+        train = [(x, permutation[x]) for x in sorted(train_states)]
+        heldout = [(x, permutation[x]) for x in range(modulus) if x not in train_states]
+        candidate = discover_generators([train], modulus)
+        if candidate is None:
             rejected_non_affine += 1
+        else:
+            accepted_non_affine += 1
+            model = candidate[0]
+            if any(model.apply(x) != y for x, y in heldout):
+                false_accept_non_affine += 1
 
     return {
         "tasks": tasks,
@@ -60,16 +79,18 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         "demonstration_coverage": "random 75% of states per generator",
         "recovered_generator_pairs": recovered,
         "generator_pair_recovery_rate": recovered / tasks,
-        "heldout_word_tests": heldout_total,
-        "heldout_word_exact": heldout_exact,
-        "heldout_word_exact_rate": heldout_exact / heldout_total if heldout_total else None,
-        "random_permutation_controls_rejected": rejected_non_affine,
+        "heldout_state_and_word_tests": heldout_total,
+        "heldout_state_and_word_exact": heldout_exact,
+        "heldout_exact_rate": heldout_exact / heldout_total if heldout_total else None,
+        "random_permutation_controls_rejected_at_fit": rejected_non_affine,
+        "random_permutation_controls_accepted_at_fit": accepted_non_affine,
+        "accepted_random_permutations_failing_heldout_validation": false_accept_non_affine,
         "random_permutation_control_tasks": tasks,
         "discovery_seconds_total": discovery_seconds,
         "limitations": [
             "The affine hypothesis family and state modulus are supplied.",
             "Synthetic finite-state systems only; no noisy observations.",
-            "A random permutation may itself be affine and is correctly accepted.",
+            "Random permutations are split into fit and held-out states to expose overfitting.",
             "No comparison with transformers or general-purpose neural models.",
         ],
     }
