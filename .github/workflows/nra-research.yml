@@ -58,6 +58,7 @@ jobs:
           tests/research/test_nra_event_hidden_mode_reuse.py
           tests/research/test_nra_event_shared_mechanism_discovery.py
           tests/research/test_nra_event_sparse_affine_discovery.py
+          tests/research/test_nra_event_noisy_sparse_affine_discovery.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
