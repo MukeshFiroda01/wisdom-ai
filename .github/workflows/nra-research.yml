@@ -125,3 +125,4 @@ jobs:
         run: python -m research.nra_event.benchmark_symbolic_numeric_generalization --tasks 100
       - name: Benchmark multivariable hybrid rule generalization
         run: python -m research.nra_event.benchmark_hybrid_primitives --tasks 100
+\n      - name: Compare replay, incremental, memoized and predictive state updates\n        run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180\n
