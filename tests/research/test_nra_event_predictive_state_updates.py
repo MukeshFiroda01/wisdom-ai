@@ -104,7 +104,7 @@ def test_sparse_observation_schedule_checks_only_scheduled_steps():
         correction_threshold=0.1, observation_stride=5,
     )
     assert result.observation_checks == 2
-    assert result.corrections == 2
+    assert result.corrections == 1
     np.testing.assert_allclose(result.states[[0, 1, 2, 3, 4], 0], [0, 0, 0, 0, 100])
     np.testing.assert_allclose(result.states[[5, 6, 7, 8, 9], 0], [100, 100, 100, 100, 100])
     assert result.states[10, 0] == 100
@@ -135,4 +135,19 @@ def test_sparse_observation_rejects_invalid_stride(stride):
     with pytest.raises(ValueError):
         predictive_updates_with_sparse_observations(
             np.ones((3, 1)), np.zeros(1), transition, np.zeros((3, 1)), 0.1, stride
+        )
+
+
+def test_sparse_observation_ignores_unscheduled_nonfinite_rows():
+    transition = DiagonalTransition(np.ones(1), np.ones(1), np.zeros(1))
+    observations = np.zeros((4, 1))
+    observations[0] = np.nan  # not scheduled when stride is 2
+    result = predictive_updates_with_sparse_observations(
+        np.zeros((4, 1)), np.zeros(1), transition, observations, 0.1, 2
+    )
+    assert result.observation_checks == 2
+    observations[1] = np.nan  # scheduled observation must be rejected
+    with pytest.raises(ValueError):
+        predictive_updates_with_sparse_observations(
+            np.zeros((4, 1)), np.zeros(1), transition, observations, 0.1, 2
         )

@@ -198,12 +198,15 @@ def predictive_updates_with_sparse_observations(
     observations = np.asarray(observations, dtype=np.float64)
     if transition.dimensions != state.size or observations.shape != events.shape:
         raise ValueError("transition and observation dimensions must match events")
-    if not np.all(np.isfinite(observations)):
-        raise ValueError("observations must be finite")
     if correction_threshold < 0 or not np.isfinite(correction_threshold):
         raise ValueError("correction_threshold must be finite and non-negative")
-    if not isinstance(observation_stride, (int, np.integer)) or observation_stride < 1:
+    if isinstance(observation_stride, (bool, np.bool_)) or not isinstance(
+        observation_stride, (int, np.integer)
+    ) or observation_stride < 1:
         raise ValueError("observation_stride must be a positive integer")
+    scheduled_observations = observations[observation_stride - 1::observation_stride]
+    if not np.all(np.isfinite(scheduled_observations)):
+        raise ValueError("scheduled observations must be finite")
     output = np.empty_like(observations)
     checks = corrections = 0
     for index, event in enumerate(events):
