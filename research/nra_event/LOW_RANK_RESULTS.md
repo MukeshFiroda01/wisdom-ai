@@ -78,3 +78,18 @@ Next step: test randomized range finding and adaptive rank selection only if
 they can avoid paying full SVD cost and maintain a strict error target. Compare
 against full SVD, dense BLAS, and any low-rank representation that is already
 available before runtime.
+
+## Randomized range-finding follow-up
+
+A second implementation now compares randomized range finding with exact
+truncated SVD. It samples a low-dimensional range, applies optional power
+iterations, orthogonalizes the basis, and performs a smaller SVD in that basis.
+The benchmark reports both methods separately and includes randomized
+factorization build cost. Tests check its approximation against exact
+truncated-SVD output on a decaying-spectrum matrix and validate invalid inputs.
+
+This follow-up is intended to test whether factorization setup can be reduced.
+It is not yet a result: the updated dedicated CI workflow must pass and its
+timings/errors must be recorded before drawing a conclusion. Randomized methods
+can also fail to capture weak or flat-spectrum directions; oversampling and
+power iterations add computation.
