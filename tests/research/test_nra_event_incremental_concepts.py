@@ -84,8 +84,9 @@ def test_property_confidence_update_replaces_old_evidence():
 def test_category_retraction_removes_member_evidence():
     facts = fixture_facts()
     index = IncrementalConceptIndex(facts)
-    member_fact = next(f for f in facts if f.subject == "python" and f.predicate == "is_a")
-    index.remove(member_fact.fact_id)
+    for subject in ["python", "ruby", "perl", "bash", "javascript"]:
+        member_fact = next(f for f in facts if f.subject == subject and f.predicate == "is_a")
+        index.remove(member_fact.fact_id)
     assert index.candidates({"scripting_language"}) == []
 
 
