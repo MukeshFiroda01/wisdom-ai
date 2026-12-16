@@ -44,6 +44,7 @@ jobs:
           tests/research/test_nra_event_activation_backends.py
           tests/research/test_nra_event_activation_native.py
           tests/research/test_nra_event_low_rank.py
+          tests/research/test_nra_event_confidence_pruning.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -69,3 +70,5 @@ jobs:
         run: python -m research.nra_event.benchmark_kb_graph_inference --compact --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
       - name: Benchmark truncated-SVD low-rank matrix computation
         run: python -m research.nra_event.benchmark_low_rank --sizes 128 256 --ranks 8 16 32 64 --spectra flat decay --query-counts 1 10 100 --repeats 3
+      - name: Benchmark confidence-bound pruning for KB inference
+        run: python -m research.nra_event.benchmark_confidence_pruning --nodes 128 512 --degrees 2 8 --thresholds 0.1 0.3 0.5 0.7 --repeats 5
