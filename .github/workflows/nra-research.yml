@@ -54,6 +54,7 @@ jobs:
           tests/research/test_nra_event_behavioral_primitives.py
           tests/research/test_nra_event_stateful_primitives.py
           tests/research/test_nra_event_stateful_composition.py
+          tests/research/test_nra_event_hybrid_primitives.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -104,3 +105,5 @@ jobs:
         run: python -m research.nra_event.benchmark_stateful_composition --components-per-side 4 --train-episodes 64
       - name: Benchmark symbolic numeric rule generalization
         run: python -m research.nra_event.benchmark_symbolic_numeric_generalization --tasks 100
+      - name: Benchmark multivariable hybrid rule generalization
+        run: python -m research.nra_event.benchmark_hybrid_primitives --tasks 100
