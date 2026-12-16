@@ -101,7 +101,7 @@ jobs:
       - name: Benchmark sparse affine mechanism discovery
         run: python -m research.nra_event.benchmark_sparse_affine_discovery --tasks 20
       - name: Stress-test noisy sparse mechanism discovery
-        run: python -m research.nra_event.benchmark_noisy_sparse_affine_discovery --tasks 12
+        run: python -m research.nra_event.benchmark_noisy_sparse_affine_discovery --tasks 30
 
       - name: Benchmark behavior-first primitive discovery
         run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
