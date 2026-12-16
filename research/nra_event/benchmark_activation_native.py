@@ -151,12 +151,10 @@ def run_case(n: int, degree: int, active_fraction: float,
         lambda: build_native_state(n, edges, initial, threshold), repeats
     )
 
-    from research.nra_event.benchmark_activation_backends import make_graph
-    _edges, rows = make_graph(n, degree, seed)
     from research.nra_event.incremental_activation import IncrementalActivation
 
     def build_python():
-        return IncrementalActivation(n, _edges, threshold, initial)
+        return IncrementalActivation(n, edges, threshold, initial)
 
     python_state, python_build_ms = _build_median(build_python, repeats)
 
@@ -176,8 +174,15 @@ def run_case(n: int, degree: int, active_fraction: float,
     reconstructed = before.copy()
     for target, value in delta.items():
         reconstructed[target] = value
-    if not np.array_equal(reconstructed, expected):
-        raise AssertionError("Native event kernel differs from CSR reference.")
+    python_check = build_python()
+    python_outputs = np.asarray(python_check.update(changes), dtype=bool)
+    dense_expected = (dense @ (initial_vector + np.isin(
+        np.arange(n), changed
+    ).astype(np.float32))) >= threshold
+    if not (np.array_equal(reconstructed, expected)
+            and np.array_equal(python_outputs, expected)
+            and np.array_equal(dense_expected, expected)):
+        raise AssertionError("Activation backends are not exactly equivalent.")
 
     def native_delta_factory():
         state = build_native_state(n, edges, initial, threshold)
