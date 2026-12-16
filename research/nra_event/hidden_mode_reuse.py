@@ -113,16 +113,22 @@ class HiddenModeLibrary:
         if len(x) != self.dimensions or not all(isfinite(v) for v in (*x, y)):
             raise ValueError("observation must be finite and match input dimension")
 
+        # Prediction is made from the previously active model before y is
+        # inspected. The observed target is used only for post-prediction
+        # regime assignment and change detection.
+        pre_prediction = (
+            self.modes[self.last_mode].predict(x)
+            if self.last_mode is not None else None
+        )
         if self.modes:
-            predictions = [(abs(mode.predict(x) - y), i, mode.predict(x))
-                           for i, mode in enumerate(self.modes)]
-            error, index, prediction = min(predictions, key=lambda item: (item[0], item[1]))
+            scored = [(abs(mode.predict(x) - y), i) for i, mode in enumerate(self.modes)]
+            error, index = min(scored, key=lambda item: (item[0], item[1]))
             if error <= self.tolerance:
                 switched = self.last_mode is not None and index != self.last_mode
                 if switched:
                     self.reuse_count += 1
                 self.last_mode = index
-                return prediction, index, "reused" if switched else "matched"
+                return pre_prediction, index, "reused" if switched else "matched"
 
         self.quarantine.append((x, y))
         if len(self.quarantine) > self.max_quarantine:
