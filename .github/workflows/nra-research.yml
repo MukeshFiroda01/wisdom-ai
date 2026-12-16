@@ -50,7 +50,7 @@ jobs:
           tests/research/test_nra_event_program_induction.py
           tests/research/test_nra_event_counterexample_guided.py
           tests/research/test_nra_event_program_library.py
-          tests/research/test_nra_event_program_library_synthesis.py
+          tests/research/test_nra_event_program_library_synthesis.py\n          tests/research/test_nra_event_behavioral_primitives.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -88,3 +88,4 @@ jobs:
         run: python -m research.nra_event.benchmark_program_induction --tasks 100 --train-examples 6
       - name: Benchmark reusable primitive library on held-out programs
         run: python -m research.nra_event.benchmark_program_library --train-tasks 60 --held-out-tasks 40
+\n      - name: Benchmark behavior-first primitive discovery\n        run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6\n
