@@ -1,58 +1,78 @@
-"""Experimental event-indexed adapter for WISDOM's symbolic KnowledgeBase.
+"""Composite event index over WISDOM's existing KnowledgeBase.
 
-The adapter consumes Fact-like records without modifying the production KB.
-It intentionally reproduces KnowledgeBase.infer semantics for the supported
-transitive predicates so that performance can be compared without changing
-what is inferred.
+This is an overlay: it retains references to existing Fact objects and stores
+only fact IDs in a (subject, predicate) index. It does not duplicate triples.
 """
 from __future__ import annotations
-from collections import defaultdict, deque
-from typing import Iterable, Any
+
+from collections import defaultdict
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from backend.knowledge.knowledge_base import KnowledgeBase
+
 
 class EventIndexedKB:
-    TRANSITIVE_PREDICATES = {"is_a", "part_of", "located_in", "type_of", "subclass_of"}
-    DECAY_PER_HOP = 0.9
+    """Indexed overlay that delegates fact storage and semantics to WISDOM KB."""
 
-    def __init__(self, facts: Iterable[Any]):
-        # Keyed by (subject, predicate); query work visits only matching facts.
-        self._out: dict[tuple[str, str], list[tuple[str, float]]] = defaultdict(list)
-        self.fact_count = 0
-        for fact in facts:
-            confidence = float(fact.confidence)
-            if confidence >= 0.3:
-                subject = str(fact.subject).strip().lower()
-                predicate = str(fact.predicate).strip().lower().replace(" ", "_")
-                obj = str(fact.obj).strip().lower()
-                self._out[(subject, predicate)].append((obj, confidence))
-                self.fact_count += 1
+    def __init__(self, kb: "KnowledgeBase"):
+        self.kb = kb
+        self._by_subject_predicate: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for fid, fact in kb._facts.items():
+            self._by_subject_predicate[(fact.subject, fact.predicate)].add(fid)
         self.edge_visits = 0
 
+    def on_store(self, fact_id: str) -> None:
+        """Call after KB.store for a newly inserted fact."""
+        fact = self.kb._facts.get(fact_id)
+        if fact is not None:
+            self._by_subject_predicate[(fact.subject, fact.predicate)].add(fact_id)
+
+    def on_evict(self, fact_id: str, subject: str, predicate: str) -> None:
+        """Call when the underlying KB evicts a fact from RAM."""
+        key = (subject.strip().lower(), predicate.strip().lower().replace(" ", "_"))
+        ids = self._by_subject_predicate.get(key)
+        if ids is not None:
+            ids.discard(fact_id)
+            if not ids:
+                self._by_subject_predicate.pop(key, None)
+
     def infer(self, subject: str, predicate: str, max_hops: int = 4) -> list[dict]:
-        pred = predicate.strip().lower().replace(" ", "_")
-        if pred not in self.TRANSITIVE_PREDICATES:
+        # Keep the exact normalization, transitivity allowlist, confidence decay,
+        # path handling, cycle behavior, and result shape of KnowledgeBase.infer.
+        p = predicate.strip().lower().replace(" ", "_")
+        if p not in self.kb.TRANSITIVE_PREDICATES:
             return []
-        start = subject.strip().lower()
-        visited = {start}
-        frontier = [(start, 1.0, [start])]
+        s0 = subject.strip().lower()
+        visited = {s0}
+        frontier = [(s0, 1.0, [s0])]
         derived: dict[str, dict] = {}
         for hop in range(1, max_hops + 1):
-            following = []
-            for node, confidence, path in frontier:
-                for obj, fact_confidence in self._out.get((node, pred), ()):
+            next_frontier = []
+            for node, conf, path in frontier:
+                fact_ids = self._by_subject_predicate.get((node, p), ())
+                for fid in fact_ids:
+                    fact = self.kb._facts.get(fid)
+                    if fact is None or fact.confidence < 0.3:
+                        continue
                     self.edge_visits += 1
-                    new_conf = confidence * fact_confidence * self.DECAY_PER_HOP
+                    obj = fact.obj
+                    new_conf = conf * fact.confidence * self.kb._DECAY_PER_HOP
                     if obj not in derived or new_conf > derived[obj]["confidence"]:
                         derived[obj] = {
-                            "object": obj, "confidence": round(new_conf, 3),
-                            "hops": hop, "path": path + [obj],
+                            "object": obj,
+                            "confidence": round(new_conf, 3),
+                            "hops": hop,
+                            "path": path + [obj],
                         }
                     if obj not in visited:
                         visited.add(obj)
-                        following.append((obj, new_conf, path + [obj]))
-            frontier = following
+                        next_frontier.append((obj, new_conf, path + [obj]))
+            frontier = next_frontier
             if not frontier:
                 break
         return sorted(
-            [item for item in derived.values() if item["hops"] > 1],
-            key=lambda item: item["confidence"], reverse=True,
+            [d for d in derived.values() if d["hops"] > 1],
+            key=lambda d: d["confidence"],
+            reverse=True,
         )
