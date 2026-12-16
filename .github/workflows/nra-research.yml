@@ -128,4 +128,4 @@ jobs:
         run: python -m research.nra_event.benchmark_hybrid_primitives --tasks 100
 
       - name: Compare replay, incremental, memoized and predictive state updates
-        run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180\n
+        run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
