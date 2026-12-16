@@ -69,15 +69,24 @@ def fit_diagonal_transition(events: FloatArray, states: FloatArray) -> DiagonalT
         raise ValueError("states must contain one more row than events")
     if events.shape[1] < 1 or not np.all(np.isfinite(events)) or not np.all(np.isfinite(states)):
         raise ValueError("training arrays must be finite and non-empty")
-    design = np.column_stack((states[:-1], events, np.ones(events.shape[0])))
-    coefficients, _, rank, _ = np.linalg.lstsq(design, states[1:], rcond=None)
-    if rank < 3:
-        raise ValueError("training data do not identify all transition coefficients")
-    return DiagonalTransition(
-        decay=coefficients[0].copy(),
-        gain=coefficients[1].copy(),
-        bias=coefficients[2].copy(),
-    )
+    decay = np.empty(events.shape[1], dtype=np.float64)
+    gain = np.empty(events.shape[1], dtype=np.float64)
+    bias = np.empty(events.shape[1], dtype=np.float64)
+    for dimension in range(events.shape[1]):
+        design = np.column_stack((
+            states[:-1, dimension],
+            events[:, dimension],
+            np.ones(events.shape[0]),
+        ))
+        coefficients, _, rank, _ = np.linalg.lstsq(
+            design, states[1:, dimension], rcond=None
+        )
+        if rank < 3:
+            raise ValueError(
+                f"training data do not identify transition coefficients for dimension {dimension}"
+            )
+        decay[dimension], gain[dimension], bias[dimension] = coefficients
+    return DiagonalTransition(decay=decay, gain=gain, bias=bias)
 
 
 def replay_every_prefix(
