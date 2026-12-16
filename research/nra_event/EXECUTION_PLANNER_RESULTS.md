@@ -1,35 +1,31 @@
 # Profile-calibrated activation backend planner — results
 
-## Validation
+## Latest validated run
 
-GitHub Actions run 222 completed successfully on commit `dc60d4303bac0cdbb2fa43ba33b50bcedb3f3e46`.
+On commit `3e8015d765ec799e61eda3cf056a34997de6b9b6`, the dedicated NRA workflow completed successfully, including the planner benchmark. All 16 held-out cases had exact output equivalence across backends.
 
-- All isolated NRA research tests passed.
-- All benchmark stages completed, including the execution planner.
-- The planner benchmark compared 32 calibration cases (256- and 1,024-node graphs) with 16 held-out 4,096-node cases.
-- Every evaluated backend case reported exact output equivalence.
+- 32 calibration cases (256 and 1,024 nodes).
+- 16 held-out cases (4,096 nodes).
+- The fitted planner selected SciPy CSR in all 16 held-out cases.
+- Planner mean regret: **1.2499×**; median: **1.0000×**; worst: **2.747×**.
+- Fixed SciPy CSR baseline: **identical regret** (mean 1.2499×, median 1.0000×, worst 2.747×).
 
-## Held-out result
+Regret is selected-backend latency divided by the fastest measured backend latency for that exact case. A value of 1.0 means the selected backend matched the measured winner.
 
-| Metric | Result |
-|---|---:|
-| Calibration cases | 32 |
-| Held-out cases | 16 |
-| Mean regret vs per-case fastest backend | 1.1419× |
-| Median regret | 1.0000× |
-| Worst regret | 2.7023× |
-| Backend selections | SciPy CSR: 14; Numba native full output: 2 |
+## Fixed-backend comparison
 
-Regret is selected-backend latency divided by the fastest backend's measured latency for that exact held-out case. A value of 1.0 means the selector matched the measured winner.
+| Fixed backend | Mean regret | Median regret | Worst regret |
+|---|---:|---:|---:|
+| SciPy CSR | 1.2499× | 1.0000× | 2.747× |
+| Numba native full output | 3.6719× | 2.8371× | 8.4765× |
+| Numba native sparse delta | 4.4430× | 3.5009× | 9.7845× |
+| NumPy dense BLAS | 28.3701× | 21.2714× | 74.0904× |
 
-The median was optimal, but the worst case was not: at 4,096 nodes, degree 4, 1% active and 1% changed, the selector chose SciPy CSR (0.0354 ms) while Numba native full output measured 0.0131 ms, a 2.70× regret. Another sparse case also favored Numba. The planner therefore has a real but imperfect ability to select across backend families; it is not yet reliable enough for production routing.
+**Decision: reject the learned planner in its current form.** It collapsed to the same choice as always-SciPy-CSR and provided no measured advantage. The 2.747× worst regret is timing-sensitive and reflects the narrow low-activity regime where native Numba sometimes wins. Do not integrate this selector into WISDOM.
 
-## Interpretation
+## What this teaches us
 
-1. **The selector usually chose the right backend family.** SciPy CSR won 14 of 16 held-out cases; Numba native full output won the remaining two.
-2. **The current log-linear model missed a narrow low-activity/low-change regime.** Its worst miss was substantial even though the median regret was zero.
-3. **The benchmark does not show that learning a planner beats a fixed backend.** SciPy CSR was selected in 14/16 cases and is the obvious strong fixed baseline to compare in the next evaluation.
-4. **Exact output parity held** across all measured cases; this is a latency-selection experiment, not a quality trade-off.
+A model that predicts backend latency is not automatically useful. If one backend wins most of the workload distribution, a learned router adds complexity without value. Any future router must beat the best fixed policy on a genuinely shifted workload distribution and after build, warm-up, switching, memory and measurement costs.
 
 ## Limitations
 
@@ -38,15 +34,8 @@ The median was optimal, but the worst case was not: at 4,096 nodes, degree 4, 1%
 - Build, compilation, warm-up and backend switching costs are excluded.
 - Memory constraints use estimated numeric payload, not process RSS.
 - No energy, concurrency, tail-latency or end-to-end WISDOM workload is measured.
-- Three timing repeats on shared CI hardware are not a stable cross-machine latency model.
+- Three timing repeats on shared CI hardware are noisy.
 
-## Decision and next experiment
+## Next experiment
 
-Keep the planner research-only. Do not integrate it into WISDOM's production answering path.
-
-Next, compare the learned selector against:
-- always-SciPy-CSR;
-- always-Numba-native-full-output;
-- the per-case oracle (an unattainable upper bound).
-
-Then expand the held-out matrix across graph sizes and workload families, add backend build/switching costs and process RSS, and measure on more than one hardware class. A selector is useful only if it beats a simple fixed policy after those costs.
+The next higher-upside direction is not another fitted selector. It is exact reuse of prior work: bounded query-result memoization with write invalidation and LRU-semantic preservation, benchmarked against the existing indexed KB query path. This can eliminate repeated set intersections when the same query is asked repeatedly, but only for read-mostly workloads and only if cache maintenance costs are accounted for.
