@@ -102,3 +102,5 @@ jobs:
         run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 100
       - name: Benchmark reusable stateful composition across task pairs
         run: python -m research.nra_event.benchmark_stateful_composition --components-per-side 4 --train-episodes 64
+      - name: Benchmark symbolic numeric rule generalization
+        run: python -m research.nra_event.benchmark_symbolic_numeric_generalization --tasks 100
