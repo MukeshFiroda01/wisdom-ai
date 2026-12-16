@@ -36,6 +36,7 @@ jobs:
           tests/research/test_nra_event_kb_overlay.py
           tests/research/test_nra_event_kb_selective_query.py
           tests/research/test_nra_event_kb_query_matrix.py
+          tests/research/test_nra_event_kb_graph_inference.py
           tests/research/test_nra_event_incremental_concepts.py
           tests/research/test_nra_event_relation_composition.py
           tests/research/test_nra_event_kernel_benchmarks.py
@@ -60,3 +61,6 @@ jobs:
         run: python -m research.nra_event.benchmark_kb_selective_query --sizes 1000 10000 --repeats 30
       - name: Benchmark KB query-shape matrix
         run: python -m research.nra_event.benchmark_kb_query_matrix --sizes 1000 10000 --repeats 20
+
+      - name: Benchmark cached adjacency for transitive KB inference
+        run: python -m research.nra_event.benchmark_kb_graph_inference --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
