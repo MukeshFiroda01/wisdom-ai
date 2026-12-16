@@ -4,7 +4,7 @@ from research.nra_event.program_induction import execute, synthesize
 def test_synthesizes_composed_rule_and_generalizes_to_unseen_input():
     examples = [
         ([1, 2, 3], [4, 3, 2]),
-        ([0, 5, -1], [0, 6, 2]),
+        ([0, 5, -1], [0, 6, 1]),
         ([2, 2, 7], [8, 3, 3]),
     ]
     result = synthesize(examples, max_depth=2)
