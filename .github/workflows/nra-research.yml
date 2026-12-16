@@ -46,6 +46,7 @@ jobs:
           tests/research/test_nra_event_low_rank.py
           tests/research/test_nra_event_confidence_pruning.py
           tests/research/test_nra_event_execution_planner.py
+          tests/research/test_nra_event_query_memoizer.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -75,3 +76,6 @@ jobs:
         run: python -m research.nra_event.benchmark_confidence_pruning --nodes 128 512 --degrees 2 8 --thresholds 0.1 0.3 0.5 0.7 --repeats 5
       - name: Benchmark calibrated activation backend selection
         run: python -m research.nra_event.benchmark_execution_planner --train-sizes 256 1024 --test-sizes 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.05 0.2 0.5 --repeats 3 --memory-budget-mb 64
+
+      - name: Benchmark repeated KB query memoization
+        run: python -m research.nra_event.benchmark_query_memoizer --sizes 1000 10000 --repeats 50
