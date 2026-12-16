@@ -31,10 +31,15 @@ def discover_stable_noisy_sparse_affine_map(
     ambiguity_delta_bic: float = 2.0,
     bootstrap_replicates: int = 40,
     minimum_frequency: float = 0.8,
+    minimum_valid_fraction: float = 0.7,
     seed: int = 0,
 ) -> StabilityDiscovery:
     """Return the full-data BIC model only if every output support is stable."""
-    if bootstrap_replicates < 1 or not 0.5 < minimum_frequency <= 1.0:
+    if (
+        bootstrap_replicates < 1
+        or not 0.5 < minimum_frequency <= 1.0
+        or not 0.0 < minimum_valid_fraction <= 1.0
+    ):
         return StabilityDiscovery(None, (), False)
     if len(examples) < 4:
         return StabilityDiscovery(None, (), False)
@@ -78,7 +83,8 @@ def discover_stable_noisy_sparse_affine_map(
             if denominator else 0.0
         )
         frequencies.append((rule.features, frequency))
-        stable = stable and frequency >= minimum_frequency
+        enough_valid = denominator >= int(np.ceil(bootstrap_replicates * minimum_valid_fraction))
+        stable = stable and enough_valid and frequency >= minimum_frequency
 
     return StabilityDiscovery(
         full_model if stable else None,
