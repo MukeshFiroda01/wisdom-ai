@@ -55,3 +55,33 @@ claim LRU-order equivalence or drop-in behavioural equivalence. The cache
 must not be integrated into production `infer()` as-is. Any future integration
 would need an explicit LRU policy decision (or a redesigned deterministic
 access policy) and separate correctness/performance evaluation.
+
+
+## CI benchmark results (commit e991f98)
+
+The dedicated NRA workflow completed successfully. Every graph-cache case
+reported exact inferred-output equivalence. Timings are medians from shared
+GitHub Actions hardware; interpret small differences cautiously.
+
+Representative 100-query batches:
+
+| Nodes | Degree | Baseline batch (ms) | Cache build (ms) | Cached query batch (ms) | Total incl. build (ms) | Amortized speedup |
+|---:|---:|---:|---:|---:|---:|---:|
+| 256 | 2 | 2.500 | 0.366 | 1.013 | 1.378 | 1.81x |
+| 256 | 8 | 15.138 | 0.885 | 7.341 | 8.226 | 1.84x |
+| 1,024 | 2 | 2.109 | 1.902 | 1.057 | 2.959 | 0.71x |
+| 1,024 | 8 | 19.573 | 3.921 | 8.759 | 12.680 | 1.54x |
+| 4,096 | 2 | 2.642 | 8.762 | 1.172 | 9.934 | 0.27x |
+| 4,096 | 8 | 24.689 | 28.753 | 11.341 | 40.094 | 0.62x |
+
+Steady-state cached traversal is about 2.0–2.5x faster in these cases, but
+construction dominates at larger graph sizes. At 4,096 nodes, even 100 queries
+do not repay the cache build in this experiment. At 256 nodes, 100 queries do.
+At 1,024 nodes, amortization depends on graph degree. A single query never
+repays construction in the reported sweep.
+
+This is a narrow synthetic result, not an end-to-end WISDOM improvement.
+The adjacency cache also does not reproduce the original query() LRU touch
+order; exact inferred outputs and stale-eviction filtering are tested, but
+full behavioural equivalence is not. Do not integrate it as a transparent
+replacement. No process RSS, energy, or dynamic graph-update cost is measured.
