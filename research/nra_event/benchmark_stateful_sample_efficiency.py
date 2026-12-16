@@ -57,15 +57,19 @@ class PrefixTree:
         return tuple(outputs)
 
 
-def _modular_machine(task_seed: int, states: int = 4) -> Callable[[Sequence[int]], tuple[int, ...]]:
-    salt = task_seed % 2
+def _modular_machine(
+    rng: random.Random,
+) -> Callable[[Sequence[int]], tuple[int, ...]]:
+    states = rng.randrange(2, 7)
+    event_steps = (rng.randrange(1, states), rng.randrange(1, states))
+    output_map = [rng.randrange(2) for _ in range(states)]
 
     def run(events: Sequence[int]) -> tuple[int, ...]:
         state = 0
         outputs = []
         for event in events:
-            state = (state + event + 1) % states
-            outputs.append((state + salt) % 2)
+            state = (state + event_steps[event]) % states
+            outputs.append(output_map[state])
         return tuple(outputs)
 
     return run
@@ -133,7 +137,7 @@ def run(
         for task in range(tasks):
             task_rng = random.Random(root_rng.randrange(2**32))
             oracle = (
-                _modular_machine(task)
+                _modular_machine(task_rng)
                 if family == "modular"
                 else _random_mealy_machine(task_rng)
             )
