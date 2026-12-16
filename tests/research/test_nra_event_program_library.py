@@ -61,3 +61,13 @@ def test_learned_library_compresses_held_out_programs_without_changing_meaning()
     encoded = compress_program(held_out, result.library)
     assert encoded == ("learned_1", "keep_odd")
     assert expand_program(encoded, result.library) == held_out
+
+
+
+def test_overlapping_windows_do_not_fake_repeated_occurrences():
+    result = learn_library(
+        [("x", "x", "x")],
+        min_frequency=2,
+        max_primitive_length=2,
+    )
+    assert result.library == {}
