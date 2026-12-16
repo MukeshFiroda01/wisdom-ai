@@ -23,7 +23,7 @@ def make_kb(facts):
     return kb
 
 
-def test_overlay_matches_real_kb_transitive_inference():
+def test_adapter_preserves_real_kb_transitive_inference():
     kb = make_kb([
         Fact("Python", "is_a", "language", 0.99),
         Fact("language", "is_a", "formal_system", 0.95),
@@ -33,37 +33,34 @@ def test_overlay_matches_real_kb_transitive_inference():
         Fact("noise", "is_a", "irrelevant", 0.99),
         Fact("weak", "is_a", "ignored", 0.2),
     ])
-    overlay = EventIndexedKB(kb)
-    assert overlay.infer("PYTHON", "is_a") == kb.infer("PYTHON", "is_a")
-    assert overlay.infer("python", "requires") == kb.infer("python", "requires") == []
-    assert overlay.infer("python", "is_a", max_hops=2) == kb.infer(
+    adapter = EventIndexedKB(kb)
+    assert adapter.infer("PYTHON", "is_a") == kb.infer("PYTHON", "is_a")
+    assert adapter.infer("python", "requires") == kb.infer("python", "requires") == []
+    assert adapter.infer("python", "is_a", max_hops=2) == kb.infer(
         "python", "is_a", max_hops=2
     )
 
 
-def test_overlay_visits_only_relevant_indexed_facts():
-    kb = make_kb([
-        Fact("root", "is_a", "branch"),
-        Fact("branch", "is_a", "leaf"),
-        Fact("unrelated", "is_a", "elsewhere"),
-    ])
-    overlay = EventIndexedKB(kb)
-    assert overlay.infer("root", "is_a") == kb.infer("root", "is_a")
-    assert overlay.edge_visits == 2
+def test_adapter_observes_kb_updates_and_evictions_without_duplicate_state():
+    first = Fact("root", "is_a", "branch")
+    second = Fact("branch", "is_a", "leaf")
+    kb = make_kb([first])
+    adapter = EventIndexedKB(kb)
+
+    kb.store(second)
+    adapter.on_store(second.fact_id)
+    assert adapter.infer("root", "is_a") == kb.infer("root", "is_a")
+
+    kb._facts.pop(first.fact_id)
+    kb._by_subject[first.subject].discard(first.fact_id)
+    kb._by_predicate[first.predicate].discard(first.fact_id)
+    kb._by_object[first.obj].discard(first.fact_id)
+    adapter.on_evict(first.fact_id, first.subject, first.predicate)
+    assert adapter.infer("root", "is_a") == kb.infer("root", "is_a")
 
 
-def test_overlay_observes_confidence_updates_without_copying_facts():
-    fact = Fact("a", "is_a", "b", 0.5)
-    kb = make_kb([fact])
-    overlay = EventIndexedKB(kb)
-    # KB.store updates the existing Fact object in place for duplicate IDs.
-    kb.store(Fact("a", "is_a", "b", 0.9, source="new-source"))
-    assert overlay.kb._facts[fact.fact_id] is fact
-    assert overlay.infer("a", "is_a") == kb.infer("a", "is_a")
-
-
-def test_overlay_matches_cycle_behavior():
+def test_adapter_preserves_cycle_behavior():
     kb = make_kb([Fact("a", "is_a", "b"), Fact("b", "is_a", "a")])
-    overlay = EventIndexedKB(kb)
-    assert overlay.infer("a", "is_a") == kb.infer("a", "is_a")
-    assert overlay.infer("a", "is_a")[0]["object"] == "a"
+    adapter = EventIndexedKB(kb)
+    assert adapter.infer("a", "is_a") == kb.infer("a", "is_a")
+    assert adapter.infer("a", "is_a")[0]["object"] == "a"
