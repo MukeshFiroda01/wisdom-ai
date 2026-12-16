@@ -46,3 +46,23 @@ def test_adjacency_inference_preserves_query_lru_side_effects():
 
     assert actual == expected
     assert list(candidate._facts) == list(baseline._facts)
+
+
+
+def test_adjacency_inference_does_not_resurrect_evicted_facts():
+    baseline = make_graph_kb(32, 4)
+    candidate = make_graph_kb(32, 4)
+    initial_order = list(candidate._facts)
+    adjacency = build_adjacency(candidate)
+    from collections import OrderedDict
+    candidate._facts = OrderedDict(
+        (fid, candidate._facts[fid]) for fid in initial_order
+    )
+
+    baseline._evict_lru()
+    candidate._evict_lru()
+
+    expected = baseline.infer("node_0", "is_a", 4)
+    actual = adjacency_infer(adjacency, "node_0", 4, kb=candidate)
+    assert actual == expected
+    assert list(candidate._facts) == list(baseline._facts)
