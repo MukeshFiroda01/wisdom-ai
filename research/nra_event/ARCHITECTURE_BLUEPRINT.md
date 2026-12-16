@@ -183,3 +183,19 @@ data, that a resource-adaptive combination:
 The goal is not to declare transformers obsolete. It is to demonstrate where
 they are wasteful, replace those paths with cheaper computation, and retain a
 neural fallback where it is genuinely best.
+
+## Literature anchors
+
+These sources motivate directions; they do not validate this implementation:
+
+- [I/O for LLM inference: a survey of storage and memory bottlenecks (2026)](https://link.springer.com/article/10.1007/s10462-026-11651-1) — separates weight, KV-cache and activation I/O; emphasizes roofline and bottleneck migration.
+- [On-device LLMs: model compression and system optimization (2026)](https://link.springer.com/article/10.1007/s10462-026-11538-1) — surveys quantization, pruning, distillation, runtime, KV-cache and memory trade-offs.
+- [Differential dataflow (CIDR 2013)](https://www.microsoft.com/en-us/research/publication/differential-dataflow/) — incrementally maintains nested iterative computations.
+- [Hyperdimensional computing for stochastic computation and symbolic AI (2024)](https://link.springer.com/article/10.1186/s40537-024-01010-8) — compositional high-dimensional representations and low-precision operations.
+- [Classification using hyperdimensional computing: review (2025)](https://link.springer.com/article/10.1007/s10462-025-11181-2) — comparative review and benchmarking limitations.
+- [Timely dataflow and incremental iterative processing (2016)](https://research.google/pubs/incremental-iterative-data-processing-with-timely-dataflow/) — stateful incremental execution.
+- [Mamba: Linear-Time Sequence Modeling with Selective State Spaces (2023)](https://arxiv.org/abs/2312.00752) — recurrent state-space alternative for sequence processing.
+
+The most important synthesis is to treat the model as one compute backend among
+several, and treat memory traffic, update locality, reuse horizon and quality
+constraints as first-class planner inputs.
