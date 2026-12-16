@@ -129,13 +129,16 @@ def run_case(n: int, degree: int, active_fraction: float,
     rng = random.Random(seed + n + degree)
     edges = []
     for source in range(n):
-        for target in rng.sample([x for x in range(n) if x != source],
-                                 min(degree, n - 1)):
+        # Sampling from range(n - 1) avoids rebuilding an O(n)-sized
+        # candidate list for every source; map around the omitted self-loop.
+        for candidate in rng.sample(range(n - 1), min(degree, n - 1)):
+            target = candidate if candidate < source else candidate + 1
             edges.append((source, target, 0.25))
 
     active_count = max(1, min(n - 1, round(n * active_fraction)))
     initial = sorted(rng.sample(range(n), active_count))
-    inactive = [x for x in range(n) if x not in set(initial)]
+    initial_set = set(initial)
+    inactive = [x for x in range(n) if x not in initial_set]
     changed_count = max(1, min(len(inactive), round(n * changed_fraction)))
     changed = rng.sample(inactive, changed_count)
     changes = [(node, True) for node in changed]
