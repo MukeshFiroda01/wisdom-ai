@@ -93,23 +93,22 @@ def _random_mealy_machine(
 
 
 def _score(model, heldout: Sequence[tuple[tuple[int, ...], tuple[int, ...]]]) -> dict:
-    exact = defined = events_correct = event_total = 0
+    exact = defined = events_correct = defined_events = event_total = 0
     for inputs, expected in heldout:
         actual = model.apply(inputs)
-        if actual is not None:
-            defined += 1
-            events_correct += sum(a == b for a, b in zip(actual, expected))
         event_total += len(expected)
+        if actual is None:
+            continue
+        defined += 1
+        defined_events += len(expected)
+        events_correct += sum(a == b for a, b in zip(actual, expected))
         exact += actual == expected
     return {
         "exact_rate": exact / max(len(heldout), 1),
         "defined_rate": defined / max(len(heldout), 1),
-        "event_accuracy_on_defined": events_correct / max(
-            sum(len(y) for _, y in heldout if model.apply(_[0]) is not None), 1
-        ) if False else None,
+        "event_accuracy_on_defined": events_correct / max(defined_events, 1),
         "event_coverage": events_correct / max(event_total, 1),
     }
-
 
 def _model_bytes(model) -> int:
     rows = []
