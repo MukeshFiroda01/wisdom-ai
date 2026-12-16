@@ -138,3 +138,30 @@ def expand_program(program: Sequence[str], library: Mapping[str, Sequence[str]])
     for token in program:
         result.extend(expand_symbol(token, ()))
     return tuple(result)
+
+
+
+def compress_program(program: Sequence[str], library: Mapping[str, Sequence[str]]) -> Program:
+    """Encode a base program using the longest matching learned definition."""
+    base = tuple(program)
+    expanded = {
+        symbol: expand_program((symbol,), library)
+        for symbol in library
+    }
+    ordered = sorted(expanded.items(), key=lambda item: (-len(item[1]), item[0]))
+    result: list[str] = []
+    i = 0
+    while i < len(base):
+        match = next(
+            ((symbol, phrase) for symbol, phrase in ordered
+             if base[i : i + len(phrase)] == phrase),
+            None,
+        )
+        if match is None:
+            result.append(base[i])
+            i += 1
+        else:
+            symbol, phrase = match
+            result.append(symbol)
+            i += len(phrase)
+    return tuple(result)
