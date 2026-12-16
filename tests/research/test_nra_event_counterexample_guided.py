@@ -2,8 +2,8 @@ from research.nra_event.counterexample_guided import synthesize_with_counterexam
 
 
 def test_counterexample_refines_spurious_candidate_to_correct_rule():
-    # On [2, 2], reverse, sort, and rotate_left all fit. The verifier's
-    # mixed-parity input exposes those spurious explanations.
+    # The identity program fits [2, 2]. A mixed-parity verifier input
+    # exposes that it is only an accidental fit, not the target rule.
     result = synthesize_with_counterexamples(
         examples=[([2, 2], [2, 2])],
         verifier_inputs=[[4, 5], [6, 7, 8]],
