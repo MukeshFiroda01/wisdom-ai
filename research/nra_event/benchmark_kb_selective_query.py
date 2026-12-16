@@ -30,7 +30,7 @@ def make_kb(total: int, seed: int) -> KnowledgeBase:
     for i in range(total):
         subject = f"entity_{i % max(1, total // 10)}"
         predicate = "common_relation" if i % 10 else "rare_relation"
-        obj = f"object_{i % max(1, total // 100)}"
+        obj = f"object_{i}"
         confidence = 0.31 + (i / max(total, 1)) * 0.68
         fact = Fact(subject, predicate, obj, confidence)
         kb._facts[fact.fact_id] = fact
@@ -88,7 +88,7 @@ def run_case(total: int, repeats: int, seed: int) -> dict:
     # A selective object predicate intersection: baseline begins with the
     # larger predicate index, while the candidate begins with the smaller
     # object index.
-    query = {"predicate": "common_relation", "obj": "object_0"}
+    query = {"predicate": "common_relation", "obj": "object_1"}
     baseline = kb.query(**query)
     candidate = selective_query(kb, **query)
     equivalent = [f.fact_id for f in baseline] == [f.fact_id for f in candidate]
@@ -105,7 +105,7 @@ def run_case(total: int, repeats: int, seed: int) -> dict:
         "selective_query_median_ms": round(candidate_ms, 6),
         "speedup": round(baseline_ms / candidate_ms, 3) if candidate_ms else None,
         "baseline_candidate_index_size": len(kb._by_predicate["common_relation"]),
-        "selective_candidate_index_size": len(kb._by_object["object_0"]),
+        "selective_candidate_index_size": len(kb._by_object["object_1"]),
     }
 
 
