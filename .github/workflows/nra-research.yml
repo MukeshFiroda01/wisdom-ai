@@ -61,6 +61,7 @@ jobs:
           tests/research/test_nra_event_noisy_sparse_affine_discovery.py
           tests/research/test_nra_event_stability_sparse_affine.py
           tests/research/test_nra_event_contextual_sparse_affine.py
+          tests/research/test_nra_event_contextual_validation.py
           tests/research/test_nra_event_predictive_state_updates.py
           tests/research/test_nra_event_noncommutative_transforms.py
           tests/research/test_nra_event_affine_transform_discovery.py
@@ -83,7 +84,6 @@ jobs:
         run: python -m research.nra_event.benchmark_kb_selective_query --sizes 1000 10000 --repeats 30
       - name: Benchmark KB query-shape matrix
         run: python -m research.nra_event.benchmark_kb_query_matrix --sizes 1000 10000 --repeats 20
-
       - name: Benchmark cached adjacency for transitive KB inference
         run: python -m research.nra_event.benchmark_kb_graph_inference --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
       - name: Benchmark compact CSR-like adjacency for transitive KB inference
@@ -94,10 +94,8 @@ jobs:
         run: python -m research.nra_event.benchmark_confidence_pruning --nodes 128 512 --degrees 2 8 --thresholds 0.1 0.3 0.5 0.7 --repeats 5
       - name: Benchmark calibrated activation backend selection
         run: python -m research.nra_event.benchmark_execution_planner --train-sizes 256 1024 --test-sizes 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.05 0.2 0.5 --repeats 3 --memory-budget-mb 64
-
       - name: Benchmark repeated KB query memoization
         run: python -m research.nra_event.benchmark_query_memoizer --sizes 1000 10000 --repeats 50
-
       - name: Benchmark example-to-program induction and held-out generalization
         run: python -m research.nra_event.benchmark_program_induction --tasks 100 --train-examples 6
       - name: Benchmark reusable primitive library on held-out programs
@@ -114,13 +112,12 @@ jobs:
         run: python -m research.nra_event.benchmark_contextual_sparse_affine --tasks 12
       - name: Test false discovery on contextual negative controls
         run: python -m research.nra_event.benchmark_contextual_negative_controls --tasks 3
-
+      - name: Validate contextual mechanisms on independent held-out data
+        run: python -m research.nra_event.benchmark_contextual_validation --tasks 12
       - name: Benchmark behavior-first primitive discovery
         run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
-
       - name: Benchmark hidden-state event primitive discovery
         run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
-
       - name: Compare stateful learning sample efficiency across generator families
         run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 100
       - name: Benchmark reusable stateful composition across task pairs
@@ -129,7 +126,6 @@ jobs:
         run: python -m research.nra_event.benchmark_symbolic_numeric_generalization --tasks 100
       - name: Benchmark multivariable hybrid rule generalization
         run: python -m research.nra_event.benchmark_hybrid_primitives --tasks 100
-
       - name: Compare replay, incremental, memoized and predictive state updates
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
       - name: Benchmark non-commutative compact transformation representations
