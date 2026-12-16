@@ -56,7 +56,11 @@ def adjacency_infer(
             for fact in adjacency.get(node, ()):
                 # Match KnowledgeBase.query()'s LRU side effect. A cached
                 # traversal that skips this would change eviction behaviour.
-                if kb is not None and fact.fact_id in kb._facts:
+                if kb is not None:
+                    # Respect LRU eviction: a cached reference must not make
+                    # an evicted fact visible to inference.
+                    if fact.fact_id not in kb._facts:
+                        continue
                     kb._facts.move_to_end(fact.fact_id)
                 obj = fact.obj
                 new_confidence = confidence * fact.confidence * 0.9
