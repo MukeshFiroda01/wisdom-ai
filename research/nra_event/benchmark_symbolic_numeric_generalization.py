@@ -2,8 +2,7 @@
 
 Synthetic tasks contain two affine regimes separated by an unknown threshold.
 Training uses sparse integer samples; evaluation uses unseen integer and
-fractional inputs. This measures interpolation/extrapolation in this narrow
-hypothesis family, not general intelligence or broad continuous reasoning.
+fractional inputs. This measures a narrow hypothesis family, not intelligence.
 """
 from __future__ import annotations
 
@@ -33,63 +32,95 @@ def _metrics(predictions, expected):
     }
 
 
+def _nearest(observed, points):
+    return [
+        min(observed, key=lambda pair: abs(pair[0] - x))[1]
+        for x in points
+    ]
+
+
+def _summarize(rows):
+    return {
+        "tasks_scored": len(rows),
+        "median_exact_rate": median([r["exact_rate"] for r in rows]) if rows else None,
+        "median_mae": median([r["mean_absolute_error"] for r in rows]) if rows else None,
+        "median_max_error": median([r["max_absolute_error"] for r in rows]) if rows else None,
+    }
+
+
 def run(tasks: int = 100, seed: int = 20261219) -> dict:
     if tasks < 1:
         raise ValueError("tasks must be positive")
     rng = random.Random(seed)
-    scores = {"piecewise": [], "global_affine": [], "lookup": []}
+    scores = {
+        "piecewise_affine": [],
+        "global_affine": [],
+        "nearest_neighbor": [],
+    }
+    scored_tasks = 0
     recovered = 0
+
     for _ in range(tasks):
         threshold = Fraction(rng.randrange(-4, 5), 1)
         left = (Fraction(rng.choice([-3, -2, -1, 1, 2, 3])), Fraction(rng.randrange(-5, 6)))
         right = (Fraction(rng.choice([-3, -2, -1, 1, 2, 3])), Fraction(rng.randrange(-5, 6)))
         if left == right:
             right = (right[0] + 1, right[1])
+
         train_x = sorted(set(Fraction(x) for x in rng.sample(range(-12, 13), 12)))
-        examples = [([int(x)], [int(_truth(x, threshold, left, right))])
-                    for x in train_x
-                    if _truth(x, threshold, left, right).denominator == 1]
+        examples = [
+            ([int(x)], [int(_truth(x, threshold, left, right))])
+            for x in train_x
+            if _truth(x, threshold, left, right).denominator == 1
+        ]
         if len(examples) < 6:
             continue
-        model = discover_piecewise_affine_primitive(examples)
+
+        scored_tasks += 1
+        piecewise = discover_piecewise_affine_primitive(examples)
         affine = discover_affine_primitive(examples)
+        observed = [(Fraction(x[0]), Fraction(y[0])) for x, y in examples]
         test_x = [Fraction(rng.randrange(-20, 21), 2) for _ in range(80)]
         expected = [_truth(x, threshold, left, right) for x in test_x]
-        if model is not None:
-            predictions = [Fraction(model.apply([int(x)])[0]) if x.denominator == 1 else
-                           (model.left.slope * x + model.left.intercept
-                            if x <= model.threshold else model.right.slope * x + model.right.intercept)
-                           for x in test_x]
-            scores["piecewise"].append(_metrics(predictions, expected))
-            recovered += 1
-        if affine is not None:
-            pred = [affine.slope * x + affine.intercept for x in test_x]
-        else:
-            # Baseline fallback: nearest observed input/output pair.
-            observed = [(Fraction(x[0]), Fraction(y[0])) for x, y in examples]
-            pred = [min(observed, key=lambda pair: abs(pair[0] - x))[1] for x in test_x]
-        scores["global_affine"].append(_metrics(pred, expected))
-        observed = [(Fraction(x[0]), Fraction(y[0])) for x, y in examples]
-        lookup = [min(observed, key=lambda pair: abs(pair[0] - x))[1] for x in test_x]
-        scores["lookup"].append(_metrics(lookup, expected))
 
-    def summarize(rows):
-        return {
-            "tasks_scored": len(rows),
-            "median_exact_rate": median([r["exact_rate"] for r in rows]) if rows else None,
-            "median_mae": median([r["mean_absolute_error"] for r in rows]) if rows else None,
-            "median_max_error": median([r["max_absolute_error"] for r in rows]) if rows else None,
-        }
+        if piecewise is not None:
+            predictions = [
+                piecewise.left.slope * x + piecewise.left.intercept
+                if x <= piecewise.threshold
+                else piecewise.right.slope * x + piecewise.right.intercept
+                for x in test_x
+            ]
+            scores["piecewise_affine"].append(_metrics(predictions, expected))
+            recovered += 1
+
+        # Score the global-affine baseline only when it actually fits a global
+        # affine model. Never silently replace it with a different algorithm.
+        if affine is not None:
+            predictions = [affine.slope * x + affine.intercept for x in test_x]
+            scores["global_affine"].append(_metrics(predictions, expected))
+
+        scores["nearest_neighbor"].append(
+            _metrics(_nearest(observed, test_x), expected)
+        )
 
     return {
-        "configuration": {"requested_tasks": tasks, "seed": seed, "heldout_points_per_task": 80},
-        "piecewise_parameter_recovery_tasks": recovered,
-        "results": {name: summarize(rows) for name, rows in scores.items()},
+        "configuration": {
+            "requested_tasks": tasks,
+            "scored_tasks": scored_tasks,
+            "seed": seed,
+            "heldout_points_per_task": 80,
+        },
+        "piecewise_parameter_recovery": {
+            "tasks_recovered": recovered,
+            "recovery_rate": recovered / max(scored_tasks, 1),
+        },
+        "results": {name: _summarize(rows) for name, rows in scores.items()},
         "scope": "synthetic noiseless two-regime affine functions; integer training observations and fractional/integer held-out values",
         "limitations": [
             "The piecewise learner is exact-data and may reject tasks when training samples do not identify both regimes.",
-            "The lookup baseline uses nearest-neighbor prediction and is intentionally simple.",
-            "This is not a comparison against modern regression or symbolic-regression systems."
+            "The nearest-neighbor baseline is intentionally simple.",
+            "Global affine metrics include only tasks for which a global affine model is discovered.",
+            "This is not a comparison against modern regression or symbolic-regression systems.",
         ],
     }
 
