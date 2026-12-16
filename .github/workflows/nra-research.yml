@@ -28,8 +28,9 @@ jobs:
           if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
           python -m pip install pytest
       - name: Run isolated NRA research tests
-        run: |
-          python -m pytest -q \
-            tests/research/test_nra_event.py \
-            tests/research/test_nra_event_composition.py \
-            tests/research/test_nra_event_kb_adapter.py \\\n            tests/research/test_nra_event_incremental_concepts.py
+        run: >-
+          python -m pytest -q
+          tests/research/test_nra_event.py
+          tests/research/test_nra_event_composition.py
+          tests/research/test_nra_event_kb_adapter.py
+          tests/research/test_nra_event_incremental_concepts.py
