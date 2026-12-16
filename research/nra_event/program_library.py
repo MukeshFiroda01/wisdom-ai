@@ -29,11 +29,15 @@ class LibraryLearningResult:
 def _occurrences(program: Program, phrase: Program) -> int:
     if not phrase or len(phrase) > len(program):
         return 0
-    return sum(
-        1
-        for i in range(len(program) - len(phrase) + 1)
-        if program[i : i + len(phrase)] == phrase
-    )
+    count = 0
+    i = 0
+    while i <= len(program) - len(phrase):
+        if program[i : i + len(phrase)] == phrase:
+            count += 1
+            i += len(phrase)
+        else:
+            i += 1
+    return count
 
 
 def _replace_non_overlapping(program: Program, phrase: Program, symbol: str) -> Program:
