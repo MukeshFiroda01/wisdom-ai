@@ -85,12 +85,15 @@ def main() -> None:
                            x.confidence, x.instance_count) for x in batch_result)
     inc_values = sorted((x.category, x.property_name, x.property_value,
                          x.confidence, x.instance_count) for x in incremental_result)
+    equivalent = batch_values == inc_values
+    if not equivalent:
+        raise SystemExit("Candidate mismatch: incremental output differs from batch ConceptFormation")
     print(json.dumps({
         "facts": len(facts),
         "categories": args.categories,
         "members_per_category": args.members,
         "properties_per_member": args.properties,
-        "exact_candidate_equivalence": batch_values == inc_values,
+        "exact_candidate_equivalence": equivalent,
         "batch": measure(batch, args.repeats),
         "incremental_query": measure(incremental, args.repeats),
         "incremental_index_build_ms": round(index_build_ms, 3),
