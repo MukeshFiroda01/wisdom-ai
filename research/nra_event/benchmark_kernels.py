@@ -90,6 +90,9 @@ def run_case(n: int, degree: int, active_count: int, repeats: int, seed: int) ->
     event_ms = median_ms(event_fn, repeats)
     dense_ms = median_ms(dense_fn, repeats)
     csr_ms = median_ms(csr_fn, repeats)
+    # Count logical work for one inference, not warm-up/repeated timing calls.
+    event.edge_visits = 0
+    event.infer(active, threshold)
     nnz = len(edges)
     return {
         "nodes": n,
