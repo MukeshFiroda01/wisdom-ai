@@ -51,3 +51,40 @@ def test_duplicate_changes_are_applied_in_order() -> None:
     state = IncrementalActivation(2, [(0, 1, 0.4)])
     assert state.update([(0, True), (0, False), (0, True)])[1] is True
     assert state.active_sources == (0,)
+
+
+def test_output_deltas_match_full_outputs_and_only_report_transitions() -> None:
+    state = IncrementalActivation(
+        5,
+        [(0, 2, 0.2), (1, 2, 0.2), (3, 4, 0.4)],
+        threshold=0.3,
+    )
+    assert state.update_deltas([(0, True)]) == {}
+    assert state.outputs() == state.full_recompute()
+    assert state.update_deltas([(1, True)]) == {2: True}
+    assert state.outputs() == state.full_recompute()
+    assert state.update_deltas([(0, False)]) == {}
+    assert state.outputs() == state.full_recompute()
+    assert state.update_deltas([(1, False)]) == {2: False}
+    assert state.outputs() == state.full_recompute()
+
+
+def test_output_deltas_handle_multiple_changes_to_same_target_atomically() -> None:
+    state = IncrementalActivation(
+        4,
+        [(0, 3, 0.2), (1, 3, 0.2), (2, 3, 0.2)],
+        threshold=0.3,
+    )
+    # The target crosses the threshold during the batch; final delta is one transition.
+    assert state.update_deltas([(0, True), (1, True)]) == {3: True}
+    assert state.outputs() == state.full_recompute()
+    # Removing both sources in one batch returns only the final state transition.
+    assert state.update_deltas([(0, False), (1, False)]) == {3: False}
+    assert state.outputs() == state.full_recompute()
+
+
+def test_full_output_update_keeps_delta_cache_synchronized() -> None:
+    state = IncrementalActivation(3, [(0, 2, 0.5)])
+    assert state.update([(0, True)]) == state.full_recompute()
+    assert state.update_deltas([(0, False)]) == {2: False}
+    assert state.outputs() == state.full_recompute()
