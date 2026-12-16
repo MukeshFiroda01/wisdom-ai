@@ -100,3 +100,13 @@ Every candidate must report:
 - failure cases and theoretical assumptions.
 
 A candidate only "wins" if it matches or improves task quality and reduces at least one resource without hiding costs in preprocessing, index construction, compilation, or memory. A universal architecture claim requires broad tasks and independent replication. Until then, claims remain workload-specific.
+
+
+## F. Starting literature (not an exhaustive bibliography)
+
+- Efficient attention taxonomy (hardware-efficient, sparse, compact/KV-cache, linear): https://attention-survey.github.io/files/Attention_Survey.pdf
+- Hyperdimensional computing / vector symbolic architectures survey: https://doi.org/10.1145/3538531
+- Hyperdimensional computing as stochastic computation and symbolic AI: https://doi.org/10.1186/s40537-024-01010-8
+- Differential Dataflow, including nested iterative computations and dynamic graph workloads: https://www.microsoft.com/en-us/research/publication/differential-dataflow/
+- Dynamic graph processing survey: https://doi.org/10.3390/app15116003
+- Dynamic graph query maintenance and memory trade-offs: https://www.vldb.org/pvldb/vol15/p3186-ammar.pdf
