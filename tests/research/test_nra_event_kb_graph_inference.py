@@ -1,8 +1,11 @@
 from research.nra_event.benchmark_kb_graph_inference import (
     adjacency_infer,
     build_adjacency,
+    build_compact_adjacency,
+    compact_adjacency_infer,
     make_graph_kb,
     run_case,
+    run_compact_case,
 )
 
 
@@ -48,3 +51,17 @@ def test_adjacency_inference_does_not_resurrect_evicted_facts():
     assert actual == expected
 
 
+
+
+
+def test_compact_adjacency_matches_kb_infer_and_reports_compact_payload():
+    kb = make_graph_kb(64, 4)
+    compact = build_compact_adjacency(kb)
+    for root in ("node_0", "node_7", "node_63"):
+        assert compact_adjacency_infer(compact, root, 4) == kb.infer(root, "is_a", 4)
+
+    result = run_compact_case(nodes=48, degree=3, query_count=4, repeats=2)
+    assert result["exact_output_equivalence"] is True
+    assert result["numeric_array_payload_bytes"] > 0
+    assert result["edges"] == 48 * 3
+    assert result["compact_build_plus_query_ms"] >= result["compact_query_batch_ms"]
