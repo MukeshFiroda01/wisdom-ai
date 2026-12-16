@@ -41,4 +41,4 @@ jobs:
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
           python -m research.nra_event.benchmark_concepts --categories 5 --members 500 --properties 5 --repeats 3
       - name: Compare event, optimized dense, and CSR kernels
-        run: python -m research.nra_event.benchmark_kernels --sizes 128 256 --degree 4 --active 8 --repeats 3
+        run: python -m research.nra_event.benchmark_kernels --sizes 128 256 --degrees 4 16 --active-fractions 0.01 0.25 0.75 --repeats 3
