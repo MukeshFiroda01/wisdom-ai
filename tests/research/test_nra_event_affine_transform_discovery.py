@@ -1,0 +1,50 @@
+from research.nra_event.affine_transform_discovery import (
+    ModularAffine,
+    apply_word,
+    compose_modular_affine,
+    discover_generators,
+    discover_modular_affine,
+)
+
+
+def test_recovers_affine_map_from_demonstrations():
+    n = 17
+    expected = ModularAffine(5, 9, n)
+    samples = [(x, expected.apply(x)) for x in (0, 1, 2, 4, 7, 11, 16)]
+    assert discover_modular_affine(samples, n) == expected
+
+
+def test_abstains_when_observations_are_ambiguous():
+    assert discover_modular_affine([(0, 1)], 11) is None
+    assert discover_modular_affine([], 11) is None
+
+
+def test_rejects_inconsistent_or_invalid_observations():
+    assert discover_modular_affine([(1, 2), (1, 3)], 7) is None
+    assert discover_modular_affine([(7, 1)], 7) is None
+
+
+def test_composition_preserves_noncommutative_order():
+    n = 13
+    rotation = ModularAffine(1, 1, n)
+    reflection = ModularAffine(-1 % n, 0, n)
+    sr = compose_modular_affine(reflection, rotation)
+    rs = compose_modular_affine(rotation, reflection)
+    assert sr != rs
+    for x in range(n):
+        assert sr.apply(x) == reflection.apply(rotation.apply(x))
+        assert rs.apply(x) == rotation.apply(reflection.apply(x))
+
+
+def test_generator_discovery_and_unseen_word_generalization():
+    n = 19
+    generators = (ModularAffine(3, 2, n), ModularAffine(18, 4, n))
+    demos = [
+        [(x, g.apply(x)) for x in (0, 1, 2, 4, 8, 12, 18)]
+        for g in generators
+    ]
+    learned = discover_generators(demos, n)
+    assert learned == generators
+    word = (0, 1, 0, 0, 1, 0, 1, 1, 0)
+    for state in range(n):
+        assert apply_word(learned, word, state) == apply_word(generators, word, state)
