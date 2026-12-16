@@ -36,3 +36,15 @@ must match exactly before efficiency comparisons are accepted.
 Compare with optimized NumPy BLAS dense matvec and SciPy CSR sparse matvec;
 then test non-stationary transitions, forgetting, uncertainty, held-out
 compositional generalization, process RSS, and energy on identical hardware.
+
+
+## Baseline correction
+
+The dense reference now uses a contiguous packed float32 array (4 bytes per
+weight), rather than a Python list-of-lists. The report includes a theoretical
+packed sparse payload estimate (8 bytes per edge plus a 4-byte-per-node row
+offset estimate) and the dense float32 payload (4*N*N bytes). These estimates
+exclude dictionary/object overhead; tracemalloc reports measured temporary
+Python allocations during prediction, not full resident memory. The dense
+kernel remains a transparent Python loop and must not be presented as a
+competitive BLAS/GPU benchmark.
