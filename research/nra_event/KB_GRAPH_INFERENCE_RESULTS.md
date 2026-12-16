@@ -39,3 +39,19 @@ representative exported WISDOM graph, not only synthetic ring-like graphs.
 A cache that wins only after many repeated queries may still be useful for
 stable, frequently traversed subgraphs, but it is not a universal replacement
 for indexed traversal.
+
+
+## LRU semantic boundary
+
+The existing `KnowledgeBase.query()` updates LRU order while iterating a
+set of candidate fact IDs. The order is therefore tied to that query's
+candidate enumeration. A prebuilt adjacency list has a different ordering,
+and faithfully recreating the original LRU touch sequence would require
+re-running the indexed candidate query, removing the main traversal saving.
+
+Accordingly, this prototype measures inferred-output equivalence and prevents
+stale cached references from resurrecting evicted facts, but it does **not**
+claim LRU-order equivalence or drop-in behavioural equivalence. The cache
+must not be integrated into production `infer()` as-is. Any future integration
+would need an explicit LRU policy decision (or a redesigned deterministic
+access policy) and separate correctness/performance evaluation.
