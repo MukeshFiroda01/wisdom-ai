@@ -26,7 +26,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
-          python -m pip install pytest numpy scipy
+          python -m pip install pytest numpy scipy numba
       - name: Run isolated NRA research tests
         run: >-
           python -m pytest -q
@@ -38,6 +38,7 @@ jobs:
           tests/research/test_nra_event_kernel_benchmarks.py
           tests/research/test_nra_event_incremental_activation.py
           tests/research/test_nra_event_activation_backends.py
+          tests/research/test_nra_event_activation_native.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -50,3 +51,5 @@ jobs:
         run: python -m research.nra_event.benchmark_activation_deltas --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.1 0.5 --repeats 5
       - name: Compare incremental activation with dense and CSR backends
         run: python -m research.nra_event.benchmark_activation_backends --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.02 0.05 0.1 0.2 0.5 1.0 --repeats 3
+      - name: Benchmark compiled native event activation
+        run: python -m research.nra_event.benchmark_activation_native --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.05 0.1 0.2 0.5 1.0 --repeats 3
