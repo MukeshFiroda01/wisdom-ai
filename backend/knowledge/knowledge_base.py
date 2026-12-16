@@ -167,7 +167,10 @@ class KnowledgeBase:
         p = predicate.strip().lower() if predicate else None
         o = obj.strip().lower()       if obj       else None
 
-        # Start with the most selective constraint (smallest set)
+        # Intersect indexes in a fixed subject -> predicate -> object order.
+        # This is correct, but it does not estimate index selectivity; a
+        # selective-query research prototype benchmarks choosing the smallest
+        # available index first without changing this production path yet.
         candidates: Optional[set] = None
 
         if s is not None:

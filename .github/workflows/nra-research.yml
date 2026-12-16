@@ -1,0 +1,102 @@
+name: NRA research primitive tests
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/**"
+      - "tests/research/test_nra_event*.py"
+      - ".github/workflows/nra-research.yml"
+  push:
+    branches:
+      - "research/nra-event-driven-primitives"
+    paths:
+      - "research/nra_event/**"
+      - "tests/research/test_nra_event*.py"
+      - ".github/workflows/nra-research.yml"
+
+jobs:
+  test-nra-primitives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          python -m pip install pytest numpy scipy numba
+      - name: Run isolated NRA research tests
+        run: >-
+          python -m pytest -q
+          tests/research/test_nra_event.py
+          tests/research/test_nra_event_composition.py
+          tests/research/test_nra_event_kb_adapter.py
+          tests/research/test_nra_event_kb_overlay.py
+          tests/research/test_nra_event_kb_selective_query.py
+          tests/research/test_nra_event_kb_query_matrix.py
+          tests/research/test_nra_event_kb_graph_inference.py
+          tests/research/test_nra_event_incremental_concepts.py
+          tests/research/test_nra_event_relation_composition.py
+          tests/research/test_nra_event_kernel_benchmarks.py
+          tests/research/test_nra_event_incremental_activation.py
+          tests/research/test_nra_event_activation_backends.py
+          tests/research/test_nra_event_activation_native.py
+          tests/research/test_nra_event_low_rank.py
+          tests/research/test_nra_event_confidence_pruning.py
+          tests/research/test_nra_event_execution_planner.py
+          tests/research/test_nra_event_query_memoizer.py
+          tests/research/test_nra_event_program_induction.py
+          tests/research/test_nra_event_counterexample_guided.py
+          tests/research/test_nra_event_program_library.py
+          tests/research/test_nra_event_program_library_synthesis.py
+          tests/research/test_nra_event_behavioral_primitives.py
+          tests/research/test_nra_event_stateful_primitives.py
+          tests/research/test_nra_event_stateful_composition.py
+      - name: Benchmark batch versus incremental concept formation
+        run: |
+          python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
+          python -m research.nra_event.benchmark_concepts --categories 5 --members 500 --properties 5 --repeats 3
+      - name: Compare event, optimized dense, and CSR kernels
+        run: python -m research.nra_event.benchmark_kernels --sizes 128 256 --degrees 4 16 --active-fractions 0.01 0.25 0.75 --repeats 3
+      - name: Benchmark incremental activation updates against full recomputation
+        run: python -m research.nra_event.benchmark_incremental_activation --sizes 256 1024 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.1 0.5 --repeats 5
+      - name: Benchmark sparse activation output deltas
+        run: python -m research.nra_event.benchmark_activation_deltas --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.1 0.5 --repeats 5
+      - name: Compare incremental activation with dense and CSR backends
+        run: python -m research.nra_event.benchmark_activation_backends --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.02 0.05 0.1 0.2 0.5 1.0 --repeats 3
+      - name: Benchmark compiled native event activation
+        run: python -m research.nra_event.benchmark_activation_native --sizes 256 1024 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.05 0.1 0.2 0.5 1.0 --repeats 3
+      - name: Benchmark selective KB query planning
+        run: python -m research.nra_event.benchmark_kb_selective_query --sizes 1000 10000 --repeats 30
+      - name: Benchmark KB query-shape matrix
+        run: python -m research.nra_event.benchmark_kb_query_matrix --sizes 1000 10000 --repeats 20
+
+      - name: Benchmark cached adjacency for transitive KB inference
+        run: python -m research.nra_event.benchmark_kb_graph_inference --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
+      - name: Benchmark compact CSR-like adjacency for transitive KB inference
+        run: python -m research.nra_event.benchmark_kb_graph_inference --compact --nodes 256 1024 4096 --degrees 2 8 --query-counts 1 10 100 --repeats 5
+      - name: Benchmark truncated-SVD low-rank matrix computation
+        run: python -m research.nra_event.benchmark_low_rank --sizes 128 256 --ranks 8 16 32 64 --spectra flat decay --query-counts 1 10 100 --repeats 3
+      - name: Benchmark confidence-bound pruning for KB inference
+        run: python -m research.nra_event.benchmark_confidence_pruning --nodes 128 512 --degrees 2 8 --thresholds 0.1 0.3 0.5 0.7 --repeats 5
+      - name: Benchmark calibrated activation backend selection
+        run: python -m research.nra_event.benchmark_execution_planner --train-sizes 256 1024 --test-sizes 4096 --degrees 4 16 --active-fractions 0.01 0.25 --changed-fractions 0.01 0.05 0.2 0.5 --repeats 3 --memory-budget-mb 64
+
+      - name: Benchmark repeated KB query memoization
+        run: python -m research.nra_event.benchmark_query_memoizer --sizes 1000 10000 --repeats 50
+
+      - name: Benchmark example-to-program induction and held-out generalization
+        run: python -m research.nra_event.benchmark_program_induction --tasks 100 --train-examples 6
+      - name: Benchmark reusable primitive library on held-out programs
+        run: python -m research.nra_event.benchmark_program_library --train-tasks 60 --held-out-tasks 40
+
+      - name: Benchmark behavior-first primitive discovery
+        run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
+
+      - name: Benchmark hidden-state event primitive discovery
+        run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
+
+      - name: Compare stateful learning sample efficiency across generator families
+        run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 30

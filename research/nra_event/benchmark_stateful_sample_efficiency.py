@@ -1,0 +1,231 @@
+"""Compare stateful discovery with prefix-tree memorization across sample budgets.
+
+Two generator families are used:
+- modular: compact arithmetic state updates;
+- random_mealy: independently sampled transition/output tables.
+
+Every learner receives identical nested episodes and is scored on the same
+held-out sequences. The oracle is reported only as a reference lower bound.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+from statistics import median
+from time import perf_counter
+from typing import Callable, Sequence
+
+from research.nra_event.stateful_primitives import discover_stateful_primitive
+
+Trace = tuple[tuple[int, ...], tuple[int, ...]]
+
+
+class PrefixTree:
+    """No-merging memorization baseline for reset-to-reset traces."""
+
+    def __init__(self, traces: Sequence[Trace]) -> None:
+        self.edges: list[dict[int, tuple[int, int]]] = [{}]
+        for events, outputs in traces:
+            node = 0
+            for event, output in zip(events, outputs):
+                edge = self.edges[node].get(event)
+                if edge is None:
+                    target = len(self.edges)
+                    self.edges.append({})
+                    self.edges[node][event] = (output, target)
+                    node = target
+                else:
+                    old_output, target = edge
+                    if old_output != output:
+                        raise ValueError("contradictory training traces")
+                    node = target
+
+    @property
+    def state_count(self) -> int:
+        return len(self.edges)
+
+    def apply(self, events: Sequence[int]) -> tuple[int, ...] | None:
+        node = 0
+        outputs = []
+        for event in events:
+            edge = self.edges[node].get(event)
+            if edge is None:
+                return None
+            output, node = edge
+            outputs.append(output)
+        return tuple(outputs)
+
+
+def _modular_machine(
+    rng: random.Random,
+) -> Callable[[Sequence[int]], tuple[int, ...]]:
+    states = rng.randrange(2, 7)
+    event_steps = (rng.randrange(1, states), rng.randrange(1, states))
+    output_map = [rng.randrange(2) for _ in range(states)]
+    output_map[0], output_map[-1] = 0, 1
+
+    def run(events: Sequence[int]) -> tuple[int, ...]:
+        state = 0
+        outputs = []
+        for event in events:
+            state = (state + event_steps[event]) % states
+            outputs.append(output_map[state])
+        return tuple(outputs)
+
+    return run
+
+
+def _random_mealy_machine(
+    rng: random.Random, states: int = 4, alphabet: int = 2
+) -> Callable[[Sequence[int]], tuple[int, ...]]:
+    transitions = [
+        [rng.randrange(states) for _ in range(alphabet)] for _ in range(states)
+    ]
+    outputs = [
+        [rng.randrange(2) for _ in range(alphabet)] for _ in range(states)
+    ]
+
+    def run(events: Sequence[int]) -> tuple[int, ...]:
+        state = 0
+        result = []
+        for event in events:
+            result.append(outputs[state][event])
+            state = transitions[state][event]
+        return tuple(result)
+
+    return run
+
+
+def _score(model, heldout: Sequence[tuple[tuple[int, ...], tuple[int, ...]]]) -> dict:
+    exact = defined = events_correct = defined_events = event_total = 0
+    for inputs, expected in heldout:
+        actual = model.apply(inputs)
+        event_total += len(expected)
+        if actual is None:
+            continue
+        defined += 1
+        defined_events += len(expected)
+        events_correct += sum(a == b for a, b in zip(actual, expected))
+        exact += actual == expected
+    return {
+        "exact_rate": exact / max(len(heldout), 1),
+        "defined_rate": defined / max(len(heldout), 1),
+        "event_accuracy_on_defined": events_correct / max(defined_events, 1),
+        "event_coverage": events_correct / max(event_total, 1),
+    }
+
+def _model_bytes(model) -> int:
+    rows = []
+    for row in model.edges if isinstance(model, PrefixTree) else model.transitions:
+        rows.append(
+            {str(symbol): list(transition) for symbol, transition in sorted(row.items())}
+        )
+    return len(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode())
+
+
+def run(
+    tasks: int = 30,
+    budgets: tuple[int, ...] = (4, 8, 16, 32, 64, 128),
+    train_length: int = 8,
+    test_sequences: int = 100,
+    test_length: int = 12,
+    seed: int = 20261217,
+) -> dict:
+    root_rng = random.Random(seed)
+    results = []
+    for family in ("modular", "random_mealy"):
+        for task in range(tasks):
+            task_rng = random.Random(root_rng.randrange(2**32))
+            oracle = (
+                _modular_machine(task_rng)
+                if family == "modular"
+                else _random_mealy_machine(task_rng)
+            )
+            episodes = []
+            for _ in range(max(budgets)):
+                inputs = tuple(task_rng.randrange(2) for _ in range(train_length))
+                episodes.append((inputs, oracle(inputs)))
+            heldout = []
+            for _ in range(test_sequences):
+                inputs = tuple(task_rng.randrange(2) for _ in range(test_length))
+                heldout.append((inputs, oracle(inputs)))
+
+            for budget in budgets:
+                training = episodes[:budget]
+                for learner_name, learner in (
+                    ("prefix_tree", PrefixTree),
+                    ("state_merging", discover_stateful_primitive),
+                ):
+                    start = perf_counter()
+                    model = learner(training)
+                    build_seconds = perf_counter() - start
+                    if model is None:
+                        results.append({
+                            "family": family, "task": task, "budget": budget,
+                            "learner": learner_name, "valid": False,
+                        })
+                        continue
+                    start = perf_counter()
+                    score = _score(model, heldout)
+                    prediction_seconds = perf_counter() - start
+                    results.append({
+                        "family": family,
+                        "task": task,
+                        "budget": budget,
+                        "learner": learner_name,
+                        "valid": True,
+                        "states": model.state_count,
+                        "serialized_bytes": _model_bytes(model),
+                        "build_seconds": build_seconds,
+                        "heldout_prediction_seconds": prediction_seconds,
+                        **score,
+                    })
+
+    summary = []
+    for family in ("modular", "random_mealy"):
+        for budget in budgets:
+            for learner in ("prefix_tree", "state_merging"):
+                rows = [
+                    row for row in results
+                    if row.get("family") == family
+                    and row.get("budget") == budget
+                    and row.get("learner") == learner
+                    and row.get("valid")
+                ]
+                summary.append({
+                    "family": family,
+                    "budget": budget,
+                    "learner": learner,
+                    "valid_tasks": len(rows),
+                    "median_exact_rate": median([r["exact_rate"] for r in rows]) if rows else None,
+                    "median_defined_rate": median([r["defined_rate"] for r in rows]) if rows else None,
+                    "median_states": median([r["states"] for r in rows]) if rows else None,
+                    "median_serialized_bytes": median([r["serialized_bytes"] for r in rows]) if rows else None,
+                    "median_build_ms": 1000 * median([r["build_seconds"] for r in rows]) if rows else None,
+                    "median_predict_ms": 1000 * median([r["heldout_prediction_seconds"] for r in rows]) if rows else None,
+                })
+    return {
+        "configuration": {
+            "tasks_per_family": tasks,
+            "budgets": list(budgets),
+            "train_episode_length": train_length,
+            "heldout_sequences_per_task": test_sequences,
+            "heldout_sequence_length": test_length,
+            "seed": seed,
+        },
+        "summary": summary,
+        "scope": "synthetic deterministic Mealy machines; not a general intelligence benchmark",
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tasks", type=int, default=30)
+    parser.add_argument("--seed", type=int, default=20261217)
+    args = parser.parse_args()
+    print(json.dumps(run(tasks=args.tasks, seed=args.seed), indent=2))
+
+
+if __name__ == "__main__":
+    main()

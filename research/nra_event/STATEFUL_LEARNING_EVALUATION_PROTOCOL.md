@@ -1,0 +1,61 @@
+# Stateful learning: next evaluation protocol
+
+## Objective
+
+Move beyond the current clean, fully observed synthetic demonstration and test whether the stateful primitive learner is sample-efficient, robust to incomplete episodes, and able to recognize distribution changes.
+
+This is an evaluation protocol, not a claim that the current learner already supports noise or nonstationarity.
+
+## Track A — clean sample efficiency
+
+For each hidden deterministic Mealy machine, generate one fixed test set and nested training sets (for example 4, 8, 16, 32, 64, 128 episodes). Keep the machine, event alphabet, output alphabet, episode-length distribution, and held-out sequences identical across methods.
+
+Compare:
+1. Prefix-tree transducer (memorization baseline; no state merging).
+2. Current red/blue RPNI-style learner.
+3. Minimal machine from the known generator (oracle lower bound, never counted as a learner).
+
+Report:
+- exact sequence accuracy and per-event accuracy;
+- fraction of held-out sequences with fully defined transitions;
+- number of inferred states and transitions;
+- training episodes and total observed events;
+- discovery time, prediction time, and serialized model bytes.
+
+Do not compare only on training accuracy. Plot accuracy and model size against observed-event budget.
+
+## Track B — incomplete episodes
+
+Randomly truncate episodes at several lengths while preserving the reset-to-reset prefix semantics. Compare all methods using the same truncated observations and fixed held-out sequences. The current implementation accepts shorter episodes, but its performance under a controlled truncation study has not yet been measured.
+
+Do not silently treat missing internal events as truncation. Internal missing events require an explicit observation model and are out of scope for this track.
+
+## Track C — corrupted outputs
+
+Flip a controlled fraction of observed output symbols (for example 1%, 5%, 10%). The current deterministic learner rejects contradictory observations, so this track requires a separate noise-aware learner. Keep the clean deterministic oracle for scoring. Report both accuracy and confidence/abstention; a model must not turn uncertainty into fabricated certainty.
+
+## Track D — nonstationary rules
+
+Change the hidden transition/output function at a known episode boundary. Measure detection delay, false alarms before the change, and recovery accuracy after the change. The current learner assumes one stationary machine and is not expected to pass this track without an explicit change detector or segmented model.
+
+## Reproducibility and safeguards
+
+- Fixed public seeds and saved task-generation parameters.
+- At least 30 independently generated machines per configuration.
+- Same generated train/test episodes for every baseline.
+- Separate model-building time from inference time.
+- Measure serialized model size and process memory where feasible; do not infer RAM from Python object counts.
+- Report medians and dispersion, not only means.
+- Include negative results and all failed configurations.
+- Run a second generator family not based on modular arithmetic before drawing conclusions.
+- No transformer comparison until there is a meaningful sequence-learning task and a competent neural baseline trained with matched data and compute.
+
+## Decision gates
+
+Proceed only if the current learner beats the prefix-tree baseline on held-out accuracy or storage at a fixed observation budget without unacceptable inference cost. If it loses to a strong classical automata-learning baseline, retain the useful component but do not call it an NRA advantage. If the advantage disappears on a second generator family, classify the first result as generator-specific.
+
+## Current status
+
+The original clean modular benchmark passes (30/30 tasks and 960/960 held-out sequences on its recorded CI configuration). A separate sample-efficiency benchmark has now been implemented at `benchmark_stateful_sample_efficiency.py`. It compares prefix-tree memorization with the state-merging learner over nested budgets and two generator families (varied modular machines and random transition/output tables), using shared held-out sequences and reporting coverage, accuracy, model size, and timing.
+
+The new benchmark has not yet produced a validated CI result. Tracks B–D remain planned: controlled truncation is not yet measured, corrupted outputs require a noise-aware learner, and nonstationarity requires a change detector. No robustness or generalization claim is made until those experiments run and pass.
