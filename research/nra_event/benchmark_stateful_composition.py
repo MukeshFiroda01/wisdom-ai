@@ -72,16 +72,20 @@ def run(
     learned_first = []
     learned_second = []
     component_build_seconds = 0.0
-    for dataset in first_data + second_data:
+    for dataset in first_data:
         start = perf_counter()
         learned = discover_stateful_primitive(dataset)
         component_build_seconds += perf_counter() - start
         if learned is None:
-            raise AssertionError("Component learner rejected consistent traces")
-        if dataset in first_data:
-            learned_first.append(learned)
-        else:
-            learned_second.append(learned)
+            raise AssertionError("First-component learner rejected consistent traces")
+        learned_first.append(learned)
+    for dataset in second_data:
+        start = perf_counter()
+        learned = discover_stateful_primitive(dataset)
+        component_build_seconds += perf_counter() - start
+        if learned is None:
+            raise AssertionError("Second-component learner rejected consistent traces")
+        learned_second.append(learned)
 
     composition_scores = []
     direct_scores = []
