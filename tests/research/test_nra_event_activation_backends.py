@@ -1,4 +1,8 @@
 """Correctness checks for incremental/dense/CSR activation comparisons."""
+import pytest
+
+pytest.importorskip("scipy")
+
 from research.nra_event.benchmark_activation_backends import run_case
 
 
