@@ -52,6 +52,7 @@ jobs:
           tests/research/test_nra_event_program_library.py
           tests/research/test_nra_event_program_library_synthesis.py
           tests/research/test_nra_event_behavioral_primitives.py
+          tests/research/test_nra_event_stateful_primitives.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
@@ -92,3 +93,6 @@ jobs:
 
       - name: Benchmark behavior-first primitive discovery
         run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
+
+      - name: Benchmark hidden-state event primitive discovery
+        run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
