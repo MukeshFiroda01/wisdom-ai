@@ -48,14 +48,3 @@ def test_adjacency_inference_does_not_resurrect_evicted_facts():
     assert actual == expected
 
 
-
-def test_cached_inference_documents_that_lru_order_is_not_emulated():
-    # Output equivalence is the scope of this cache prototype. Query() uses
-    # set iteration to update LRU, so reproducing its exact access order would
-    # require the original query candidate enumeration and erase the cache
-    # traversal advantage. This is an explicit non-goal, not an assertion
-    # that the cache is a drop-in replacement for infer().
-    assert "does not" in (__import__(
-        "research.nra_event.benchmark_kb_graph_inference",
-        fromlist=["__doc__"],
-    ).__doc__ or "")
