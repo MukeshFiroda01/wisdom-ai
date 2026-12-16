@@ -41,13 +41,13 @@ def infer_thresholded(
                 new_confidence = confidence * fact.confidence * kb._DECAY_PER_HOP
                 rounded_confidence = round(new_confidence, 3)
                 if obj not in derived or new_confidence > derived[obj]["_raw_confidence"]:
-                        derived[obj] = {
-                            "object": obj,
-                            "confidence": rounded_confidence,
-                            "hops": hop,
-                            "path": path + [obj],
-                            "_raw_confidence": new_confidence,
-                        }
+                    derived[obj] = {
+                        "object": obj,
+                        "confidence": rounded_confidence,
+                        "hops": hop,
+                        "path": path + [obj],
+                        "_raw_confidence": new_confidence,
+                    }
                 if obj not in visited:
                     # Preserve the baseline BFS visited semantics even when
                     # expansion is pruned; a later alternate path must not
