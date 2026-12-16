@@ -32,3 +32,9 @@ The fourth comparison matters: success here may simply reproduce ordinary linear
 The experiment is not useful if it only recovers affine maps. Extend the hypothesis space one family at a time (piecewise affine, permutation, aggregation, finite-state transducer), use held-out counterexamples, and charge for model-description length and search cost. Reject the approach if its generalization, total compute, or memory is worse than simple fitting and standard program synthesis.
 
 No runtime, energy, transformer-replacement, or intelligence claim follows from this experiment.
+
+## Second hypothesis family: one-threshold piecewise affine
+
+The next extension infers two exact affine regimes separated by one unknown input threshold. It requires at least three distinct observations in each regime, rejects globally affine data as unnecessarily complex, and selects a balanced split deterministically. This lets the learner discover a simple conditional rule from demonstrations without being told the switch point or either affine formula.
+
+The benchmark generates independent piecewise-affine tasks and evaluates predictions outside the training range. This is still a constrained function-fitting experiment, not general program induction. In particular, a one-threshold piecewise model can fit some finite datasets that do not follow that rule outside the observed range; held-out testing and counterexamples remain essential.
