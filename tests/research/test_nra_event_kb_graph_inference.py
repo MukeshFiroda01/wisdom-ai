@@ -27,3 +27,22 @@ def test_graph_inference_benchmark_checks_exact_equivalence_and_amortization():
     assert result["adjacency_fact_references"] == 48 * 3
     assert result["build_ms"] >= 0
     assert result["adjacency_build_plus_query_ms"] >= result["adjacency_query_batch_ms"]
+
+
+
+def test_adjacency_inference_preserves_query_lru_side_effects():
+    baseline = make_graph_kb(32, 4)
+    candidate = make_graph_kb(32, 4)
+    initial_order = list(candidate._facts)
+    adjacency = build_adjacency(candidate)
+    # Cache construction must not become part of the comparison's starting state.
+    from collections import OrderedDict
+    candidate._facts = OrderedDict(
+        (fid, candidate._facts[fid]) for fid in initial_order
+    )
+
+    expected = baseline.infer("node_0", "is_a", 4)
+    actual = adjacency_infer(adjacency, "node_0", 4, kb=candidate)
+
+    assert actual == expected
+    assert list(candidate._facts) == list(baseline._facts)
