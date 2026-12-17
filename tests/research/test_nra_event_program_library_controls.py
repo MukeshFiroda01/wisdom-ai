@@ -30,6 +30,9 @@ def test_benchmark_accounts_for_library_definition_cost():
             assert metrics["total_model_cost"] == (
                 metrics["encoded_tokens"] + metrics["library_definition_tokens"]
             )
+            assert metrics["library_definition_tokens"] == sum(
+                len(body) + 1 for body in metrics["library"].values()
+            )
             assert metrics["net_token_savings"] == (
                 metrics["raw_tokens"] - metrics["total_model_cost"]
             )
