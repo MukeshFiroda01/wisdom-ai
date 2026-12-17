@@ -59,44 +59,102 @@ class PrefixTree:
         return tuple(outputs)
 
 
-def _modular_machine(
-    rng: random.Random,
-) -> Callable[[Sequence[int]], tuple[int, ...]]:
+class _MealySpec:
+    """Reachable, minimized deterministic Mealy machine used by the benchmark."""
+
+    def __init__(self, transitions, outputs, nominal_states: int) -> None:
+        self.transitions = transitions
+        self.outputs = outputs
+        self.nominal_states = nominal_states
+
+    @property
+    def reachable_states(self) -> int:
+        return len(self.transitions)
+
+    @property
+    def minimal_states(self) -> int:
+        return len(self.transitions)
+
+    def __call__(self, events: Sequence[int]) -> tuple[int, ...]:
+        state = 0
+        result = []
+        for event in events:
+            result.append(self.outputs[state][event])
+            state = self.transitions[state][event]
+        return tuple(result)
+
+
+def _reachable_minimal_mealy(transitions, outputs, nominal_states: int) -> _MealySpec:
+    """Prune unreachable states, then quotient behaviorally equivalent states."""
+    alphabet = len(transitions[0])
+    reachable = []
+    seen = {0}
+    queue = [0]
+    for state in queue:
+        reachable.append(state)
+        for symbol in range(alphabet):
+            target = transitions[state][symbol]
+            if target not in seen:
+                seen.add(target)
+                queue.append(target)
+
+    remap = {old: new for new, old in enumerate(reachable)}
+    trans = [[remap[transitions[s][a]] for a in range(alphabet)] for s in reachable]
+    outs = [[outputs[s][a] for a in range(alphabet)] for s in reachable]
+
+    # Partition refinement for Mealy equivalence: output vectors initialize
+    # blocks; successor-block vectors refine them until stable.
+    signatures = [(tuple(row),) for row in outs]
+    def assign(signatures):
+        ids = {}
+        return [ids.setdefault(sig, len(ids)) for sig in signatures]
+    blocks = assign(signatures)
+    while True:
+        signatures = [
+            (tuple(outs[s]), tuple(blocks[trans[s][a]] for a in range(alphabet)))
+            for s in range(len(trans))
+        ]
+        refined = assign(signatures)
+        if refined == blocks:
+            break
+        blocks = refined
+
+    representatives = {}
+    for state, block in enumerate(blocks):
+        representatives.setdefault(block, state)
+    block_ids = {blocks[0]: 0}
+    ordered = [blocks[0]]
+    for block in blocks:
+        if block not in block_ids:
+            block_ids[block] = len(ordered)
+            ordered.append(block)
+    minimal_trans = []
+    minimal_outs = []
+    for block in ordered:
+        state = representatives[block]
+        minimal_trans.append([block_ids[blocks[trans[state][a]]] for a in range(alphabet)])
+        minimal_outs.append(list(outs[state]))
+    return _MealySpec(minimal_trans, minimal_outs, nominal_states)
+
+
+def _modular_machine(rng: random.Random) -> _MealySpec:
     states = rng.randrange(2, 7)
-    event_steps = (rng.randrange(1, states), rng.randrange(1, states))
+    steps = (rng.randrange(1, states), rng.randrange(1, states))
     output_map = [rng.randrange(2) for _ in range(states)]
     output_map[0], output_map[-1] = 0, 1
-
-    def run(events: Sequence[int]) -> tuple[int, ...]:
-        state = 0
-        outputs = []
-        for event in events:
-            state = (state + event_steps[event]) % states
-            outputs.append(output_map[state])
-        return tuple(outputs)
-
-    return run
+    transitions = [[(state + steps[a]) % states for a in range(2)] for state in range(states)]
+    outputs = [[output_map[transitions[state][a]] for a in range(2)] for state in range(states)]
+    return _reachable_minimal_mealy(transitions, outputs, states)
 
 
 def _random_mealy_machine(
     rng: random.Random, states: int = 4, alphabet: int = 2
-) -> Callable[[Sequence[int]], tuple[int, ...]]:
-    transitions = [
-        [rng.randrange(states) for _ in range(alphabet)] for _ in range(states)
-    ]
-    outputs = [
-        [rng.randrange(2) for _ in range(alphabet)] for _ in range(states)
-    ]
-
-    def run(events: Sequence[int]) -> tuple[int, ...]:
-        state = 0
-        result = []
-        for event in events:
-            result.append(outputs[state][event])
-            state = transitions[state][event]
-        return tuple(result)
-
-    return run
+) -> _MealySpec:
+    if states < 1 or alphabet < 1:
+        raise ValueError("states and alphabet must be positive")
+    transitions = [[rng.randrange(states) for _ in range(alphabet)] for _ in range(states)]
+    outputs = [[rng.randrange(2) for _ in range(alphabet)] for _ in range(states)]
+    return _reachable_minimal_mealy(transitions, outputs, states)
 
 
 def _score(model, heldout: Sequence[tuple[tuple[int, ...], tuple[int, ...]]]) -> dict:
@@ -154,7 +212,7 @@ def run(
                 if family == "modular"
                 else _random_mealy_machine(task_rng)
             )
-            episodes = []
+            machine_meta = {\n                "nominal_states": oracle.nominal_states,\n                "reachable_states": oracle.reachable_states,\n                "minimal_states": oracle.minimal_states,\n            }\n            episodes = []
             for _ in range(max(budgets)):
                 inputs = tuple(task_rng.randrange(2) for _ in range(train_length))
                 episodes.append((inputs, oracle(inputs)))
@@ -175,7 +233,7 @@ def run(
                     if model is None:
                         results.append({
                             "family": family, "task": task, "budget": budget,
-                            "learner": learner_name, "valid": False,
+                            "learner": learner_name, "valid": False, **machine_meta,
                         })
                         continue
                     start = perf_counter()
@@ -227,7 +285,7 @@ def run(
             "heldout_sequences_per_task": test_sequences,
             "heldout_sequence_length": test_length,
             "evaluation_regime": "same_horizon" if test_length == train_length else ("extrapolation" if test_length > train_length else "shorter_horizon"),
-            "oracle_role": "generator labels used only for scoring; no oracle learner timing or model-size comparison",
+            "oracle_role": "generator labels used only for scoring; no oracle learner timing or model-size comparison",\n            "state_counts": "per task: nominal, reachable, and minimized states; learners are scored against the minimized equivalent machine",
             "seed": seed,
         },
         "summary": summary,
