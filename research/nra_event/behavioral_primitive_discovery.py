@@ -74,17 +74,27 @@ def discover_affine_primitive(
     if len({x for x, _ in normalized}) < 2:
         raise ValueError("observations must contain at least two distinct inputs")
 
-    matches = [
-        AffinePrimitive(a, b)
-        for a in range(-coefficient_bound, coefficient_bound + 1)
-        for b in range(-coefficient_bound, coefficient_bound + 1)
-        if all(a * x + b == y for x, y in normalized)
-    ]
-    if not matches:
+    x0, y0 = normalized[0]
+    x1, y1 = next(
+        ((x, y) for x, y in normalized[1:] if x != x0),
+        (None, None),
+    )
+    if x1 is None or y1 is None:
+        raise ValueError("observations must contain at least two distinct inputs")
+
+    delta_x = x1 - x0
+    delta_y = y1 - y0
+    if delta_y % delta_x:
+        raise ValueError("no integer-affine primitive fits the observations")
+    multiplier = delta_y // delta_x
+    offset = y0 - multiplier * x0
+    if abs(multiplier) > coefficient_bound or abs(offset) > coefficient_bound:
         raise ValueError("no bounded integer-affine primitive fits the observations")
-    if len(matches) != 1:
-        raise ValueError("observations do not identify a unique primitive")
-    return matches[0]
+
+    primitive = AffinePrimitive(multiplier, offset)
+    if not all(primitive(x) == y for x, y in normalized):
+        raise ValueError("no integer-affine primitive fits the observations")
+    return primitive
 
 
 def compose_affine_primitives(
