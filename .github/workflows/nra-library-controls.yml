@@ -33,8 +33,12 @@ on:
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
       - "research/nra_event/behavioral_primitive_discovery.py"
+      - "research/nra_event/behavioral_polynomial_discovery.py"
+      - "research/nra_event/benchmark_polynomial_discovery.py"
       - "research/nra_event/benchmark_affine_discovery.py"
       - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_behavioral_polynomial_discovery.py"
+      - "tests/research/test_nra_event_polynomial_discovery_benchmark.py"
       - "tests/research/test_nra_event_affine_discovery_benchmark.py"
       - ".github/workflows/nra-library-controls.yml"
 
