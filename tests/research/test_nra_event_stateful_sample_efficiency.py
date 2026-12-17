@@ -105,10 +105,7 @@ def test_random_mealy_benchmark_exposes_requested_nominal_complexity():
         test_sequences=2,
         random_mealy_states=9,
     )
-    rows = [
-        row for row in result["results"]
-        if row["family"] == "random_mealy"
-    ]
+    rows = [row for row in result["summary"] if row["family"] == "random_mealy"]
     assert rows
-    assert all(row["nominal_states"] == 9 for row in rows)
+    assert all(row["median_generator_nominal_states"] == 9 for row in rows)
     assert result["configuration"]["random_mealy_nominal_states"] == 9
