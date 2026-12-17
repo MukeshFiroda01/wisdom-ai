@@ -121,6 +121,11 @@ def run(
         positive_test = _positive_corpus(seed ^ 0x5A5A5A5A, held_out_tasks)
         null_train = _null_corpus(seed + 17, train_tasks)
         null_test = _null_corpus(seed + 0x12345, held_out_tasks)
+        matched_train = _matched_permutation_corpus(positive_train, seed + 29)
+        matched_test = _matched_permutation_corpus(positive_test, seed + 0x6789)
+        # Preserve each task's token multiset and length in the matched control.
+        assert all(sorted(a) == sorted(b) for a, b in zip(positive_train, matched_train))
+        assert all(sorted(a) == sorted(b) for a, b in zip(positive_test, matched_test))
         per_seed.append({
             "seed": seed,
             "positive": _evaluate(
@@ -179,8 +184,10 @@ def run(
         "interpretation": (
             "Evidence for this narrow hypothesis requires positive held-out "
             "savings in the motif condition and materially weaker savings in "
-            "the random null. A failed separation is a negative result. "
-            "Exact reconstruction is required in both conditions."
+            "the independent random null and matched permutation control. "
+            "The matched control preserves each task's operator counts and "
+            "length but destroys token order. A failed separation is a "
+            "negative result. Exact reconstruction is required throughout."
         ),
         "scope_warning": (
             "Synthetic token-sequence corpus only. The matched permutation "
