@@ -46,6 +46,7 @@ def run(
     test_examples: int = 1000,
     noise: float = 0.2,
     seed: int = 20261218,
+    ambiguity_delta_bic: float = 2.0,
 ) -> dict:
     if min(tasks, train_examples, test_examples) < 1 or noise < 0:
         raise ValueError("sample counts must be positive and noise nonnegative")
@@ -71,7 +72,7 @@ def run(
                 (row, (target,)) for row, target in zip(train_x, train_y)
             ]
             sparse = discover_noisy_sparse_affine_map(
-                examples, max_features=2, ambiguity_delta_bic=2.0
+                examples, max_features=2, ambiguity_delta_bic=ambiguity_delta_bic
             )
             if sparse is not None:
                 accepted += 1
@@ -124,6 +125,7 @@ def run(
         "true_support": list(TRUE_SUPPORT),
         "target_mechanism": "0.8 + 1.7*x[1] - 0.4*x[5]",
         "noise_std": noise,
+        "ambiguity_delta_bic": ambiguity_delta_bic,
         "results": rows,
         "limitations": [
             "Synthetic linear systems and one controlled covariance shift.",
@@ -154,6 +156,7 @@ def run_multiseed(
     train_examples: int = 180,
     test_examples: int = 1000,
     noise: float = 0.2,
+    ambiguity_delta_bic: float = 2.0,
 ) -> dict:
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("seeds must be nonempty and unique")
@@ -164,6 +167,7 @@ def run_multiseed(
             test_examples=test_examples,
             noise=noise,
             seed=seed,
+            ambiguity_delta_bic=ambiguity_delta_bic,
         )
         for seed in seeds
     ]
@@ -211,6 +215,7 @@ def run_multiseed(
         "train_examples_per_task": train_examples,
         "test_examples_per_task": test_examples,
         "noise_std": noise,
+        "ambiguity_delta_bic": ambiguity_delta_bic,
         "aggregate_results": aggregate,
         "per_seed_results": runs,
         "limitations": [
@@ -218,6 +223,32 @@ def run_multiseed(
             "The target function is invariant; only a distractor correlation shifts.",
             "Dense least squares is one comparator, not a complete baseline suite.",
             "No wall-clock, memory, energy, or independent reproduction claim.",
+        ],
+    }
+
+
+def run_threshold_sensitivity(
+    seeds: list[int],
+    thresholds: list[float],
+    tasks_per_seed: int = 30,
+    train_examples: int = 180,
+    test_examples: int = 1000,
+    noise: float = 0.2,
+) -> dict:
+    if not thresholds or any(value < 0 for value in thresholds):
+        raise ValueError("thresholds must be nonempty and nonnegative")
+    return {
+        "purpose": "Predeclared sensitivity analysis; thresholds are not selected on held-out results.",
+        "thresholds": [
+            run_multiseed(
+                seeds=seeds,
+                tasks_per_seed=tasks_per_seed,
+                train_examples=train_examples,
+                test_examples=test_examples,
+                noise=noise,
+                ambiguity_delta_bic=threshold,
+            )
+            for threshold in thresholds
         ],
     }
 
@@ -230,14 +261,28 @@ if __name__ == "__main__":
     parser.add_argument("--noise", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=20261218)
     parser.add_argument("--seeds", type=int, nargs="+")
+    parser.add_argument("--ambiguity-delta-bic", type=float, default=2.0)
+    parser.add_argument("--threshold-sensitivity", type=float, nargs="+")
     args = parser.parse_args()
-    if args.seeds:
+    if args.threshold_sensitivity:
+        if not args.seeds:
+            parser.error("--threshold-sensitivity requires --seeds")
+        result = run_threshold_sensitivity(
+            seeds=args.seeds,
+            thresholds=args.threshold_sensitivity,
+            tasks_per_seed=args.tasks,
+            train_examples=args.train_examples,
+            test_examples=args.test_examples,
+            noise=args.noise,
+        )
+    elif args.seeds:
         result = run_multiseed(
             seeds=args.seeds,
             tasks_per_seed=args.tasks,
             train_examples=args.train_examples,
             test_examples=args.test_examples,
             noise=args.noise,
+            ambiguity_delta_bic=args.ambiguity_delta_bic,
         )
     else:
         result = run(
@@ -246,5 +291,6 @@ if __name__ == "__main__":
             test_examples=args.test_examples,
             noise=args.noise,
             seed=args.seed,
+            ambiguity_delta_bic=args.ambiguity_delta_bic,
         )
     print(json.dumps(result, indent=2))
