@@ -11,3 +11,12 @@ def test_robustness_benchmark_reports_correlated_negative_controls():
     for row in result["results"]:
         assert row["tasks_accepted"] + row["tasks_abstained"] == 2
         assert len(row["selected_context_features"]) == row["tasks_accepted"]
+        assert sum(row["selected_context_feature_counts"].values()) == row["tasks_accepted"]
+        assert 0.0 <= row["contextual_acceptance_rate"] <= 1.0
+        if row["family"] == "true_switch":
+            assert row["negative_control_false_context_acceptances"] is None
+        else:
+            assert row["negative_control_false_context_acceptances"] == row["tasks_accepted"]
+            assert row["negative_control_false_context_acceptance_rate"] == (
+                row["tasks_accepted"] / 2
+            )

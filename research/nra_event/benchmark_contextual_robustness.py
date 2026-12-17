@@ -55,20 +55,32 @@ def run(tasks: int = 12, train_size: int = 500, test_size: int = 2000,
             if global_model is None or contextual is None:
                 continue
             accepted += 1
-            selected.append(contextual.context_feature)
+            selected.append(int(contextual.context_feature))
             if family == "true_switch" and contextual.context_feature == 0:
                 correct_gate += 1
             gain = float(np.mean(np.abs(_predict(global_model, xs) - clean)) -
                          np.mean(np.abs(_predict(contextual, xs) - clean)))
             gains.append(gain)
             positive += int(gain > 0)
+        negative_control = family != "true_switch"
         results.append({
-            "family": family, "tasks_requested": tasks, "tasks_accepted": accepted,
+            "family": family,
+            "tasks_requested": tasks,
+            "tasks_accepted": accepted,
             "tasks_abstained": tasks - accepted,
+            "contextual_acceptance_rate": accepted / tasks,
             "accepted_tasks_with_positive_clean_mae_gain": positive,
+            "positive_clean_mae_gain_rate": positive / accepted if accepted else None,
             "mean_clean_mae_gain": float(np.mean(gains)) if gains else None,
             "true_mean_gate_selected_feature_0": correct_gate if family == "true_switch" else None,
             "selected_context_features": selected,
+            "selected_context_feature_counts": {
+                str(feature): selected.count(feature) for feature in sorted(set(selected))
+            },
+            "negative_control_false_context_acceptances": accepted if negative_control else None,
+            "negative_control_false_context_acceptance_rate": (
+                accepted / tasks if negative_control else None
+            ),
         })
     return {
         "seed": seed, "train_size": train_size, "test_size": test_size,
@@ -80,6 +92,7 @@ def run(tasks: int = 12, train_size: int = 500, test_size: int = 2000,
             "Synthetic six-dimensional sparse-affine tasks only.",
             "Heavy-tailed noise and one correlated context pair; not broad robustness.",
             "Clean-MAE gains are conditional on both models being accepted.",
+            "Contextual acceptance on variance-only controls is a false mean-regime discovery.",
             "No calibrated likelihood, hardware, energy, or transformer comparison.",
         ],
     }
