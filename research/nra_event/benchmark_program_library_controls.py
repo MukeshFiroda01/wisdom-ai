@@ -85,7 +85,8 @@ def _evaluate(
     exact = decoded == [tuple(program) for program in held_out]
     raw_tokens = sum(map(len, held_out))
     encoded_tokens = sum(map(len, encoded))
-    definition_tokens = sum(map(len, learned.library.values()))
+    # Charge one declaration/identifier token per primitive as well as its body.
+    definition_tokens = sum(len(body) + 1 for body in learned.library.values())
     total_cost = encoded_tokens + definition_tokens
     return {
         "library": {name: list(body) for name, body in learned.library.items()},
@@ -175,8 +176,9 @@ def run(
             "max_primitive_length": max_primitive_length,
             "max_primitives": max_primitives,
             "cost_accounting": (
-                "held-out encoded tokens plus library-definition tokens; "
-                "training corpus cost excluded equally from all conditions"
+                "held-out encoded tokens plus each primitive body and one "
+                "declaration token; training corpus cost excluded equally "
+                "from all conditions"
             ),
         },
         "summary": summary,
