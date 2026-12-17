@@ -55,6 +55,7 @@ def run(
         ("no_shift", 0.0, 0.0),
         ("moderate_shift", 0.0, 0.9),
         ("correlation_reversal", 0.99, -0.99),
+        ("near_collinear_train_then_reversal", 0.9999, -0.9999),
     )
     rows = []
     for name, train_corr, test_corr in conditions:
@@ -102,6 +103,8 @@ def run(
             "sparse_acceptances": accepted,
             "sparse_abstentions": tasks - accepted,
             "correct_supports_among_all_tasks": correct_support,
+            "wrong_supports_among_acceptances": accepted - correct_support,
+            "false_discovery_fraction_among_acceptances": (wrong / accepted if accepted else None),
             "correct_support_fraction_among_acceptances": (
                 correct_support / accepted if accepted else None
             ),
@@ -166,12 +169,13 @@ def run_multiseed(
     ]
     aggregate = []
     for index, name in enumerate(
-        ("no_shift", "moderate_shift", "correlation_reversal")
+        ("no_shift", "moderate_shift", "correlation_reversal", "near_collinear_train_then_reversal")
     ):
         rows = [result["results"][index] for result in runs]
         total = sum(row["tasks"] for row in rows)
         accepted = sum(row["sparse_acceptances"] for row in rows)
         correct = sum(row["correct_supports_among_all_tasks"] for row in rows)
+        wrong = sum(row["wrong_supports_among_acceptances"] for row in rows)
         sparse_weighted = [
             row["sparse_test_rmse_when_accepted_mean"] * row["sparse_acceptances"]
             for row in rows if row["sparse_acceptances"]
@@ -184,6 +188,7 @@ def run_multiseed(
             "sparse_acceptances": accepted,
             "sparse_abstentions": total - accepted,
             "correct_supports": correct,
+            "wrong_supports_among_acceptances": wrong,
             "support_recovery_rate_all_tasks": correct / total,
             "support_recovery_wilson_95": _wilson_interval(correct, total),
             "correct_support_fraction_among_acceptances": (
