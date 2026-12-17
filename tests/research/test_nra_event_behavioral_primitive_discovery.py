@@ -37,3 +37,12 @@ def test_rejects_rule_outside_search_bound():
 
     with pytest.raises(ValueError, match="no bounded"):
         discover_affine_primitive(((0, 0), (1, 5)), coefficient_bound=2)
+
+
+def test_rejects_non_integer_and_boolean_observations_without_coercion():
+    import pytest
+
+    with pytest.raises(TypeError, match="integers"):
+        discover_affine_primitive(((0.5, 1), (1.5, 3)))
+    with pytest.raises(TypeError, match="integers"):
+        discover_affine_primitive(((False, 0), (1, 2)))
