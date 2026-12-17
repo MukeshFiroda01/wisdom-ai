@@ -27,10 +27,9 @@ def _global_mean_variance(x: np.ndarray, y: np.ndarray, model):
     split = _variance_partition(x, residual)
     if split is None:
         variance = max(float(np.mean(residual ** 2)), 1e-12)
-        return mu, None, np.full(len(y), variance)
+        return mu, None, (variance, variance)
     _, feature, threshold, low, high = split
-    variance = np.where(x[:, feature] <= threshold, low, high)
-    return mu, (feature, threshold), variance
+    return mu, (feature, threshold), (low, high)
 
 
 def _contextual_mean_variance(x: np.ndarray, y: np.ndarray, model):
@@ -41,7 +40,7 @@ def _contextual_mean_variance(x: np.ndarray, y: np.ndarray, model):
         return None
     low = max(float(np.mean(residual[gate] ** 2)), 1e-12)
     high = max(float(np.mean(residual[~gate] ** 2)), 1e-12)
-    return mu, (model.context_feature, model.threshold), np.where(gate, low, high)
+    return mu, (model.context_feature, model.threshold), (low, high)
 
 
 def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
@@ -69,9 +68,8 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
                 var0_val = np.full(len(yv), global_fit[2][0])
             else:
                 feature, threshold = global_fit[1]
-                var0_val = np.where(xv[:, feature] <= threshold,
-                                    global_fit[2][xv[:, feature] <= threshold].mean(),
-                                    global_fit[2][xv[:, feature] > threshold].mean())
+                low_var, high_var = global_fit[2]
+                var0_val = np.where(xv[:, feature] <= threshold, low_var, high_var)
             contextual = discover_contextual_sparse_affine_map(
                 pairs, max_features=2, minimum_improvement_bic=6.0
             )
@@ -85,8 +83,7 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
             mu1_val = _pred(contextual, xv)
             feature, threshold = contextual_fit[1]
             gate = xv[:, feature] <= threshold
-            low_var = float(contextual_fit[2][gate].mean()) if gate.any() else float(np.mean(contextual_fit[2]))
-            high_var = float(contextual_fit[2][~gate].mean()) if (~gate).any() else float(np.mean(contextual_fit[2]))
+            low_var, high_var = contextual_fit[2]
             var1_val = np.where(gate, low_var, high_var)
             score0 = _gaussian_log_score(yv, mu0_val, var0_val)
             score1 = _gaussian_log_score(yv, mu1_val, var1_val)
