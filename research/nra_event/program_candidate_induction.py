@@ -211,6 +211,7 @@ def discover_joint_library(
     )
     return {
         "chosen_programs": chosen,
+        "candidate_sets": tuple(candidate_sets),
         "selected_phrases": selected_phrases,
         "library": learned.library,
         "candidate_counts_per_task": [len(candidates) for candidates in candidate_sets],
