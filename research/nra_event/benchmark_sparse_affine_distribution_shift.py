@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from math import sqrt
 from statistics import mean
 
 import numpy as np
@@ -130,6 +131,89 @@ def run(
     }
 
 
+
+def _wilson_interval(successes: int, total: int) -> list[float] | None:
+    if total == 0:
+        return None
+    z = 1.959963984540054
+    p = successes / total
+    denominator = 1.0 + z * z / total
+    center = (p + z * z / (2.0 * total)) / denominator
+    radius = z * sqrt(
+        p * (1.0 - p) / total + z * z / (4.0 * total * total)
+    ) / denominator
+    return [max(0.0, center - radius), min(1.0, center + radius)]
+
+
+def run_multiseed(
+    seeds: list[int],
+    tasks_per_seed: int = 30,
+    train_examples: int = 180,
+    test_examples: int = 1000,
+    noise: float = 0.2,
+) -> dict:
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("seeds must be nonempty and unique")
+    runs = [
+        run(
+            tasks=tasks_per_seed,
+            train_examples=train_examples,
+            test_examples=test_examples,
+            noise=noise,
+            seed=seed,
+        )
+        for seed in seeds
+    ]
+    aggregate = []
+    for index, name in enumerate(
+        ("no_shift", "moderate_shift", "correlation_reversal")
+    ):
+        rows = [result["results"][index] for result in runs]
+        total = sum(row["tasks"] for row in rows)
+        accepted = sum(row["sparse_acceptances"] for row in rows)
+        correct = sum(row["correct_supports_among_all_tasks"] for row in rows)
+        sparse_weighted = [
+            row["sparse_test_rmse_when_accepted_mean"] * row["sparse_acceptances"]
+            for row in rows if row["sparse_acceptances"]
+        ]
+        sparse_n = sum(row["sparse_acceptances"] for row in rows)
+        aggregate.append({
+            "condition": name,
+            "seeds": len(seeds),
+            "tasks": total,
+            "sparse_acceptances": accepted,
+            "sparse_abstentions": total - accepted,
+            "correct_supports": correct,
+            "support_recovery_rate_all_tasks": correct / total,
+            "support_recovery_wilson_95": _wilson_interval(correct, total),
+            "correct_support_fraction_among_acceptances": (
+                correct / accepted if accepted else None
+            ),
+            "sparse_coverage": accepted / total,
+            "sparse_test_rmse_weighted_mean": (
+                sum(sparse_weighted) / sparse_n if sparse_n else None
+            ),
+            "dense_least_squares_test_rmse_mean": mean(
+                row["dense_least_squares_test_rmse_mean"] for row in rows
+            ),
+        })
+    return {
+        "seeds": seeds,
+        "tasks_per_seed_per_condition": tasks_per_seed,
+        "train_examples_per_task": train_examples,
+        "test_examples_per_task": test_examples,
+        "noise_std": noise,
+        "aggregate_results": aggregate,
+        "per_seed_results": runs,
+        "limitations": [
+            "Synthetic linear systems and one controlled covariance shift.",
+            "The target function is invariant; only a distractor correlation shifts.",
+            "Dense least squares is one comparator, not a complete baseline suite.",
+            "No wall-clock, memory, energy, or independent reproduction claim.",
+        ],
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--tasks", type=int, default=100)
@@ -137,11 +221,22 @@ if __name__ == "__main__":
     parser.add_argument("--test-examples", type=int, default=1000)
     parser.add_argument("--noise", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=20261218)
+    parser.add_argument("--seeds", type=int, nargs="+")
     args = parser.parse_args()
-    print(json.dumps(run(
-        tasks=args.tasks,
-        train_examples=args.train_examples,
-        test_examples=args.test_examples,
-        noise=args.noise,
-        seed=args.seed,
-    ), indent=2))
+    if args.seeds:
+        result = run_multiseed(
+            seeds=args.seeds,
+            tasks_per_seed=args.tasks,
+            train_examples=args.train_examples,
+            test_examples=args.test_examples,
+            noise=args.noise,
+        )
+    else:
+        result = run(
+            tasks=args.tasks,
+            train_examples=args.train_examples,
+            test_examples=args.test_examples,
+            noise=args.noise,
+            seed=args.seed,
+        )
+    print(json.dumps(result, indent=2))
