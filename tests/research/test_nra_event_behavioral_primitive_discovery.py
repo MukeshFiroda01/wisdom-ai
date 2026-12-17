@@ -46,3 +46,60 @@ def test_rejects_non_integer_and_boolean_observations_without_coercion():
         discover_affine_primitive(((0.5, 1), (1.5, 3)))
     with pytest.raises(TypeError, match="integers"):
         discover_affine_primitive(((False, 0), (1, 2)))
+
+
+def test_rejects_boolean_and_non_integer_search_bounds():
+    import pytest
+
+    with pytest.raises(TypeError, match="coefficient_bound"):
+        discover_affine_primitive(((0, 0), (1, 1)), coefficient_bound=True)
+    with pytest.raises(TypeError, match="coefficient_bound"):
+        discover_affine_primitive(((0, 0), (1, 1)), coefficient_bound=2.5)
+
+
+def test_rejects_malformed_observation_shapes():
+    import pytest
+
+    with pytest.raises(ValueError, match="two-item"):
+        discover_affine_primitive(((0, 0, 1), (1, 1)))
+    with pytest.raises(ValueError, match="two-item"):
+        discover_affine_primitive(((0,), (1, 1)))
+    with pytest.raises(TypeError, match="integers"):
+        discover_affine_primitive(((0, "zero"), (1, 1)))
+
+
+def test_verifier_rejects_invalid_observations_and_empty_input():
+    import pytest
+
+    primitive = AffinePrimitive(2, 1)
+    assert not verify_primitive(primitive, ())
+    with pytest.raises(TypeError, match="integers"):
+        verify_primitive(primitive, ((True, 3),))
+    with pytest.raises(TypeError, match="AffinePrimitive"):
+        verify_primitive(object(), ((1, 3),))
+
+
+def test_affine_primitive_rejects_boolean_coefficients_and_inputs():
+    import pytest
+
+    with pytest.raises(TypeError, match="multiplier"):
+        AffinePrimitive(True, 0)
+    with pytest.raises(TypeError, match="offset"):
+        AffinePrimitive(1, False)
+    with pytest.raises(TypeError, match="value"):
+        AffinePrimitive(1, 0)(True)
+
+
+def test_exhaustive_small_integer_affine_discovery_and_composition():
+    # Deterministic property-style coverage over a complete small coefficient grid.
+    observations = ((-3, None), (-1, None), (2, None), (5, None))
+    for multiplier in range(-3, 4):
+        for offset in range(-3, 4):
+            examples = tuple((x, multiplier * x + offset) for x, _ in observations)
+            learned = discover_affine_primitive(examples, coefficient_bound=3)
+            assert learned == AffinePrimitive(multiplier, offset)
+            first = AffinePrimitive(multiplier, offset)
+            second = AffinePrimitive(offset, multiplier)
+            combined = compose_affine_primitives(first, second)
+            for x in range(-5, 6):
+                assert combined(x) == second(first(x))
