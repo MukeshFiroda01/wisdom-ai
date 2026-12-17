@@ -137,6 +137,11 @@ def _reachable_minimal_mealy(transitions, outputs, nominal_states: int) -> _Meal
     return _MealySpec(minimal_trans, minimal_outs, nominal_states)
 
 
+def _task_random_streams(seed: int) -> tuple[random.Random, random.Random]:
+    """Keep generated machines independent from comparable episode inputs."""
+    return random.Random(seed), random.Random(seed ^ 0x9E3779B9)
+
+
 def _modular_machine(rng: random.Random) -> _MealySpec:
     states = rng.randrange(2, 7)
     steps = (rng.randrange(1, states), rng.randrange(1, states))
@@ -209,11 +214,12 @@ def run(
     results = []
     for family in ("modular", "random_mealy"):
         for task in range(tasks):
-            task_rng = random.Random(root_rng.randrange(2**32))
+            task_seed = root_rng.randrange(2**32)
+            machine_rng, data_rng = _task_random_streams(task_seed)
             oracle = (
-                _modular_machine(task_rng)
+                _modular_machine(machine_rng)
                 if family == "modular"
-                else _random_mealy_machine(task_rng, states=random_mealy_states)
+                else _random_mealy_machine(machine_rng, states=random_mealy_states)
             )
             machine_meta = {
                 "nominal_states": oracle.nominal_states,
@@ -222,11 +228,11 @@ def run(
             }
             episodes = []
             for _ in range(max(budgets)):
-                inputs = tuple(task_rng.randrange(2) for _ in range(train_length))
+                inputs = tuple(data_rng.randrange(2) for _ in range(train_length))
                 episodes.append((inputs, oracle(inputs)))
             heldout = []
             for _ in range(test_sequences):
-                inputs = tuple(task_rng.randrange(2) for _ in range(test_length))
+                inputs = tuple(data_rng.randrange(2) for _ in range(test_length))
                 heldout.append((inputs, oracle(inputs)))
 
             for budget in budgets:
@@ -301,6 +307,7 @@ def run(
             "state_counts": "per task: nominal, reachable, and minimized states; learners are scored against the minimized equivalent machine",
             "seed": seed,
             "random_mealy_nominal_states": random_mealy_states,
+            "random_streams": "machine generation and episode inputs use independent deterministic streams; input sequences are paired across complexity tiers for the same seed/task",
         },
         "summary": summary,
         "scope": "synthetic deterministic Mealy machines; not a general intelligence benchmark",
@@ -314,10 +321,13 @@ def main() -> None:
     parser.add_argument("--train-length", type=int, default=8)
     parser.add_argument("--test-length", type=int, default=None)
     parser.add_argument("--random-mealy-states", type=int, default=4)
+    parser.add_argument("--budgets", type=int, nargs="+", default=[4, 8, 16, 32, 64, 128])
+    parser.add_argument("--test-sequences", type=int, default=100)
     args = parser.parse_args()
     print(json.dumps(run(
-        tasks=args.tasks, seed=args.seed,
+        tasks=args.tasks, budgets=tuple(args.budgets), seed=args.seed,
         train_length=args.train_length, test_length=args.test_length,
+        test_sequences=args.test_sequences,
         random_mealy_states=args.random_mealy_states,
     ), indent=2))
 
