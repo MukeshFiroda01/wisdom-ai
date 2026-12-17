@@ -37,8 +37,14 @@ def run_sweep(
         raise ValueError("tasks, seeds, state_sizes, and budgets must be non-empty/positive")
     if len(set(seeds)) != len(seeds):
         raise ValueError("seeds must be unique")
+    if len(set(state_sizes)) != len(state_sizes):
+        raise ValueError("state_sizes must be unique")
+    if len(set(budgets)) != len(budgets):
+        raise ValueError("budgets must be unique")
     if any(size < 1 for size in state_sizes) or any(budget < 1 for budget in budgets):
         raise ValueError("state sizes and budgets must be positive")
+    if train_length < 1 or test_sequences < 1:
+        raise ValueError("train_length and test_sequences must be positive")
 
     runs = []
     grouped: dict[tuple, list[dict]] = {}
