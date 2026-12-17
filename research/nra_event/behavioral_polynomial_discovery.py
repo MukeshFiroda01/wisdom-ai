@@ -147,12 +147,23 @@ def discover_polynomial_primitive(
 
 
 def compose_polynomial_primitives(
-    first: PolynomialPrimitive, second: PolynomialPrimitive
+    first: PolynomialPrimitive | PrimitivePipeline,
+    second: PolynomialPrimitive | PrimitivePipeline,
 ) -> PrimitivePipeline:
-    """Compose two discovered primitives without assuming a cheap fused form."""
-    if not isinstance(first, PolynomialPrimitive) or not isinstance(second, PolynomialPrimitive):
-        raise TypeError("both operands must be PolynomialPrimitive instances")
-    return PrimitivePipeline((first, second))
+    """Compose discovered primitives/pipelines without assuming cheap fusion."""
+    if isinstance(first, PolynomialPrimitive):
+        first_items = (first,)
+    elif isinstance(first, PrimitivePipeline):
+        first_items = first.primitives
+    else:
+        raise TypeError("first operand must be a polynomial primitive or pipeline")
+    if isinstance(second, PolynomialPrimitive):
+        second_items = (second,)
+    elif isinstance(second, PrimitivePipeline):
+        second_items = second.primitives
+    else:
+        raise TypeError("second operand must be a polynomial primitive or pipeline")
+    return PrimitivePipeline(first_items + second_items)
 
 
 def verify_polynomial_primitive(
