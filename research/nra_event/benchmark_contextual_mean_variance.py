@@ -203,13 +203,13 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
                 contextual_vs_variance.append(float(np.mean(score_mean_variance - score_variance)))
                 contextual_vs_wls_validation.append(float(np.mean(score_mean_variance - score_wls_val)))
                 score_wls_test = _gaussian_log_score(ys, mu_wls_test, var_test)
+                score_mean_test = _gaussian_log_score(ys, mu1_test, var_mean_test)
                 contextual_vs_wls_noisy_test.append(float(np.mean(score_mean_test - score_wls_test)))
                 contextual_vs_global.append(float(np.mean(
                     score_mean_variance - _gaussian_log_score(
                         yv, mu0_val, np.full(len(yv), global_var)
                     )
                 )))
-                score_mean_test = _gaussian_log_score(ys, mu1_test, var_mean_test)
                 score_var_test = _gaussian_log_score(ys, mu0_test, var_test)
                 noisy_log_gain.append(float(np.mean(score_mean_test - score_var_test)))
             contextual_features.append(contextual.context_feature)
