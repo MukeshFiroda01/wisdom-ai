@@ -10,7 +10,7 @@ from research.nra_event.behavioral_polynomial_discovery import (
 
 def test_discovers_quadratic_and_cubic_from_observations():
     quadratic = discover_polynomial_primitive(
-        ((-2, 11), (-1, 4), (0, 3), (2, 11), (4, 27)),
+        ((-2, 15), (-1, 7), (0, 3), (2, 7), (4, 27)),
         max_degree=2,
     )
     assert quadratic == PolynomialPrimitive((3, -2, 2))
