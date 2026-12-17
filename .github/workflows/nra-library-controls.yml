@@ -12,7 +12,9 @@ on:
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
       - "research/nra_event/behavioral_primitive_discovery.py"
+      - "research/nra_event/benchmark_affine_discovery.py"
       - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_affine_discovery_benchmark.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -48,6 +50,21 @@ jobs:
           tests/research/test_nra_event_shared_mechanism_multiseed.py
           tests/research/test_nra_event_joint_program_library.py
           tests/research/test_nra_event_behavioral_primitive_discovery.py
+          tests/research/test_nra_event_affine_discovery_benchmark.py
+      - name: Run bounded affine discovery held-out controls
+        run: >-
+          python -m research.nra_event.benchmark_affine_discovery
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          --tasks-per-condition 20 --coefficient-bound 8
+          --output /tmp/affine-discovery-controls.json
+      - name: Upload affine discovery control results
+        uses: actions/upload-artifact@v4
+        with:
+          name: affine-discovery-controls
+          path: /tmp/affine-discovery-controls.json
+          if-no-files-found: error
       - name: Run fifty-seed held-out token-library benchmark
         run: >-
           python -m research.nra_event.benchmark_program_library_controls
