@@ -59,6 +59,12 @@ def run(
         global_learning = learn_library(
             global_chosen, min_frequency=3, max_primitive_length=2, max_primitives=8
         )
+        phrase_learning = learn_library(
+            discovery["chosen_programs"],
+            min_frequency=3,
+            max_primitive_length=2,
+            max_primitives=8,
+        )
         global_library = global_learning.library
         baseline_exact = equal_depth_exact = library_exact = global_exact = 0
         baseline_solved = equal_depth_solved = library_solved = global_solved = 0
@@ -126,6 +132,13 @@ def run(
             "global_selected_phrases": [list(value) for value in global_phrases],
             "global_library_primitive_count": len(global_library),
             "global_library_definition_tokens": sum(len(body) + 1 for body in global_library.values()),
+            "global_encoded_program_tokens": sum(map(len, global_learning.compressed_programs)),
+            "global_total_description_tokens": global_learning.compressed_token_count + len(global_library),
+            "phrase_library_total_description_tokens": phrase_learning.compressed_token_count + len(discovery["library"]),
+            "global_vs_phrase_description_delta": (
+                global_learning.compressed_token_count + len(global_library)
+                - phrase_learning.compressed_token_count - len(discovery["library"])
+            ),
             "global_selection_candidate_evaluations": global_selection_evaluations,
             "global_solved": global_solved,
             "global_exact": global_exact,
@@ -153,6 +166,9 @@ def run(
         "seeds_global_worse_than_depth3": sum(delta < 0 for delta in global_deltas),
         "median_global_vs_equal_depth_delta": median(global_equal_deltas),
         "median_global_selection_candidate_evaluations": median(row["global_selection_candidate_evaluations"] for row in per_seed),
+        "median_global_total_description_tokens": median(row["global_total_description_tokens"] for row in per_seed),
+        "median_phrase_total_description_tokens": median(row["phrase_library_total_description_tokens"] for row in per_seed),
+        "median_global_vs_phrase_description_delta": median(row["global_vs_phrase_description_delta"] for row in per_seed),
         "median_global_candidate_count_ratio_to_depth2": median(row["global_candidates_mean"] / max(row["equal_depth_candidates_mean"], 1) for row in per_seed),
         "median_library_primitive_count": median(
             row["library_primitive_count"] for row in per_seed
