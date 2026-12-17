@@ -74,4 +74,5 @@ def test_exhaustive_small_quadratic_coefficients():
             for c in range(-2, 3):
                 rows = tuple((x, a * x * x + b * x + c) for x in inputs)
                 learned = discover_polynomial_primitive(rows, max_degree=2, coefficient_bound=2)
-                assert learned == PolynomialPrimitive((c, b, a))
+                expected = (c, b, a) if a else ((c, b) if b else (c,))
+                assert learned == PolynomialPrimitive(expected)
