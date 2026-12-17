@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from itertools import combinations
 from math import log, sqrt
 
 import numpy as np
@@ -67,6 +68,36 @@ def _gaussian_log_score(y: np.ndarray, mu: np.ndarray, variance: np.ndarray) -> 
     return -0.5 * (np.log(2.0 * np.pi * variance) + (y - mu) ** 2 / variance)
 
 
+
+def _weighted_global_predictions(
+    x_train: np.ndarray, y_train: np.ndarray, x_eval: np.ndarray,
+    variance_fit: tuple, max_features: int = 2,
+) -> tuple[np.ndarray, tuple[int, ...]]:
+    """Train-only heteroscedastic WLS with sparse-support selection."""
+    _, feature, threshold, var_low, var_high = variance_fit
+    variances = np.where(x_train[:, feature] <= threshold, var_low, var_high)
+    weights = 1.0 / np.maximum(variances, 1e-12)
+    best = None
+    for size in range(max_features + 1):
+        for support in combinations(range(x_train.shape[1]), size):
+            design = np.column_stack((np.ones(len(x_train)), x_train[:, support]))
+            root_w = np.sqrt(weights)
+            coef, _, rank, _ = np.linalg.lstsq(
+                design * root_w[:, None], y_train * root_w, rcond=None
+            )
+            if rank != design.shape[1]:
+                continue
+            residual = y_train - design @ coef
+            objective = float(np.sum(weights * residual**2))
+            criterion = objective + design.shape[1] * log(len(y_train))
+            if best is None or criterion < best[0]:
+                best = (criterion, support, coef)
+    if best is None:
+        raise ValueError("weighted sparse affine fit was underdetermined")
+    eval_design = np.column_stack((np.ones(len(x_eval)), x_eval[:, best[1]]))
+    return eval_design @ best[2], best[1]
+
+
 def _summary(task_values: list[float], seed: int) -> dict:
     values = np.asarray(task_values, dtype=float)
     if not len(values):
@@ -100,6 +131,9 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
     for family_index, family in enumerate(("true_switch", "variance_only", "gradual_transition")):
         variance_vs_global = []
         contextual_vs_variance = []
+        contextual_vs_wls_validation = []
+        wls_vs_ols_clean_mae = []
+        contextual_vs_wls_noisy_test = []
         contextual_vs_global = []
         clean_mae_gain = []
         noisy_log_gain = []
@@ -140,6 +174,11 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
                 score_global = _gaussian_log_score(yv, mu0_val, np.full(len(yv), global_var))
                 score_variance = _gaussian_log_score(yv, mu0_val, var_val)
                 variance_vs_global.append(float(np.mean(score_variance - score_global)))
+                mu_wls_val, wls_support = _weighted_global_predictions(xt, yt, xv, variance_fit)
+                mu_wls_test, _ = _weighted_global_predictions(xt, yt, xs, variance_fit)
+                score_wls_val = _gaussian_log_score(yv, mu_wls_val, var_val)
+                wls_vs_ols_clean_mae.append(float(np.mean(np.abs(mu0_test - clean_test) -
+                                                          np.abs(mu_wls_test - clean_test))))
 
             if contextual is None:
                 contextual_abstained += 1
@@ -162,6 +201,9 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
             if variance_fit is not None:
                 score_variance = _gaussian_log_score(yv, mu0_val, var_val)
                 contextual_vs_variance.append(float(np.mean(score_mean_variance - score_variance)))
+                contextual_vs_wls_validation.append(float(np.mean(score_mean_variance - score_wls_val)))
+                score_wls_test = _gaussian_log_score(ys, mu_wls_test, var_test)
+                contextual_vs_wls_noisy_test.append(float(np.mean(score_mean_test - score_wls_test)))
                 contextual_vs_global.append(float(np.mean(
                     score_mean_variance - _gaussian_log_score(
                         yv, mu0_val, np.full(len(yv), global_var)
@@ -181,6 +223,15 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
             "variance_model_vs_global_validation": _summary(variance_vs_global, seed + family_index * 11 + 1),
             "contextual_mean_plus_variance_vs_variance_only_validation": _summary(
                 contextual_vs_variance, seed + family_index * 11 + 2
+            ),
+            "contextual_mean_plus_variance_vs_wls_validation": _summary(
+                contextual_vs_wls_validation, seed + family_index * 11 + 6
+            ),
+            "wls_vs_ols_clean_test_mae_gain": _summary(
+                wls_vs_ols_clean_mae, seed + family_index * 11 + 7
+            ),
+            "contextual_vs_wls_noisy_test_log_score_gain": _summary(
+                contextual_vs_wls_noisy_test, seed + family_index * 11 + 8
             ),
             "contextual_mean_plus_variance_vs_global_validation": _summary(
                 contextual_vs_global, seed + family_index * 11 + 3
@@ -205,12 +256,14 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
         "models": [
             "global sparse-affine conditional mean + global Gaussian variance",
             "global sparse-affine conditional mean + independently selected context-dependent variance",
+            "variance-weighted sparse global mean + context-dependent variance",
             "context-gated sparse-affine conditional mean + gate-specific residual variances",
         ],
         "selection": "Mean and variance candidates are fitted on training data; validation and test samples are independently generated.",
         "limitations": [
             "Synthetic one-threshold sparse-affine and smooth-blend tasks only.",
             "Gaussian predictive scoring assumes a Gaussian observation model.",
+            "WLS uses the training-only variance split and weighted sparse-support selection; no validation or test labels enter fitting.",
             "Task-level bootstrap intervals quantify sampled tasks, not all possible systems.",
             "Clean-function MAE measures mechanism recovery; noisy test log score measures operational prediction.",
             "No physical sensor, energy, hardware, or transformer comparison.",
