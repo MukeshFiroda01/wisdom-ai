@@ -12,7 +12,11 @@ from research.nra_event.benchmark_shared_mechanism_discovery import (
     _task_examples,
     _task_grid,
 )
-from research.nra_event.program_candidate_induction import discover_joint_library
+from research.nra_event.program_candidate_induction import (
+    discover_joint_library,
+    select_candidates_by_global_compression_cost,
+)
+from research.nra_event.program_library import learn_library
 from research.nra_event.program_induction import synthesize
 from research.nra_event.program_library_synthesis import synthesize_with_library
 
@@ -44,11 +48,24 @@ def run(
             min_task_support=3,
         )
         library = discovery["library"]
-        baseline_exact = equal_depth_exact = library_exact = 0
-        baseline_solved = equal_depth_solved = library_solved = 0
+        global_chosen, global_phrases, global_selection_evaluations = (
+            select_candidates_by_global_compression_cost(
+                discovery["candidate_sets"],
+                max_phrase_length=2,
+                min_task_support=3,
+                max_sweeps=4,
+            )
+        )
+        global_learning = learn_library(
+            global_chosen, min_frequency=3, max_primitive_length=2, max_primitives=8
+        )
+        global_library = global_learning.library
+        baseline_exact = equal_depth_exact = library_exact = global_exact = 0
+        baseline_solved = equal_depth_solved = library_solved = global_solved = 0
         baseline_candidates = []
         equal_depth_candidates = []
         library_candidates = []
+        global_candidates = []
 
         for index, (mi, ti) in enumerate(held_pairs):
             hidden = MOTIFS[mi] + (TAILS[ti],)
@@ -77,6 +94,13 @@ def run(
                 if all(candidate.apply(x, library) == y for x, y in heldout):
                     library_exact += 1
 
+            global_candidate = synthesize_with_library(examples, global_library, max_depth=2)
+            global_candidates.append(global_candidate.programs_examined)
+            if global_candidate.program is not None:
+                global_solved += 1
+                if all(global_candidate.apply(x, global_library) == y for x, y in heldout):
+                    global_exact += 1
+
         per_seed.append({
             "seed": seed,
             "training_tasks": len(train_pairs),
@@ -98,16 +122,38 @@ def run(
             "library_candidates_mean": mean(library_candidates),
             "library_vs_baseline_exact_delta": library_exact - baseline_exact,
             "library_vs_equal_depth_exact_delta": library_exact - equal_depth_exact,
+            "global_library": {key: list(value) for key, value in global_library.items()},
+            "global_selected_phrases": [list(value) for value in global_phrases],
+            "global_library_primitive_count": len(global_library),
+            "global_library_definition_tokens": sum(len(body) + 1 for body in global_library.values()),
+            "global_selection_candidate_evaluations": global_selection_evaluations,
+            "global_solved": global_solved,
+            "global_exact": global_exact,
+            "global_candidates_mean": mean(global_candidates),
+            "global_vs_baseline_exact_delta": global_exact - baseline_exact,
+            "global_vs_equal_depth_exact_delta": global_exact - equal_depth_exact,
         })
 
     deltas = [row["library_vs_baseline_exact_delta"] for row in per_seed]
     equal_deltas = [row["library_vs_equal_depth_exact_delta"] for row in per_seed]
+    global_deltas = [row["global_vs_baseline_exact_delta"] for row in per_seed]
+    global_equal_deltas = [row["global_vs_equal_depth_exact_delta"] for row in per_seed]
     summary = {
         "seed_count": len(per_seed),
         "heldout_total": sum(row["heldout_tasks"] for row in per_seed),
         "baseline_exact_total": sum(row["baseline_exact"] for row in per_seed),
         "equal_depth_exact_total": sum(row["equal_depth_exact"] for row in per_seed),
         "library_exact_total": sum(row["library_exact"] for row in per_seed),
+        "global_library_exact_total": sum(row["global_exact"] for row in per_seed),
+        "median_global_library_primitive_count": median(row["global_library_primitive_count"] for row in per_seed),
+        "seeds_global_library_nonempty": sum(row["global_library_primitive_count"] > 0 for row in per_seed),
+        "median_global_vs_baseline_delta": median(global_deltas),
+        "seeds_global_better_than_depth3": sum(delta > 0 for delta in global_deltas),
+        "seeds_global_tied_with_depth3": sum(delta == 0 for delta in global_deltas),
+        "seeds_global_worse_than_depth3": sum(delta < 0 for delta in global_deltas),
+        "median_global_vs_equal_depth_delta": median(global_equal_deltas),
+        "median_global_selection_candidate_evaluations": median(row["global_selection_candidate_evaluations"] for row in per_seed),
+        "median_global_candidate_count_ratio_to_depth2": median(row["global_candidates_mean"] / max(row["equal_depth_candidates_mean"], 1) for row in per_seed),
         "median_library_primitive_count": median(
             row["library_primitive_count"] for row in per_seed
         ),
@@ -137,7 +183,7 @@ def run(
             "baseline_depth": 3,
             "equal_depth_control": 2,
             "library_synthesis_depth": 2,
-            "selection": "joint exact-fit candidate sets; phrase support counted once per task",
+            "selection": "compare phrase-ranked selection with global compression-cost coordinate descent over exact-fit candidate sets",
         },
         "summary": summary,
         "per_seed": per_seed,
