@@ -19,6 +19,8 @@ on:
       - "tests/research/test_nra_event_behavioral_polynomial_discovery.py"
       - "tests/research/test_nra_event_polynomial_discovery_benchmark.py"
       - "tests/research/test_nra_event_affine_discovery_benchmark.py"
+      - "research/nra_event/benchmark_sparse_affine_distribution_shift.py"
+      - "tests/research/test_nra_event_distribution_shift.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -40,6 +42,8 @@ on:
       - "tests/research/test_nra_event_behavioral_polynomial_discovery.py"
       - "tests/research/test_nra_event_polynomial_discovery_benchmark.py"
       - "tests/research/test_nra_event_affine_discovery_benchmark.py"
+      - "research/nra_event/benchmark_sparse_affine_distribution_shift.py"
+      - "tests/research/test_nra_event_distribution_shift.py"
       - ".github/workflows/nra-library-controls.yml"
 
 jobs:
@@ -63,6 +67,7 @@ jobs:
           tests/research/test_nra_event_behavioral_polynomial_discovery.py
           tests/research/test_nra_event_polynomial_discovery_benchmark.py
           tests/research/test_nra_event_affine_discovery_benchmark.py
+          tests/research/test_nra_event_distribution_shift.py
       - name: Run bounded affine discovery held-out controls
         run: >-
           python -m research.nra_event.benchmark_affine_discovery
@@ -132,6 +137,18 @@ jobs:
         with:
           name: joint-program-library
           path: /tmp/joint-program-library.json
+          if-no-files-found: error
+      - name: Run sparse-affine covariance-shift transfer benchmark
+        run: >-
+          python -m research.nra_event.benchmark_sparse_affine_distribution_shift
+          --tasks 100 --train-examples 180 --test-examples 1000 --noise 0.2
+          --seed 20261218
+          > /tmp/sparse-affine-distribution-shift.json
+      - name: Upload covariance-shift benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparse-affine-distribution-shift
+          path: /tmp/sparse-affine-distribution-shift.json
           if-no-files-found: error
       - name: Upload benchmark evidence
         uses: actions/upload-artifact@v4
