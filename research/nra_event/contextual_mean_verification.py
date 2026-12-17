@@ -7,7 +7,7 @@ It is deliberately separate from predictive-loss and variance diagnostics.
 """
 from __future__ import annotations
 
-from math import erfc, isfinite, sqrt
+from math import erfc, sqrt
 from typing import Sequence
 
 import numpy as np
