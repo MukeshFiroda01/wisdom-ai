@@ -11,9 +11,6 @@ on:
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
-      - "research/nra_event/program_candidate_induction.py"
-      - "research/nra_event/benchmark_joint_program_library.py"
-      - "tests/research/test_nra_event_joint_program_library.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
