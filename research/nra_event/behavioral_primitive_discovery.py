@@ -37,7 +37,16 @@ def discover_affine_primitive(
         raise ValueError("coefficient_bound must be non-negative")
     if len(examples) < 2:
         raise ValueError("at least two observations are required")
-    normalized = tuple((int(x), int(y)) for x, y in examples)
+    normalized_items = []
+    for pair in examples:
+        if len(pair) != 2:
+            raise ValueError("each observation must be an (input, output) pair")
+        x, y = pair
+        if (isinstance(x, bool) or isinstance(y, bool)
+                or not isinstance(x, int) or not isinstance(y, int)):
+            raise TypeError("observations must contain integers; coercion is not allowed")
+        normalized_items.append((x, y))
+    normalized = tuple(normalized_items)
     if len({x for x, _ in normalized}) < 2:
         raise ValueError("observations must contain at least two distinct inputs")
 
