@@ -15,4 +15,5 @@ def test_mean_variance_benchmark_reports_independent_task_counts():
         assert "contextual_vs_variance_noisy_test_log_score_gain" in row
         assert "contextual_mean_plus_variance_vs_wls_validation" in row
         assert "wls_vs_ols_clean_test_mae_gain" in row
+        assert "contextual_vs_wls_clean_test_mae_gain" in row
         assert "contextual_vs_wls_noisy_test_log_score_gain" in row

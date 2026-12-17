@@ -133,6 +133,7 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
         contextual_vs_variance = []
         contextual_vs_wls_validation = []
         wls_vs_ols_clean_mae = []
+        contextual_vs_wls_clean_mae = []
         contextual_vs_wls_noisy_test = []
         contextual_vs_global = []
         clean_mae_gain = []
@@ -202,6 +203,9 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
                 score_variance = _gaussian_log_score(yv, mu0_val, var_val)
                 contextual_vs_variance.append(float(np.mean(score_mean_variance - score_variance)))
                 contextual_vs_wls_validation.append(float(np.mean(score_mean_variance - score_wls_val)))
+                contextual_vs_wls_clean_mae.append(float(np.mean(
+                    np.abs(mu_wls_test - clean_test) - np.abs(mu1_test - clean_test)
+                )))
                 score_wls_test = _gaussian_log_score(ys, mu_wls_test, var_test)
                 score_mean_test = _gaussian_log_score(ys, mu1_test, var_mean_test)
                 contextual_vs_wls_noisy_test.append(float(np.mean(score_mean_test - score_wls_test)))
@@ -229,6 +233,9 @@ def run(tasks: int = 30, train_size: int = 500, validation_size: int = 2000,
             ),
             "wls_vs_ols_clean_test_mae_gain": _summary(
                 wls_vs_ols_clean_mae, seed + family_index * 11 + 7
+            ),
+            "contextual_vs_wls_clean_test_mae_gain": _summary(
+                contextual_vs_wls_clean_mae, seed + family_index * 11 + 9
             ),
             "contextual_vs_wls_noisy_test_log_score_gain": _summary(
                 contextual_vs_wls_noisy_test, seed + family_index * 11 + 8
