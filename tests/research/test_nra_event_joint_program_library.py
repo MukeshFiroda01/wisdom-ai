@@ -45,6 +45,10 @@ def test_joint_program_library_benchmark_is_reproducible():
     kwargs = {"seeds": (20261217, 20261218), "train_examples": 6}
     first = run(**kwargs)
     second = run(**kwargs)
+    # Wall-clock measurements are expected to vary between repeated runs.
+    for result in (first, second):
+        for row in result["per_seed"]:
+            row.pop("discovery_elapsed_ms")
     assert first == second
     assert first["summary"]["seed_count"] == 2
     assert first["summary"]["heldout_total"] == 12
