@@ -1,0 +1,42 @@
+name: NRA primitive-library generalization controls
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/program_library.py"
+      - "research/nra_event/benchmark_program_library_controls.py"
+      - "tests/research/test_nra_event_program_library_controls.py"
+      - ".github/workflows/nra-library-controls.yml"
+  push:
+    branches:
+      - "research/nra-library-generalization-controls"
+    paths:
+      - "research/nra_event/program_library.py"
+      - "research/nra_event/benchmark_program_library_controls.py"
+      - "tests/research/test_nra_event_program_library_controls.py"
+      - ".github/workflows/nra-library-controls.yml"
+
+jobs:
+  primitive-library-controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install isolated test dependency
+        run: python -m pip install pytest
+      - name: Run primitive-library control tests
+        run: python -m pytest -q tests/research/test_nra_event_program_library_controls.py tests/research/test_nra_event_program_library.py
+      - name: Run five-seed held-out benchmark
+        run: >-
+          python -m research.nra_event.benchmark_program_library_controls
+          --seeds 101 202 303 404 505
+          --train-tasks 60 --held-out-tasks 40
+          --output /tmp/program-library-controls.json
+      - name: Upload benchmark evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: program-library-generalization-controls
+          path: /tmp/program-library-controls.json
+          if-no-files-found: error
