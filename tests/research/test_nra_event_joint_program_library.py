@@ -29,6 +29,17 @@ def test_joint_selection_is_deterministic_and_selects_per_task_candidates():
     assert len(chosen) == 3
     assert ("reverse",) not in phrases
 
+    motif_sets = [
+        (("reverse", "add_one", "negate"), ("sort", "negate")),
+        (("reverse", "add_one", "sort"), ("unique", "rotate_left")),
+        (("reverse", "add_one", "unique"), ("keep_even", "add_two")),
+    ]
+    chosen, phrases = select_joint_candidates(motif_sets, min_task_support=3)
+    assert ("reverse", "add_one") in phrases
+    assert all(("reverse", "add_one") in tuple(
+        chosen_program[i:i + 2] for i in range(len(chosen_program) - 1)
+    ) for chosen_program in chosen)
+
 
 def test_joint_program_library_benchmark_is_reproducible():
     kwargs = {"seeds": (20261217, 20261218), "train_examples": 6}
