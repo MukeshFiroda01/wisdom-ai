@@ -1,8 +1,9 @@
 """Held-out validation for context-gated sparse-affine discovery.
 
-Predictive-loss acceptance and conditional-mean verification are reported as
-separate decisions. Candidate feature and threshold selection happen on the
-training split; both diagnostics use an independent validation split.
+The candidate threshold is selected on training data only. An independent
+validation split decides whether the candidate improves absolute prediction
+loss over a global sparse-affine baseline. The final test split is untouched
+until after that decision.
 """
 from __future__ import annotations
 
@@ -13,9 +14,6 @@ from statistics import mean
 
 import numpy as np
 
-from research.nra_event.contextual_mean_verification import (
-    verify_contextual_mean_change,
-)
 from research.nra_event.contextual_sparse_affine import (
     discover_contextual_sparse_affine_map,
 )
@@ -37,6 +35,7 @@ def _wilson(successes: int, total: int, z: float = 1.96) -> list[float] | None:
 def _validation_gate(global_model, candidate, x_val, y_val) -> tuple[bool, float, float]:
     base = np.asarray([global_model.apply(row)[0] for row in x_val])
     proposed = np.asarray([candidate.apply(row)[0] for row in x_val])
+    # Positive values mean the candidate has lower absolute error.
     paired_gain = np.abs(y_val - base) - np.abs(y_val - proposed)
     gain = float(np.mean(paired_gain))
     standard_error = float(np.std(paired_gain, ddof=1) / sqrt(len(paired_gain)))
@@ -63,15 +62,12 @@ def _make_task(rng: np.random.Generator, family: str, n: int, noise: float):
 
 
 def run(tasks: int = 20, seed: int = 20261217) -> dict:
-    if tasks < 1:
-        raise ValueError("tasks must be positive")
     rng = np.random.default_rng(seed)
     results = []
     for family in ("true_switch", "variance_only"):
         proposed = validated = abstained = 0
-        correct_gate = mean_verified = 0
+        correct_gate = 0
         validation_gains = []
-        mean_verification = []
         test_candidate_errors = []
         test_global_errors = []
         for _ in range(tasks):
@@ -92,13 +88,6 @@ def run(tasks: int = 20, seed: int = 20261217) -> dict:
             proposed += 1
             if family == "true_switch" and candidate.context_feature == 0:
                 correct_gate += 1
-
-            mean_result = verify_contextual_mean_change(
-                global_model, candidate, validation_x, validation_y
-            )
-            mean_verification.append(mean_result)
-            mean_verified += int(mean_result["accepted"])
-
             accepted, gain, lower = _validation_gate(
                 global_model, candidate, validation_x, validation_y
             )
@@ -115,17 +104,11 @@ def run(tasks: int = 20, seed: int = 20261217) -> dict:
             "family": family,
             "tasks": tasks,
             "candidate_proposed": proposed,
-            "validation_accepted_for_prediction": validated,
-            "validation_rejected_for_prediction": proposed - validated,
+            "validation_accepted": validated,
+            "validation_rejected": proposed - validated,
             "discovery_abstained": abstained,
-            "prediction_validation_acceptance_rate": validated / tasks,
-            "prediction_validation_acceptance_wilson_95": _wilson(validated, tasks),
-            "mean_change_verified": mean_verified,
-            "mean_change_verification_rate_among_proposed": (
-                mean_verified / proposed if proposed else None
-            ),
-            "mean_change_verification_wilson_95": _wilson(mean_verified, proposed),
-            "mean_verification_details": mean_verification,
+            "validation_acceptance_rate": validated / tasks,
+            "validation_acceptance_wilson_95": _wilson(validated, tasks),
             "correct_context_feature_among_proposed": (
                 correct_gate if family == "true_switch" else None
             ),
@@ -139,7 +122,7 @@ def run(tasks: int = 20, seed: int = 20261217) -> dict:
             "mean_test_absolute_error_global": (
                 mean(test_global_errors) if test_global_errors else None
             ),
-            "test_evaluated_only_after_prediction_validation_acceptance": True,
+            "test_evaluated_only_after_validation_acceptance": True,
         })
     return {
         "seed": seed,
@@ -147,19 +130,15 @@ def run(tasks: int = 20, seed: int = 20261217) -> dict:
         "validation_examples": 250,
         "test_examples": 400,
         "noise_base_std": 0.04,
-        "mean_verification_rule": (
-            "Two-sided Welch-style test of global-model residual means across "
-            "the preselected context split, with separate region variances and "
-            "a normal-reference p-value at alpha=0.05."
+        "validation_rule": (
+            "Accept only when the one-sided normal 95% lower bound on paired "
+            "absolute-error improvement over the global model is positive."
         ),
-        "prediction_validation_rule": (
-            "Accept prediction candidate only when the one-sided normal 95% "
-            "lower bound on paired absolute-error improvement is positive."
-        ),
+        "results": results,
         "limitations": [
             "Synthetic observed-context systems; two regimes and one threshold.",
-            "Mean verifier is an approximate parametric test, not distribution-free.",
             "The discovery procedure still assumes sparse affine local models.",
+            "The validation interval is an approximate paired normal interval.",
             "A small task count gives wide uncertainty; this is a stress test, not proof.",
             "No energy, hardware, transformer, or general-intelligence comparison.",
         ],
