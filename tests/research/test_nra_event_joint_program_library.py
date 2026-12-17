@@ -54,6 +54,10 @@ def test_joint_program_library_benchmark_is_reproducible():
     assert first["summary"]["heldout_total"] == 12
     assert first["summary"]["baseline_exact_total"] >= 0
     assert first["summary"]["library_exact_total"] >= 0
+    assert first["summary"]["global_library_exact_total"] >= 0
+    assert first["summary"]["median_global_total_description_tokens"] >= 0
+    assert first["summary"]["median_phrase_total_description_tokens"] >= 0
+    assert first["summary"]["median_global_selection_candidate_evaluations"] > 0
 
 
 def test_global_cost_selection_prefers_reusable_exact_fit_candidates():
