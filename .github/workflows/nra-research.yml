@@ -65,6 +65,7 @@ jobs:
           tests/research/test_nra_event_contextual_validation_scaling.py
           tests/research/test_nra_event_contextual_mean_variance.py
           tests/research/test_nra_event_contextual_robustness.py
+          tests/research/test_nra_event_variance_aware_validation.py
           tests/research/test_nra_event_contextual_negative_controls.py
           tests/research/test_nra_event_predictive_state_updates.py
           tests/research/test_nra_event_noncommutative_transforms.py
@@ -124,6 +125,8 @@ jobs:
         run: python -m research.nra_event.benchmark_contextual_mean_variance --tasks 30 --train-size 500 --validation-size 2000
       - name: Validate contextual mean discovery across independent seeds
         run: python -m research.nra_event.benchmark_contextual_mean_variance_multiseed --tasks 12 --seeds 20261218 20261219 20261220 --train-size 500 --validation-size 2000
+      - name: Validate contextual mean candidates against variance-aware nulls
+        run: python -m research.nra_event.benchmark_contextual_variance_aware_validation --tasks 30 --train-size 500 --validation-size 2000
       - name: Stress-test contextual discovery under heavy-tailed correlated noise
         run: python -m research.nra_event.benchmark_contextual_robustness --tasks 12 --train-size 500 --test-size 2000 --seed 20261224
       - name: Benchmark behavior-first primitive discovery
