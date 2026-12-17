@@ -93,7 +93,7 @@ def discover_affine_primitive(
 
     primitive = AffinePrimitive(multiplier, offset)
     if not all(primitive(x) == y for x, y in normalized):
-        raise ValueError("no integer-affine primitive fits the observations")
+        raise ValueError("no bounded integer-affine primitive fits the observations")
     return primitive
 
 
