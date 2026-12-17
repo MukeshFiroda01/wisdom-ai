@@ -121,3 +121,14 @@ def test_complexity_tiers_share_identical_episode_inputs():
     inputs_a = [tuple(data_rng_a.randrange(2) for _ in range(8)) for _ in range(12)]
     inputs_b = [tuple(data_rng_b.randrange(2) for _ in range(8)) for _ in range(12)]
     assert inputs_a == inputs_b
+
+
+
+def test_benchmark_includes_independent_edsm_mealy_baseline():
+    result = run(tasks=1, budgets=(1,), train_length=3, test_sequences=2)
+    rows = [
+        row for row in result["summary"]
+        if row["learner"] == "edsm_mealy"
+    ]
+    assert len(rows) == 2
+    assert all(row["valid_tasks"] == 1 for row in rows)
