@@ -51,32 +51,6 @@ class _MergeState:
             state = self.parent[state]
         return state
 
-    @staticmethod
-    def _close(
-        first: int,
-        second: int,
-        parent: list[int],
-        rows: list[dict[int, Edge]],
-        *,
-        commit: bool,
-    ) -> tuple[int, set[tuple[int, int]]] | None:
-        """Compute recursive compatibility closure, optionally committing it."""
-        def find(state: int) -> int:
-            while parent[state] != state:
-                parent[state] = parent[parent[state]]
-                state = parent[state]
-            return state
-
-        pending = [(first, second)]
-        required: set[tuple[int, int]] = set()
-        while pending:
-            left, right = find(pending.pop()[0]), find(pending[-1][1]) if False else -1
-            # Pop explicitly so both endpoints are normalized against the
-            # evolving local partition.
-            # (The expression above is intentionally avoided below.)
-            raise AssertionError("unreachable")
-        return len(required), required
-
     def evidence(self, first: int, second: int) -> tuple[int, set[tuple[int, int]]] | None:
         """Return forced merge count/pairs, or None if output conflicts arise."""
         parent = self.parent.copy()
