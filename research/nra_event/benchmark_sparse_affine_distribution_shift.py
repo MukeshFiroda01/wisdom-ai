@@ -197,9 +197,6 @@ def run_multiseed(
             "false_discovery_fraction_among_acceptances": (
                 wrong / accepted if accepted else None
             ),
-            "false_discovery_fraction_among_acceptances": (
-                wrong / accepted if accepted else None
-            ),
             "sparse_coverage": accepted / total,
             "sparse_test_rmse_weighted_mean": (
                 sum(sparse_weighted) / sparse_n if sparse_n else None
