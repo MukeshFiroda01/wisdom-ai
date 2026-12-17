@@ -8,12 +8,12 @@ This is an evaluation protocol, not a claim that the current learner already sup
 
 ## Track A — clean sample efficiency
 
-For each hidden deterministic Mealy machine, generate one fixed test set and nested training sets (for example 4, 8, 16, 32, 64, 128 episodes). Keep the machine, event alphabet, output alphabet, episode-length distribution, and held-out sequences identical across methods.
+For each hidden deterministic Mealy machine, generate one fixed test set and nested training sets (for example 4, 8, 16, 32, 64, 128 episodes). Keep the machine, event alphabet, output alphabet, episode-length distribution, and held-out sequences identical across methods. The default comparison must use the same training and held-out sequence length so a prefix tree is not structurally penalized for being asked to extrapolate beyond every observed trace. Longer-horizon evaluation is a separate, explicitly labelled extrapolation experiment.
 
 Compare:
 1. Prefix-tree transducer (memorization baseline; no state merging).
 2. Current red/blue RPNI-style learner.
-3. Minimal machine from the known generator (oracle lower bound, never counted as a learner).
+3. Generator oracle outputs, used only as scoring truth. This is not a learned baseline and must not be described as a lower bound.
 
 Report:
 - exact sequence accuracy and per-event accuracy;
@@ -58,4 +58,4 @@ Proceed only if the current learner beats the prefix-tree baseline on held-out a
 
 The original clean modular benchmark passes (30/30 tasks and 960/960 held-out sequences on its recorded CI configuration). A separate sample-efficiency benchmark has now been implemented at `benchmark_stateful_sample_efficiency.py`. It compares prefix-tree memorization with the state-merging learner over nested budgets and two generator families (varied modular machines and random transition/output tables), using shared held-out sequences and reporting coverage, accuracy, model size, and timing.
 
-The new benchmark has not yet produced a validated CI result. Tracks B–D remain planned: controlled truncation is not yet measured, corrupted outputs require a noise-aware learner, and nonstationarity requires a change detector. No robustness or generalization claim is made until those experiments run and pass.
+The benchmark now defaults to same-horizon scoring (`test_length=None` resolves to `train_length`). Pass `--test-length` explicitly to run a shorter- or longer-horizon experiment; the JSON configuration labels the regime. A focused test module covers the default and explicit regimes plus invalid configurations. The benchmark still uses nominal generator complexity rather than verified minimal-state counts, and its random Mealy generator is fixed at four states/two inputs. The oracle supplies scoring labels only; it is not a reported learner baseline. These limitations remain open. The corrected benchmark has not yet produced a validated CI result. Tracks B–D remain planned: controlled truncation is not yet measured, corrupted outputs require a noise-aware learner, and nonstationarity requires a change detector. No robustness or generalization claim is made until those experiments run and pass.
