@@ -164,6 +164,20 @@ jobs:
           name: stateful-complexity-sweep
           path: /tmp/stateful-sweep-results.json
           if-no-files-found: error
+      - name: Run multi-seed structural robustness benchmark
+        run: >-
+          python -m research.nra_event.benchmark_stateful_structural_robustness
+          --tasks 8 --seeds 20261225 20261226 20261227
+          --state-sizes 4 8 --alphabet-sizes 2 3 4
+          --output-sizes 2 4 --budgets 4 16 32
+          --train-length 8 --test-sequences 100
+          --output /tmp/stateful-structural-robustness.json
+      - name: Upload structural robustness results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-structural-robustness
+          path: /tmp/stateful-structural-robustness.json
+          if-no-files-found: error
       - name: Benchmark reusable stateful composition across task pairs
         run: python -m research.nra_event.benchmark_stateful_composition --components-per-side 4 --train-episodes 64
       - name: Benchmark symbolic numeric rule generalization
