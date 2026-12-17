@@ -38,7 +38,7 @@ for states in 4 8 16 32; do
 done
 ```
 
-Record the full JSON output for each invocation. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
+Record the full JSON output for each invocation. Machine generation and episode-input generation use independent deterministic random streams, so the same seed/task uses paired training and held-out input sequences across complexity tiers. The CLI also accepts `--budgets` and `--test-sequences` to support smaller smoke runs. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
 
 The benchmark CLI emits one run at a time and does not yet aggregate multi-seed confidence intervals. A multi-seed summary should report per-seed medians and dispersion across seeds rather than treating individual tasks from one seed as independent replications.
 
