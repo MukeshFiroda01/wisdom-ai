@@ -54,6 +54,7 @@ jobs:
           tests/research/test_nra_event_behavioral_primitives.py
           tests/research/test_nra_event_stateful_primitives.py
           tests/research/test_nra_event_stateful_sample_efficiency.py
+          tests/research/test_nra_event_stateful_sample_efficiency_sweep.py
           tests/research/test_nra_event_stateful_composition.py
           tests/research/test_nra_event_hybrid_primitives.py
           tests/research/test_nra_event_hidden_mode_reuse.py
@@ -137,6 +138,11 @@ jobs:
         run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
       - name: Compare stateful learning sample efficiency across generator families
         run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 100
+      - name: Smoke-test paired multi-seed stateful benchmark aggregation
+        run: >-
+          python -m research.nra_event.benchmark_stateful_sample_efficiency_sweep
+          --tasks 2 --seeds 101 202 --state-sizes 2 4 --budgets 1 2
+          --train-length 4 --test-sequences 5
       - name: Benchmark reusable stateful composition across task pairs
         run: python -m research.nra_event.benchmark_stateful_composition --components-per-side 4 --train-episodes 64
       - name: Benchmark symbolic numeric rule generalization
