@@ -12,8 +12,12 @@ on:
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
       - "research/nra_event/behavioral_primitive_discovery.py"
+      - "research/nra_event/behavioral_polynomial_discovery.py"
+      - "research/nra_event/benchmark_polynomial_discovery.py"
       - "research/nra_event/benchmark_affine_discovery.py"
       - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_behavioral_polynomial_discovery.py"
+      - "tests/research/test_nra_event_polynomial_discovery_benchmark.py"
       - "tests/research/test_nra_event_affine_discovery_benchmark.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
@@ -52,6 +56,8 @@ jobs:
           tests/research/test_nra_event_shared_mechanism_multiseed.py
           tests/research/test_nra_event_joint_program_library.py
           tests/research/test_nra_event_behavioral_primitive_discovery.py
+          tests/research/test_nra_event_behavioral_polynomial_discovery.py
+          tests/research/test_nra_event_polynomial_discovery_benchmark.py
           tests/research/test_nra_event_affine_discovery_benchmark.py
       - name: Run bounded affine discovery held-out controls
         run: >-
@@ -66,6 +72,20 @@ jobs:
         with:
           name: affine-discovery-controls
           path: /tmp/affine-discovery-controls.json
+          if-no-files-found: error
+      - name: Run non-affine polynomial discovery and composition controls
+        run: >-
+          python -m research.nra_event.benchmark_polynomial_discovery
+          --seeds 301 302 303 304 305 306 307 308 309 310
+          311 312 313 314 315 316 317 318 319 320
+          321 322 323 324 325 326 327 328 329 330
+          --tasks-per-seed 20 --coefficient-bound 5
+          --output /tmp/polynomial-discovery-controls.json
+      - name: Upload polynomial discovery control results
+        uses: actions/upload-artifact@v4
+        with:
+          name: polynomial-discovery-controls
+          path: /tmp/polynomial-discovery-controls.json
           if-no-files-found: error
       - name: Run fifty-seed held-out token-library benchmark
         run: >-
