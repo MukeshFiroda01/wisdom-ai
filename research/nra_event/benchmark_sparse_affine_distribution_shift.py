@@ -104,7 +104,7 @@ def run(
             "sparse_abstentions": tasks - accepted,
             "correct_supports_among_all_tasks": correct_support,
             "wrong_supports_among_acceptances": accepted - correct_support,
-            "false_discovery_fraction_among_acceptances": (wrong / accepted if accepted else None),
+            "false_discovery_fraction_among_acceptances": ((accepted - correct_support) / accepted if accepted else None),
             "correct_support_fraction_among_acceptances": (
                 correct_support / accepted if accepted else None
             ),
@@ -193,6 +193,9 @@ def run_multiseed(
             "support_recovery_wilson_95": _wilson_interval(correct, total),
             "correct_support_fraction_among_acceptances": (
                 correct / accepted if accepted else None
+            ),
+            "false_discovery_fraction_among_acceptances": (
+                wrong / accepted if accepted else None
             ),
             "sparse_coverage": accepted / total,
             "sparse_test_rmse_weighted_mean": (
