@@ -94,3 +94,21 @@ def test_minimized_machine_states_are_pairwise_distinguishable():
                     changed = True
                     break
     assert not equivalent
+
+
+
+def test_random_mealy_benchmark_exposes_requested_nominal_complexity():
+    result = run(
+        tasks=1,
+        budgets=(1,),
+        train_length=3,
+        test_sequences=2,
+        random_mealy_states=9,
+    )
+    rows = [
+        row for row in result["results"]
+        if row["family"] == "random_mealy"
+    ]
+    assert rows
+    assert all(row["nominal_states"] == 9 for row in rows)
+    assert result["configuration"]["random_mealy_nominal_states"] == 9
