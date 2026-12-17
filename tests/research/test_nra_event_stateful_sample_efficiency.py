@@ -3,6 +3,7 @@ import random
 from research.nra_event.benchmark_stateful_sample_efficiency import (
     _modular_machine,
     _random_mealy_machine,
+    _task_random_streams,
     run,
 )
 
@@ -109,3 +110,14 @@ def test_random_mealy_benchmark_exposes_requested_nominal_complexity():
     assert rows
     assert all(row["median_generator_nominal_states"] == 9 for row in rows)
     assert result["configuration"]["random_mealy_nominal_states"] == 9
+
+
+
+def test_complexity_tiers_share_identical_episode_inputs():
+    machine_rng_a, data_rng_a = _task_random_streams(123456)
+    machine_rng_b, data_rng_b = _task_random_streams(123456)
+    _random_mealy_machine(machine_rng_a, states=4)
+    _random_mealy_machine(machine_rng_b, states=16)
+    inputs_a = [tuple(data_rng_a.randrange(2) for _ in range(8)) for _ in range(12)]
+    inputs_b = [tuple(data_rng_b.randrange(2) for _ in range(8)) for _ in range(12)]
+    assert inputs_a == inputs_b
