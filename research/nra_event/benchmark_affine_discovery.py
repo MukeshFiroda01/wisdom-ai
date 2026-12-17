@@ -88,6 +88,7 @@ def run_benchmark(
             # is evaluated on inputs absent from every component's examples.
             depth = rng.randint(2, 5)
             discovered = []
+            ground_truth_components: list[tuple[int, int]] = []
             composition_train_inputs: set[int] = set()
             for _component in range(depth):
                 component_a = rng.randint(-coefficient_bound, coefficient_bound)
@@ -102,16 +103,17 @@ def run_benchmark(
                         component_examples, coefficient_bound=coefficient_bound
                     )
                 )
+                ground_truth_components.append((component_a, component_b))
             fused = discovered[0]
             for component in discovered[1:]:
                 fused = compose_affine_primitives(fused, component)
             composition_holdout = _distinct_inputs(rng, 5, composition_train_inputs)
             exact = True
             for x in composition_holdout:
-                sequential_value = x
-                for component in discovered:
-                    sequential_value = component(sequential_value)
-                if fused(x) != sequential_value:
+                ground_truth_value = x
+                for component_a, component_b in ground_truth_components:
+                    ground_truth_value = component_a * ground_truth_value + component_b
+                if fused(x) != ground_truth_value:
                     exact = False
                     break
             if exact:
