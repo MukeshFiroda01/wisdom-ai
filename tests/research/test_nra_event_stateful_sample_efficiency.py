@@ -1,4 +1,10 @@
-import random\n\nfrom research.nra_event.benchmark_stateful_sample_efficiency import (\n    _modular_machine,\n    _random_mealy_machine,\n    run,\n)
+import random
+
+from research.nra_event.benchmark_stateful_sample_efficiency import (
+    _modular_machine,
+    _random_mealy_machine,
+    run,
+)
 
 
 def test_sample_efficiency_defaults_to_fair_same_horizon():
