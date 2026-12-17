@@ -86,6 +86,7 @@ def run_benchmark(
             # as a pipeline. Test only on inputs absent from both datasets.
             depth = rng.choice((2, 3))
             components = []
+            ground_truth_components: list[tuple[int, ...]] = []
             seen: set[int] = set()
             for _component in range(depth):
                 component_degree = rng.choice((1, 2))
@@ -105,6 +106,7 @@ def run_benchmark(
                         component_rows, max_degree=2, coefficient_bound=2
                     )
                 )
+                ground_truth_components.append(tuple(component_coeffs))
             pipeline = components[0]
             for component in components[1:]:
                 pipeline = compose_polynomial_primitives(pipeline, component)
@@ -112,8 +114,11 @@ def run_benchmark(
             exact = True
             for value in holdout_inputs:
                 expected = value
-                for component in components:
-                    expected = component(expected)
+                for coefficients in ground_truth_components:
+                    expected = sum(
+                        coefficient * expected**power
+                        for power, coefficient in enumerate(coefficients)
+                    )
                 if pipeline(value) != expected:
                     exact = False
                     break
