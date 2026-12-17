@@ -11,6 +11,8 @@ on:
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
+      - "research/nra_event/behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -24,6 +26,8 @@ on:
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
+      - "research/nra_event/behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
       - ".github/workflows/nra-library-controls.yml"
 
 jobs:
@@ -43,6 +47,7 @@ jobs:
           tests/research/test_nra_event_program_library.py
           tests/research/test_nra_event_shared_mechanism_multiseed.py
           tests/research/test_nra_event_joint_program_library.py
+          tests/research/test_nra_event_behavioral_primitive_discovery.py
       - name: Run fifty-seed held-out token-library benchmark
         run: >-
           python -m research.nra_event.benchmark_program_library_controls
