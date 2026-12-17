@@ -11,6 +11,9 @@ on:
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/benchmark_joint_program_library.py"
       - "tests/research/test_nra_event_joint_program_library.py"
+      - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/benchmark_joint_program_library.py"
+      - "tests/research/test_nra_event_joint_program_library.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -21,6 +24,9 @@ on:
       - "tests/research/test_nra_event_program_library_controls.py"
       - "research/nra_event/benchmark_shared_mechanism_multiseed.py"
       - "tests/research/test_nra_event_shared_mechanism_multiseed.py"
+      - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/benchmark_joint_program_library.py"
+      - "tests/research/test_nra_event_joint_program_library.py"
       - ".github/workflows/nra-library-controls.yml"
 
 jobs:
