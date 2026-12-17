@@ -1,0 +1,41 @@
+from research.nra_event.benchmark_joint_program_library import run
+from research.nra_event.program_candidate_induction import (
+    enumerate_matching_programs,
+    select_joint_candidates,
+)
+
+
+def test_candidate_enumeration_keeps_all_exact_fit_programs():
+    examples = [
+        ([1, 2, 3], [3, 2, 1]),
+        ([4, 5], [5, 4]),
+    ]
+    candidates, examined, _ = enumerate_matching_programs(examples, max_depth=2)
+    assert ("reverse",) in candidates
+    assert ("reverse", "reverse") not in candidates
+    assert examined == 9 + 81
+
+
+def test_joint_selection_is_deterministic_and_selects_per_task_candidates():
+    sets = [
+        (("reverse", "add_one"), ("sort", "negate")),
+        (("reverse", "add_two"), ("sort", "unique")),
+        (("reverse", "negate"), ("unique", "rotate_left")),
+    ]
+    first = select_joint_candidates(sets, min_task_support=3)
+    second = select_joint_candidates(sets, min_task_support=3)
+    assert first == second
+    chosen, phrases = first
+    assert len(chosen) == 3
+    assert ("reverse",) not in phrases
+
+
+def test_joint_program_library_benchmark_is_reproducible():
+    kwargs = {"seeds": (20261217, 20261218), "train_examples": 6}
+    first = run(**kwargs)
+    second = run(**kwargs)
+    assert first == second
+    assert first["summary"]["seed_count"] == 2
+    assert first["summary"]["heldout_total"] == 12
+    assert first["summary"]["baseline_exact_total"] >= 0
+    assert first["summary"]["library_exact_total"] >= 0
