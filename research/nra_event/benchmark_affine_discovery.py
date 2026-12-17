@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from research.nra_event.behavioral_primitive_discovery import (
+    compose_affine_primitives,
     discover_affine_primitive,
     verify_primitive,
 )
@@ -40,6 +41,8 @@ def run_benchmark(
         positive_success = 0
         quadratic_rejections = 0
         corrupted_rejections = 0
+        composition_success = 0
+        composition_by_depth = {depth: {"success": 0, "tasks": 0} for depth in range(2, 6)}
 
         for _ in range(tasks_per_condition):
             a = rng.randint(-coefficient_bound, coefficient_bound)
@@ -81,6 +84,41 @@ def run_benchmark(
             except ValueError:
                 corrupted_rejections += 1
 
+            # Each component is discovered independently; the composed rule
+            # is evaluated on inputs absent from every component's examples.
+            depth = rng.randint(2, 5)
+            discovered = []
+            composition_train_inputs: set[int] = set()
+            for _component in range(depth):
+                component_a = rng.randint(-coefficient_bound, coefficient_bound)
+                component_b = rng.randint(-coefficient_bound, coefficient_bound)
+                component_x = _distinct_inputs(rng, 3, composition_train_inputs)
+                composition_train_inputs.update(component_x)
+                component_examples = tuple(
+                    (x, component_a * x + component_b) for x in component_x
+                )
+                discovered.append(
+                    discover_affine_primitive(
+                        component_examples, coefficient_bound=coefficient_bound
+                    )
+                )
+            fused = discovered[0]
+            for component in discovered[1:]:
+                fused = compose_affine_primitives(fused, component)
+            composition_holdout = _distinct_inputs(rng, 5, composition_train_inputs)
+            exact = True
+            for x in composition_holdout:
+                sequential_value = x
+                for component in discovered:
+                    sequential_value = component(sequential_value)
+                if fused(x) != sequential_value:
+                    exact = False
+                    break
+            if exact:
+                composition_success += 1
+                composition_by_depth[depth]["success"] += 1
+            composition_by_depth[depth]["tasks"] += 1
+
         seed_results.append({
             "seed": seed,
             "positive_exact_holdout": positive_success,
@@ -89,11 +127,21 @@ def run_benchmark(
             "quadratic_total": tasks_per_condition,
             "corrupted_rejected": corrupted_rejections,
             "corrupted_total": tasks_per_condition,
+            "composition_exact": composition_success,
+            "composition_total": tasks_per_condition,
+            "composition_by_depth": composition_by_depth,
         })
 
     positive_total = len(seeds) * tasks_per_condition
     negative_total = positive_total * 2
     positive_success = sum(item["positive_exact_holdout"] for item in seed_results)
+    composition_success = sum(item["composition_exact"] for item in seed_results)
+    composition_total = positive_total
+    composition_by_depth = {depth: {"success": 0, "tasks": 0} for depth in range(2, 6)}
+    for item in seed_results:
+        for depth, counts in item["composition_by_depth"].items():
+            composition_by_depth[depth]["success"] += counts["success"]
+            composition_by_depth[depth]["tasks"] += counts["tasks"]
     rejected = sum(
         item["quadratic_rejected"] + item["corrupted_rejected"]
         for item in seed_results
@@ -108,6 +156,13 @@ def run_benchmark(
             "exact_holdout_successes": positive_success,
             "tasks": positive_total,
             "accuracy": positive_success / positive_total,
+        },
+        "composition": {
+            "exact_holdout_successes": composition_success,
+            "tasks": composition_total,
+            "accuracy": composition_success / composition_total,
+            "by_depth": composition_by_depth,
+            "note": "independently discovered affine components; synthetic composition family only",
         },
         "negative_controls": {
             "rejected": rejected,
