@@ -44,3 +44,26 @@ def test_edsm_mealy_preserves_all_training_traces():
     model = discover_edsm_mealy(examples)
     assert model is not None
     assert all(model.apply(events) == outputs for events, outputs in examples)
+
+
+
+def test_edsm_compatibility_closure_rechecks_combined_rows():
+    from research.nra_event.stateful_edsm import _MergeState
+
+    # Merging 0/1 forces 2/4 and 3/5. Those merged rows then become
+    # successors of another forced merge, which exposes a further conflict.
+    rows = [
+        {0: (0, 2), 1: (0, 3)},
+        {0: (0, 4), 1: (0, 5)},
+        {7: (0, 6)},
+        {8: (0, 6)},
+        {7: (0, 7)},
+        {8: (0, 8)},
+        {9: (0, 9)},
+        {9: (1, 10)},
+        {},
+        {},
+        {},
+    ]
+    partition = _MergeState(rows)
+    assert partition.evidence(0, 1) is None
