@@ -5,7 +5,9 @@ Two generator families are used:
 - random_mealy: independently sampled transition/output tables.
 
 Every learner receives identical nested episodes and is scored on the same
-held-out sequences. The oracle is reported only as a reference lower bound.
+held-out sequences. The default held-out horizon matches the training horizon;
+a longer-horizon run is an explicitly separate extrapolation experiment.
+The generator supplies labels for scoring but is not itself a learned baseline.
 """
 from __future__ import annotations
 
@@ -129,9 +131,19 @@ def run(
     budgets: tuple[int, ...] = (4, 8, 16, 32, 64, 128),
     train_length: int = 8,
     test_sequences: int = 100,
-    test_length: int = 12,
+    test_length: int | None = None,
     seed: int = 20261217,
 ) -> dict:
+    if tasks < 1 or not budgets or any(budget < 1 for budget in budgets):
+        raise ValueError("tasks and all budgets must be positive")
+    if train_length < 1 or test_sequences < 1:
+        raise ValueError("train_length and test_sequences must be positive")
+    # Same-horizon evaluation is the fair default for a prefix-tree baseline.
+    # Set test_length > train_length only for a separately labelled extrapolation run.
+    if test_length is None:
+        test_length = train_length
+    if test_length < 1:
+        raise ValueError("test_length must be positive")
     root_rng = random.Random(seed)
     results = []
     for family in ("modular", "random_mealy"):
@@ -214,6 +226,8 @@ def run(
             "train_episode_length": train_length,
             "heldout_sequences_per_task": test_sequences,
             "heldout_sequence_length": test_length,
+            "evaluation_regime": "same_horizon" if test_length == train_length else ("extrapolation" if test_length > train_length else "shorter_horizon"),
+            "oracle_role": "generator labels used only for scoring; no oracle learner timing or model-size comparison",
             "seed": seed,
         },
         "summary": summary,
@@ -225,8 +239,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tasks", type=int, default=30)
     parser.add_argument("--seed", type=int, default=20261217)
+    parser.add_argument("--train-length", type=int, default=8)
+    parser.add_argument("--test-length", type=int, default=None)
     args = parser.parse_args()
-    print(json.dumps(run(tasks=args.tasks, seed=args.seed), indent=2))
+    print(json.dumps(run(
+        tasks=args.tasks, seed=args.seed,
+        train_length=args.train_length, test_length=args.test_length,
+    ), indent=2))
 
 
 if __name__ == "__main__":
