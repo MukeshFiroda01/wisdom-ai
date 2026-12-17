@@ -1,0 +1,201 @@
+"""Seeded controls for bounded non-affine polynomial primitive discovery.
+
+This benchmark evaluates a declared univariate integer-polynomial family only.
+It does not establish open-ended program discovery or computational advantage.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import statistics
+import time
+from pathlib import Path
+from typing import Any
+
+from research.nra_event.behavioral_polynomial_discovery import (
+    compose_polynomial_primitives,
+    discover_polynomial_primitive,
+)
+
+
+def _sample_inputs(rng: random.Random, count: int, excluded: set[int]) -> tuple[int, ...]:
+    candidates = [value for value in range(-20, 21) if value not in excluded]
+    return tuple(rng.sample(candidates, count))
+
+
+def run_benchmark(
+    seeds: list[int], *, tasks_per_seed: int = 20, coefficient_bound: int = 5
+) -> dict[str, Any]:
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("seeds must be non-empty and unique")
+    if tasks_per_seed < 1 or coefficient_bound < 1:
+        raise ValueError("tasks_per_seed and coefficient_bound must be positive")
+
+    per_seed = []
+    discovery_times = []
+    for seed in seeds:
+        rng = random.Random(seed)
+        positive = 0
+        quartic_rejected = 0
+        corrupted_rejected = 0
+        composition_success = 0
+        depth_counts = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
+
+        for _ in range(tasks_per_seed):
+            degree = rng.choice((2, 3))
+            coefficients = [rng.randint(-coefficient_bound, coefficient_bound) for _ in range(degree + 1)]
+            if coefficients[-1] == 0:
+                coefficients[-1] = rng.choice((-coefficient_bound, coefficient_bound))
+
+            train_x = _sample_inputs(rng, 5, set())
+            holdout_x = _sample_inputs(rng, 3, set(train_x))
+            train = tuple((x, sum(c * x**power for power, c in enumerate(coefficients))) for x in train_x)
+            holdout = tuple((x, sum(c * x**power for power, c in enumerate(coefficients))) for x in holdout_x)
+
+            started = time.perf_counter()
+            learned = discover_polynomial_primitive(
+                train, max_degree=3, coefficient_bound=coefficient_bound
+            )
+            discovery_times.append(time.perf_counter() - started)
+            if all(learned(x) == y for x, y in holdout):
+                positive += 1
+
+            # x^4 is outside the degree-3 hypothesis class; use six distinct
+            # observations so the rejection is not an underdetermination artefact.
+            quartic_rows = tuple((x, x**4 + 2 * x + 1) for x in (-3, -2, -1, 0, 1, 2))
+            try:
+                discover_polynomial_primitive(
+                    quartic_rows, max_degree=3, coefficient_bound=coefficient_bound * 100
+                )
+            except ValueError:
+                quartic_rejected += 1
+
+            corrupted = list(train)
+            index = rng.randrange(len(corrupted))
+            x, y = corrupted[index]
+            corrupted[index] = (x, y + rng.choice((-7, -3, 3, 7)))
+            try:
+                discover_polynomial_primitive(
+                    tuple(corrupted), max_degree=3, coefficient_bound=coefficient_bound * 100
+                )
+            except ValueError:
+                corrupted_rejected += 1
+
+            # Discover components from separate observations, then compose
+            # as a pipeline. Test only on inputs absent from both datasets.
+            depth = rng.choice((2, 3))
+            components = []
+            seen: set[int] = set()
+            for _component in range(depth):
+                component_degree = rng.choice((1, 2))
+                component_coeffs = [
+                    rng.randint(-2, 2) for _ in range(component_degree + 1)
+                ]
+                if component_coeffs[-1] == 0:
+                    component_coeffs[-1] = 1
+                component_x = _sample_inputs(rng, 5, seen)
+                seen.update(component_x)
+                component_rows = tuple(
+                    (value, sum(c * value**power for power, c in enumerate(component_coeffs)))
+                    for value in component_x
+                )
+                components.append(
+                    discover_polynomial_primitive(
+                        component_rows, max_degree=2, coefficient_bound=2
+                    )
+                )
+            pipeline = components[0]
+            for component in components[1:]:
+                pipeline = compose_polynomial_primitives(pipeline, component)
+            holdout_inputs = _sample_inputs(rng, 4, seen)
+            exact = True
+            for value in holdout_inputs:
+                expected = value
+                for component in components:
+                    expected = component(expected)
+                if pipeline(value) != expected:
+                    exact = False
+                    break
+            depth_counts[depth]["tasks"] += 1
+            if exact:
+                composition_success += 1
+                depth_counts[depth]["success"] += 1
+
+        per_seed.append({
+            "seed": seed,
+            "positive_holdout_success": positive,
+            "positive_tasks": tasks_per_seed,
+            "quartic_rejected": quartic_rejected,
+            "quartic_tasks": tasks_per_seed,
+            "corrupted_rejected": corrupted_rejected,
+            "corrupted_tasks": tasks_per_seed,
+            "composition_success": composition_success,
+            "composition_tasks": tasks_per_seed,
+            "composition_by_depth": depth_counts,
+        })
+
+    positive_total = len(seeds) * tasks_per_seed
+    positive_success = sum(row["positive_holdout_success"] for row in per_seed)
+    quartic_rejected = sum(row["quartic_rejected"] for row in per_seed)
+    corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
+    composition_success = sum(row["composition_success"] for row in per_seed)
+    by_depth = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
+    for row in per_seed:
+        for depth, values in row["composition_by_depth"].items():
+            by_depth[depth]["success"] += values["success"]
+            by_depth[depth]["tasks"] += values["tasks"]
+
+    return {
+        "benchmark": "bounded_non_affine_polynomial_discovery",
+        "scope": "synthetic integer polynomial family, degree at most three",
+        "seeds": seeds,
+        "tasks_per_seed": tasks_per_seed,
+        "positive": {
+            "success": positive_success,
+            "tasks": positive_total,
+            "accuracy": positive_success / positive_total,
+        },
+        "negative_controls": {
+            "quartic_rejected": quartic_rejected,
+            "quartic_tasks": positive_total,
+            "quartic_false_acceptances": positive_total - quartic_rejected,
+            "corrupted_rejected": corrupted_rejected,
+            "corrupted_tasks": positive_total,
+            "corrupted_false_acceptances": positive_total - corrupted_rejected,
+        },
+        "composition": {
+            "success": composition_success,
+            "tasks": positive_total,
+            "accuracy": composition_success / positive_total,
+            "by_depth": by_depth,
+            "note": "sequential composition of independently discovered primitives; no fusion/speedup claim",
+        },
+        "discovery_time_seconds": {
+            "median": statistics.median(discovery_times),
+            "p95": sorted(discovery_times)[min(len(discovery_times) - 1, int(0.95 * len(discovery_times)))],
+            "measurements": len(discovery_times),
+            "note": "discovery-only timing; not a baseline comparison",
+        },
+        "per_seed": per_seed,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(range(30)))
+    parser.add_argument("--tasks-per-seed", type=int, default=20)
+    parser.add_argument("--coefficient-bound", type=int, default=5)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    result = run_benchmark(args.seeds, tasks_per_seed=args.tasks_per_seed,
+                           coefficient_bound=args.coefficient_bound)
+    rendered = json.dumps(result, indent=2, sort_keys=True)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\\n", encoding="utf-8")
+    print(rendered)
+
+
+if __name__ == "__main__":
+    main()
