@@ -212,7 +212,12 @@ def run(
                 if family == "modular"
                 else _random_mealy_machine(task_rng)
             )
-            machine_meta = {\n                "nominal_states": oracle.nominal_states,\n                "reachable_states": oracle.reachable_states,\n                "minimal_states": oracle.minimal_states,\n            }\n            episodes = []
+            machine_meta = {
+                "nominal_states": oracle.nominal_states,
+                "reachable_states": oracle.reachable_states,
+                "minimal_states": oracle.minimal_states,
+            }
+            episodes = []
             for _ in range(max(budgets)):
                 inputs = tuple(task_rng.randrange(2) for _ in range(train_length))
                 episodes.append((inputs, oracle(inputs)))
@@ -272,7 +277,10 @@ def run(
                     "median_defined_rate": median([r["defined_rate"] for r in rows]) if rows else None,
                     "median_event_accuracy_on_defined": median([r["event_accuracy_on_defined"] for r in rows]) if rows else None,
                     "median_event_coverage": median([r["event_coverage"] for r in rows]) if rows else None,
-                    "median_states": median([r["states"] for r in rows]) if rows else None,\n                    "median_generator_nominal_states": median([r["nominal_states"] for r in rows]) if rows else None,\n                    "median_generator_reachable_states": median([r["reachable_states"] for r in rows]) if rows else None,\n                    "median_generator_minimal_states": median([r["minimal_states"] for r in rows]) if rows else None,
+                    "median_states": median([r["states"] for r in rows]) if rows else None,
+                    "median_generator_nominal_states": median([r["nominal_states"] for r in rows]) if rows else None,
+                    "median_generator_reachable_states": median([r["reachable_states"] for r in rows]) if rows else None,
+                    "median_generator_minimal_states": median([r["minimal_states"] for r in rows]) if rows else None,
                     "median_serialized_bytes": median([r["serialized_bytes"] for r in rows]) if rows else None,
                     "median_build_ms": 1000 * median([r["build_seconds"] for r in rows]) if rows else None,
                     "median_predict_ms": 1000 * median([r["heldout_prediction_seconds"] for r in rows]) if rows else None,
@@ -285,7 +293,8 @@ def run(
             "heldout_sequences_per_task": test_sequences,
             "heldout_sequence_length": test_length,
             "evaluation_regime": "same_horizon" if test_length == train_length else ("extrapolation" if test_length > train_length else "shorter_horizon"),
-            "oracle_role": "generator labels used only for scoring; no oracle learner timing or model-size comparison",\n            "state_counts": "per task: nominal, reachable, and minimized states; learners are scored against the minimized equivalent machine",
+            "oracle_role": "generator labels used only for scoring; no oracle learner timing or model-size comparison",
+            "state_counts": "per task: nominal, reachable, and minimized states; learners are scored against the minimized equivalent machine",
             "seed": seed,
         },
         "summary": summary,
