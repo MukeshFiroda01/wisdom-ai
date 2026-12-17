@@ -19,6 +19,7 @@ from time import perf_counter
 from typing import Sequence
 
 from research.nra_event.stateful_primitives import discover_stateful_primitive
+from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 Trace = tuple[tuple[int, ...], tuple[int, ...]]
 
@@ -240,6 +241,7 @@ def run(
                 for learner_name, learner in (
                     ("prefix_tree", PrefixTree),
                     ("state_merging", discover_stateful_primitive),
+                    ("edsm_mealy", discover_edsm_mealy),
                 ):
                     start = perf_counter()
                     model = learner(training)
@@ -270,7 +272,7 @@ def run(
     summary = []
     for family in ("modular", "random_mealy"):
         for budget in budgets:
-            for learner in ("prefix_tree", "state_merging"):
+            for learner in ("prefix_tree", "state_merging", "edsm_mealy"):
                 rows = [
                     row for row in results
                     if row.get("family") == family
