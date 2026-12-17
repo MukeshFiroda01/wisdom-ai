@@ -121,6 +121,8 @@ jobs:
         run: python -m research.nra_event.benchmark_contextual_validation_scaling --tasks 25 --validation-sizes 250 1000 4000
       - name: Compare contextual mean switches against variance-only models
         run: python -m research.nra_event.benchmark_contextual_mean_variance --tasks 30 --train-size 500 --validation-size 2000
+      - name: Validate contextual mean discovery across independent seeds
+        run: python -m research.nra_event.benchmark_contextual_mean_variance_multiseed --tasks 12 --seeds 20261218 20261219 20261220 --train-size 500 --validation-size 2000
       - name: Benchmark behavior-first primitive discovery
         run: python -m research.nra_event.benchmark_behavioral_primitives --tasks 100 --train-values 6
       - name: Benchmark hidden-state event primitive discovery
