@@ -1,4 +1,4 @@
-from research.nra_event.benchmark_stateful_sample_efficiency import run
+from itertools import product\nimport random\n\nfrom research.nra_event.benchmark_stateful_sample_efficiency import (\n    _modular_machine,\n    _random_mealy_machine,\n    run,\n)
 
 
 def test_sample_efficiency_defaults_to_fair_same_horizon():
@@ -42,3 +42,48 @@ def test_invalid_benchmark_configuration_is_rejected():
         run(tasks=1, budgets=(0,))
     with pytest.raises(ValueError):
         run(tasks=1, test_length=0)
+
+
+
+def _outputs_from_state(machine, state, events):
+    outputs = []
+    for event in events:
+        outputs.append(machine.outputs[state][event])
+        state = machine.transitions[state][event]
+    return tuple(outputs)
+
+
+def test_generated_machines_are_reachable_and_minimized():
+    for generator in (_modular_machine, _random_mealy_machine):
+        machine = generator(random.Random(7123))
+        assert machine.nominal_states >= machine.reachable_states
+        assert machine.reachable_states == machine.minimal_states
+        assert len(machine.transitions) == len(machine.outputs)
+        assert all(len(row) == 2 for row in machine.transitions)
+        assert all(len(row) == 2 for row in machine.outputs)
+
+        reachable = {0}
+        frontier = [0]
+        for state in frontier:
+            for target in machine.transitions[state]:
+                if target not in reachable:
+                    reachable.add(target)
+                    frontier.append(target)
+        assert reachable == set(range(machine.minimal_states))
+
+
+def test_minimized_machine_states_are_pairwise_distinguishable():
+    machine = _random_mealy_machine(random.Random(991), states=7, alphabet=2)
+    horizon = max(1, machine.minimal_states ** 2)
+    probes = [
+        sequence
+        for length in range(1, horizon + 1)
+        for sequence in product(range(2), repeat=length)
+    ]
+    for first in range(machine.minimal_states):
+        for second in range(first + 1, machine.minimal_states):
+            assert any(
+                _outputs_from_state(machine, first, probe)
+                != _outputs_from_state(machine, second, probe)
+                for probe in probes
+            )
