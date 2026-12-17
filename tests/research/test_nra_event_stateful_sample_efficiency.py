@@ -1,4 +1,4 @@
-from itertools import product\nimport random\n\nfrom research.nra_event.benchmark_stateful_sample_efficiency import (\n    _modular_machine,\n    _random_mealy_machine,\n    run,\n)
+import random\n\nfrom research.nra_event.benchmark_stateful_sample_efficiency import (\n    _modular_machine,\n    _random_mealy_machine,\n    run,\n)
 
 
 def test_sample_efficiency_defaults_to_fair_same_horizon():
@@ -74,16 +74,25 @@ def test_generated_machines_are_reachable_and_minimized():
 
 def test_minimized_machine_states_are_pairwise_distinguishable():
     machine = _random_mealy_machine(random.Random(991), states=7, alphabet=2)
-    horizon = max(1, machine.minimal_states ** 2)
-    probes = [
-        sequence
-        for length in range(1, horizon + 1)
-        for sequence in product(range(2), repeat=length)
-    ]
-    for first in range(machine.minimal_states):
-        for second in range(first + 1, machine.minimal_states):
-            assert any(
-                _outputs_from_state(machine, first, probe)
-                != _outputs_from_state(machine, second, probe)
-                for probe in probes
-            )
+    equivalent = {
+        (first, second)
+        for first in range(machine.minimal_states)
+        for second in range(first + 1, machine.minimal_states)
+    }
+    changed = True
+    while changed:
+        changed = False
+        for first, second in tuple(equivalent):
+            for symbol in range(2):
+                if machine.outputs[first][symbol] != machine.outputs[second][symbol]:
+                    equivalent.remove((first, second))
+                    changed = True
+                    break
+                a = machine.transitions[first][symbol]
+                b = machine.transitions[second][symbol]
+                pair = (min(a, b), max(a, b))
+                if a != b and pair not in equivalent:
+                    equivalent.remove((first, second))
+                    changed = True
+                    break
+    assert not equivalent
