@@ -12,7 +12,7 @@ from typing import Iterable, Sequence
 def _require_integer(value: object, name: str) -> int:
     """Accept Python integers only; bool is deliberately excluded."""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError("{0} must be an integer".format(name))
+        raise TypeError("observations and {0} must contain integers; booleans/coercion are not allowed".format(name))
     return value
 
 
