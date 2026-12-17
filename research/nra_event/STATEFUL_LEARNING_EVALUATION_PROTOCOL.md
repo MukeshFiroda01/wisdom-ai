@@ -30,17 +30,18 @@ Do not compare only on training accuracy. Plot accuracy and model size against o
 Run each cell as an independent process so a failure or timeout in one tier does not discard the others. Keep the training and held-out horizons matched. The following matrix uses three independent seeds and the same budgets for every tier:
 
 ```bash
-for states in 4 8 16 32; do
-  for seed in 20261217 20261218 20261219; do
-    python -m research.nra_event.benchmark_stateful_sample_efficiency \
-      --tasks 30 --seed "$seed" --random-mealy-states "$states"
-  done
-done
+python -m research.nra_event.benchmark_stateful_sample_efficiency_sweep \
+  --tasks 30 \
+  --seeds 20261217 20261218 20261219 \
+  --state-sizes 4 8 16 32 \
+  --budgets 4 8 16 32 64 128 \
+  --train-length 8 \
+  --test-sequences 100
 ```
 
-Record the full JSON output for each invocation. Machine generation and episode-input generation use independent deterministic random streams, so the same seed/task uses paired training and held-out input sequences across complexity tiers. The CLI also accepts `--budgets` and `--test-sequences` to support smaller smoke runs. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
+The sweep writes one JSON document containing every seed-level run and a cross-seed aggregate. Machine generation and episode-input generation use independent deterministic random streams, so the same seed/task uses paired training and held-out input sequences across complexity tiers. The aggregate reports the median and median absolute deviation (MAD) across per-seed task medians; it does not pool tasks across seeds. Use smaller `--tasks`, `--seeds`, `--state-sizes`, `--budgets`, or `--test-sequences` for smoke runs. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
 
-The benchmark CLI emits one run at a time and does not yet aggregate multi-seed confidence intervals. A multi-seed summary should report per-seed medians and dispersion across seeds rather than treating individual tasks from one seed as independent replications.
+The sweep reports median and MAD across seed-level medians. This is descriptive dispersion, not a confidence interval; more seeds and a pre-registered inferential procedure are required for formal uncertainty claims.
 
 ## Track B — incomplete episodes
 
