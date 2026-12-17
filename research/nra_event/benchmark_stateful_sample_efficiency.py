@@ -272,7 +272,7 @@ def run(
                     "median_defined_rate": median([r["defined_rate"] for r in rows]) if rows else None,
                     "median_event_accuracy_on_defined": median([r["event_accuracy_on_defined"] for r in rows]) if rows else None,
                     "median_event_coverage": median([r["event_coverage"] for r in rows]) if rows else None,
-                    "median_states": median([r["states"] for r in rows]) if rows else None,
+                    "median_states": median([r["states"] for r in rows]) if rows else None,\n                    "median_generator_nominal_states": median([r["nominal_states"] for r in rows]) if rows else None,\n                    "median_generator_reachable_states": median([r["reachable_states"] for r in rows]) if rows else None,\n                    "median_generator_minimal_states": median([r["minimal_states"] for r in rows]) if rows else None,
                     "median_serialized_bytes": median([r["serialized_bytes"] for r in rows]) if rows else None,
                     "median_build_ms": 1000 * median([r["build_seconds"] for r in rows]) if rows else None,
                     "median_predict_ms": 1000 * median([r["heldout_prediction_seconds"] for r in rows]) if rows else None,
