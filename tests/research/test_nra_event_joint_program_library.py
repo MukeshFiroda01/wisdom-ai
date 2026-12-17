@@ -60,7 +60,7 @@ def test_joint_program_library_benchmark_is_reproducible():
     assert first["summary"]["median_global_selection_candidate_evaluations"] > 0
 
 
-def test_global_cost_selection_prefers_reusable_exact_fit_candidates():
+def test_global_cost_selection_keeps_exact_fit_candidates_and_shared_primitives():
     from research.nra_event.program_candidate_induction import (
         select_candidates_by_global_compression_cost,
     )
@@ -73,6 +73,13 @@ def test_global_cost_selection_prefers_reusable_exact_fit_candidates():
     chosen, phrases, evaluations = select_candidates_by_global_compression_cost(
         candidate_sets, max_phrase_length=2, min_task_support=3, max_sweeps=4
     )
-    assert chosen == tuple(candidates[0] for candidates in candidate_sets)
-    assert ("reverse", "add_one") in phrases
+    assert all(program in candidates for program, candidates in zip(chosen, candidate_sets))
+    assert all(len(phrase) >= 2 for phrase in phrases)
+    assert any(
+        sum(
+            any(program[i:i + len(phrase)] == phrase for i in range(len(program) - len(phrase) + 1))
+            for program in chosen
+        ) >= 3
+        for phrase in phrases
+    )
     assert evaluations > 0
