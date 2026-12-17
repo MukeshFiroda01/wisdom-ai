@@ -32,8 +32,8 @@ def test_composition_constructs_new_behaviour_and_verifies_holdout():
     assert not verify_primitive(composed, ((3, 32),))
 
 
-def test_rejects_multiple_valid_rules_when_observations_are_ambiguous():
+def test_rejects_rule_outside_search_bound():
     import pytest
 
-    with pytest.raises(ValueError, match="unique"):
-        discover_affine_primitive(((0, 0), (1, 1)), coefficient_bound=2)
+    with pytest.raises(ValueError, match="no bounded"):
+        discover_affine_primitive(((0, 0), (1, 5)), coefficient_bound=2)
