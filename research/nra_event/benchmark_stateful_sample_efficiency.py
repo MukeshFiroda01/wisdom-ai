@@ -249,6 +249,7 @@ def run(
                         "task": task,
                         "budget": budget,
                         "learner": learner_name,
+                        **machine_meta,
                         "valid": True,
                         "states": model.state_count,
                         "serialized_bytes": _model_bytes(model),
