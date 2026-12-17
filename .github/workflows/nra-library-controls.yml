@@ -8,6 +8,9 @@ on:
       - "tests/research/test_nra_event_program_library_controls.py"
       - "research/nra_event/benchmark_shared_mechanism_multiseed.py"
       - "tests/research/test_nra_event_shared_mechanism_multiseed.py"
+      - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/benchmark_joint_program_library.py"
+      - "tests/research/test_nra_event_joint_program_library.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -36,6 +39,7 @@ jobs:
           tests/research/test_nra_event_program_library_controls.py
           tests/research/test_nra_event_program_library.py
           tests/research/test_nra_event_shared_mechanism_multiseed.py
+          tests/research/test_nra_event_joint_program_library.py
       - name: Run fifty-seed held-out token-library benchmark
         run: >-
           python -m research.nra_event.benchmark_program_library_controls
@@ -61,6 +65,22 @@ jobs:
         with:
           name: shared-mechanism-multiseed
           path: /tmp/shared-mechanism-multiseed.json
+          if-no-files-found: error
+      - name: Run joint candidate-set program-library benchmark
+        run: >-
+          python -m research.nra_event.benchmark_joint_program_library
+          --seeds 20261217 20261218 20261219 20261220 20261221
+          20261222 20261223 20261224 20261225 20261226
+          20261227 20261228 20261229 20261230 20261231
+          20261232 20261233 20261234 20261235 20261236
+          20261237 20261238 20261239 20261240 20261241
+          20261242 20261243 20261244 20261245 20261246
+          --train-examples 6 --output /tmp/joint-program-library.json
+      - name: Upload joint candidate-set results
+        uses: actions/upload-artifact@v4
+        with:
+          name: joint-program-library
+          path: /tmp/joint-program-library.json
           if-no-files-found: error
       - name: Upload benchmark evidence
         uses: actions/upload-artifact@v4
