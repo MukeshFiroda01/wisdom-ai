@@ -186,3 +186,51 @@ A defensible claim must be narrow and quantitative:
 > On workload family X, using fixed dataset split Y and hardware Z, NRA version/commit A achieved correctness Q and reduced end-to-end cost by D versus baseline B (paired confidence interval CI), including discovery and setup costs. It generalized to sealed tasks T, and independent reproduction obtained result R. It did not improve on workloads W.
 
 That is stronger science than claiming NRA is generally more intelligent or efficient. Broad superiority requires broad, independent evidence.
+
+
+## 12. Numerical success criteria — default minimums
+
+These are **project decision thresholds**, not universal laws or numbers mandated by NeurIPS. They are conservative starting floors informed by current empirical-research guidance: justify sample size using power/precision or pilot variability; report effect sizes and confidence intervals; disclose compute and exact reproduction settings. NeurIPS explicitly asks for suitable uncertainty reporting, reproducibility details, and compute-resource reporting. The 2026 evaluation guidelines emphasize technical soundness, significance, originality, clarity, and honest limitations. See the references at the end of this section.
+
+Freeze these thresholds before opening the final test set. A pilot may justify stricter thresholds or a documented task-specific alternative, but thresholds must not be weakened after seeing final-test results.
+
+### Default gate scorecard
+
+| Gate | Minimum pass threshold | Interpretation |
+|---|---|---|
+| G1 — Functional discovery | At least 99% exact correctness on valid in-scope cases; 100% rejection of explicitly constructed ambiguous/inconsistent cases; false-discovery rate no more than 1% on negative controls | Applies only to the declared primitive family and input domain. Include at least 1,000 generated/property cases where feasible, plus adversarial cases. |
+| G2 — Held-out generalization | At least 95% exact task success on at least 200 sealed tasks, drawn from at least 30 independently generated task instances/seeds; report task-level 95% confidence interval | The 200 tasks must not be treated as 200 independent replications if they share a generator/seed. Report both task-level and seed/family-level variation. |
+| G3 — Composition | At least 90% exact success on at least 200 unseen compositions, including depth 2–5; at least 30 independent generator seeds; report each depth separately | Must beat direct synthesis or the strongest relevant composition baseline on the preregistered primary metric. Passing correctness alone does not prove efficiency. |
+| G4 — Cross-domain | At least 3 structurally distinct domains; at least 2 public benchmark/workload sets per domain where suitable; at least 100 held-out cases per set; at least 90% task success or non-inferiority to the task-appropriate baseline within a predeclared 2 percentage-point margin | A domain is not passed by changing labels or input formatting. Define task-specific success and tolerances before evaluation. If 90% is inappropriate (e.g., noisy scientific prediction), preregister a justified domain metric and baseline-relative margin. |
+| G5 — End-to-end efficiency | At least 10% reduction in the preregistered primary end-to-end cost metric versus the strongest fair baseline; lower bound of paired 95% CI must exceed 5%; correctness must be non-inferior within a predeclared margin (default 1 percentage point) | Include discovery, setup, conversion, execution, memory/storage and amortization. Report latency, throughput, peak memory and break-even reuse separately. A gain in one metric cannot hide a material regression in another. |
+| G6 — Robustness | Retain at least 80% of the clean-condition advantage under each preregistered stress condition; no more than 5 percentage-point absolute correctness loss from clean to stress conditions; no catastrophic failure on declared adversarial/OOD controls | Report every stress condition separately. If the clean advantage is near zero, this gate cannot be passed by a ratio; require absolute baseline-relative results instead. |
+| G7 — Independent reproduction | Independent clean-clone rerun reproduces the direction of the primary effect; point estimate within ±20% relative of the original effect (or within the original 95% CI when that is more appropriate); correctness within 1 percentage point | Independent reproduction must use a different person and separately provisioned environment. Publish discrepancies and failed attempts. |
+
+### Statistical and measurement requirements
+
+1. **Replications:** Default to at least 30 independent seeds or independently sampled workload units for stochastic comparisons. Thirty is a floor, not a guarantee of adequate power. Use an a priori power/precision analysis based on pilot variance; increase sample size if needed to achieve 80% power for the declared minimum practically important effect, or a 95% CI half-width no larger than 2 percentage points for the primary correctness metric.
+2. **Unit of analysis:** Identify the true independent unit (e.g., dataset, task family, seed, user/session, or workload instance). Do not count correlated rows, folds, or repeated measurements as independent samples.
+3. **Uncertainty:** Report paired effect sizes and two-sided 95% confidence intervals for primary comparisons. Use paired bootstrap or an appropriate paired statistical method; document assumptions and multiple-comparison correction. Report exact p-values where tests are used, but do not use p < 0.05 as a substitute for a practically meaningful effect.
+4. **Primary metric:** Choose one primary efficiency metric per claim before evaluation (e.g., total CPU-seconds at a specified reuse count, or end-to-end wall time). Declare correctness as a hard constraint. Treat other metrics as secondary and disclose regressions.
+5. **Timing:** Use repeated process-level measurements, warmups, randomized/alternated method order, and a stable benchmark harness. Report median and p90/p95 latency where relevant, spread, machine details, and raw observations. Reject or rerun unstable measurements using a rule fixed in advance.
+6. **Fairness:** Same machine, input, correctness boundary, and comparable tuning/engineering budget. Include the strongest practical conventional implementation, not just an intentionally weak baseline.
+7. **Amortization:** Report total cost at reuse counts R = 1, 10, 100, and 1,000 (or justified workload-specific values). State the first R at which NRA breaks even. If it never breaks even in the tested range, say so.
+8. **No universal pass by averaging:** Each domain and each preregistered primary workload must be reported separately. A strong result in one domain cannot cancel a failure in another.
+
+### How to interpret the scorecard
+
+- **Functional success:** G1 passes. This means the declared mechanism works in its bounded scope; it does not mean NRA is generally useful.
+- **Generalization success:** G1–G3 pass. This supports a claim about the tested primitive/composition families only.
+- **Practical advantage:** G1–G5 pass. This supports a scoped efficiency claim on the evaluated workloads.
+- **Robust advantage:** G1–G6 pass. This supports a scoped claim across the declared stress conditions.
+- **Reproduced result:** G1–G7 pass. This supports an independently reproduced, scoped research claim.
+- **Broad superiority:** The scorecard alone cannot establish universal superiority over AI, ML, LLMs, or all algorithms. That would require much broader task coverage and independent evidence. Never use that phrase based only on these gates.
+
+A failed gate is recorded as failed or inconclusive, not silently relaxed. If a threshold is unsuitable for a domain, document the reason and define an alternative before unsealing that domain's final test.
+
+### Research basis
+
+- NeurIPS Paper Checklist: requests reproducibility information, experimental settings, suitable statistical uncertainty/error bars, and compute-resource reporting: https://neurips.cc/public/guides/PaperChecklist
+- NeurIPS 2026 Evaluations & Datasets reviewer guidelines: evaluates quality, clarity, significance, originality, and honest treatment of strengths and weaknesses: https://nips.cc/Conferences/2026/EvaluationsDatasetsReviewerGuidelines
+- Sample-size and power planning guidance: recommends justifying effect sizes using relevant evidence, theory, or practical significance rather than selecting optimistic values: https://pmc.ncbi.nlm.nih.gov/articles/PMC11193916/
+- Computational-method benchmarking guidance: emphasizes careful, unbiased benchmark design and well-characterized datasets: https://pmc.ncbi.nlm.nih.gov/articles/PMC6584985/
