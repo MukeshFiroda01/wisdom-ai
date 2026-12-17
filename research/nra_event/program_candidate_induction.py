@@ -143,7 +143,7 @@ def select_candidates_by_global_compression_cost(
             programs,
             min_frequency=min_task_support,
             max_primitive_length=max_phrase_length,
-            max_primitives=16,
+            max_primitives=8,
         )
         declaration_and_body_cost = sum(len(body) + 1 for body in learned.library.values())
         encoded_cost = sum(len(program) for program in learned.compressed_programs)
