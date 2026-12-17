@@ -51,14 +51,6 @@ def test_invalid_benchmark_configuration_is_rejected():
 
 
 
-def _outputs_from_state(machine, state, events):
-    outputs = []
-    for event in events:
-        outputs.append(machine.outputs[state][event])
-        state = machine.transitions[state][event]
-    return tuple(outputs)
-
-
 def test_generated_machines_are_reachable_and_minimized():
     for generator in (_modular_machine, _random_mealy_machine):
         machine = generator(random.Random(7123))
