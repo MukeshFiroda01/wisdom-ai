@@ -112,6 +112,69 @@ def select_joint_candidates(
     return tuple(chosen), selected_phrases
 
 
+def select_candidates_by_global_compression_cost(
+    candidate_sets: Sequence[Sequence[Program]],
+    *,
+    max_phrase_length: int = 3,
+    min_task_support: int = 3,
+    max_sweeps: int = 6,
+) -> tuple[tuple[Program, ...], tuple[Program, ...], int]:
+    """Coordinate-descent selection minimizing corpus description length.
+
+    Each candidate must already be an exact fit for its task. For each task,
+    try its candidate programs against the current choices for all other tasks.
+    The objective is encoded program tokens plus primitive bodies and one
+    declaration token per primitive. This is a deterministic heuristic, not
+    a globally optimal solver.
+    """
+    if not candidate_sets or any(not candidates for candidates in candidate_sets):
+        raise ValueError("every task must have at least one exact-fit candidate")
+    if max_phrase_length < 2 or min_task_support < 2 or max_sweeps < 1:
+        raise ValueError("invalid global-selection configuration")
+
+    chosen = [
+        min((tuple(candidate) for candidate in candidates), key=lambda p: (len(p), p))
+        for candidates in candidate_sets
+    ]
+    evaluations = 0
+
+    def objective(programs: Sequence[Program]) -> tuple[int, tuple[Program, ...], Library]:
+        learned = learn_library(
+            programs,
+            min_frequency=min_task_support,
+            max_primitive_length=max_phrase_length,
+            max_primitives=16,
+        )
+        declaration_and_body_cost = sum(len(body) + 1 for body in learned.library.values())
+        encoded_cost = sum(len(program) for program in learned.compressed_programs)
+        return encoded_cost + declaration_and_body_cost, tuple(learned.library.values()), learned.library
+
+    best_cost, _, best_library = objective(chosen)
+    for _ in range(max_sweeps):
+        changed = False
+        for task_index, candidates in enumerate(candidate_sets):
+            local_best = chosen[task_index]
+            local_cost = best_cost
+            for candidate in sorted({tuple(item) for item in candidates}, key=lambda p: (len(p), p)):
+                trial = list(chosen)
+                trial[task_index] = candidate
+                cost, _, _ = objective(trial)
+                evaluations += 1
+                if cost < local_cost or (cost == local_cost and candidate < local_best):
+                    local_cost = cost
+                    local_best = candidate
+            if local_best != chosen[task_index]:
+                chosen[task_index] = local_best
+                best_cost, _, best_library = objective(chosen)
+                changed = True
+        if not changed:
+            break
+
+    final_cost, _, best_library = objective(chosen)
+    selected_phrases = tuple(tuple(body) for body in best_library.values())
+    return tuple(chosen), selected_phrases, evaluations
+
+
 def discover_joint_library(
     task_examples: Sequence[Examples],
     *,
