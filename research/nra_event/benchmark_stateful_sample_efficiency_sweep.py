@@ -66,7 +66,11 @@ def run_sweep(
     for (states, family, budget, learner), rows in sorted(grouped.items()):
         metrics = {}
         for metric in METRICS:
-            values = [row[metric] for row in rows if row[metric] is not None]
+            seed_values = [
+                {"seed": row["seed"], "value": row[metric]}
+                for row in rows
+            ]
+            values = [item["value"] for item in seed_values if item["value"] is not None]
             center = median(values) if values else None
             metrics[metric] = {
                 "median_across_seed_medians": center,
@@ -74,7 +78,8 @@ def run_sweep(
                     median([abs(value - center) for value in values])
                     if values else None
                 ),
-                "seed_values": values,
+                "valid_seed_count": len(values),
+                "seed_values": seed_values,
             }
         aggregate.append({
             "random_mealy_nominal_states": states,
@@ -109,15 +114,20 @@ def main() -> None:
     parser.add_argument("--budgets", type=int, nargs="+", default=[4, 8, 16, 32, 64, 128])
     parser.add_argument("--train-length", type=int, default=8)
     parser.add_argument("--test-sequences", type=int, default=100)
+    parser.add_argument("--output", type=str, default=None)
     args = parser.parse_args()
-    print(json.dumps(run_sweep(
+    payload = json.dumps(run_sweep(
         tasks=args.tasks,
         seeds=args.seeds,
         state_sizes=args.state_sizes,
         budgets=args.budgets,
         train_length=args.train_length,
         test_sequences=args.test_sequences,
-    ), indent=2))
+    ), indent=2)
+    if args.output:
+        from pathlib import Path
+        Path(args.output).write_text(payload + "\\n", encoding="utf-8")
+    print(payload)
 
 
 if __name__ == "__main__":
