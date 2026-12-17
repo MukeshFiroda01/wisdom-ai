@@ -161,7 +161,8 @@ A gate may pass in one domain and fail in another. Results are scoped, not avera
 
 - Existing token-library and joint-candidate experiments are narrow synthetic program-learning studies.
 - The joint-library result improved over its depth-2 direct baseline but did not beat its depth-3 direct baseline; it did not establish execution-speed or memory gains.
-- The affine behavioural primitive module is a bounded proof-of-functionality step. It does not establish open-ended discovery, cross-domain transfer, or efficiency.
+- The affine behavioural primitive module remains a bounded proof-of-functionality step. Its coefficient inference now uses a direct algebraic solution plus observation verification (linear in the number of examples), instead of enumerating the coefficient grid. This is an implementation improvement, not evidence of an NRA-wide efficiency advantage.
+- A deterministic affine control benchmark now covers held-out affine inputs, quadratic and corrupted-label negative controls, and compositions of independently discovered affine components at depths 2–5. It is synthetic and scoped to the affine family; its CI execution is pending, and it does not establish open-ended discovery or cross-domain transfer.
 - CI runs must be reported by actual final status. Queued is not passed.
 - Cross-domain validation and independent reproduction are not established.
 
