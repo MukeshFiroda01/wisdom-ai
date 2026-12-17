@@ -36,10 +36,11 @@ python -m research.nra_event.benchmark_stateful_sample_efficiency_sweep \
   --state-sizes 4 8 16 32 \
   --budgets 4 8 16 32 64 128 \
   --train-length 8 \
-  --test-sequences 100
+  --test-sequences 100 \
+  --output stateful-sweep.json
 ```
 
-The sweep writes one JSON document containing every seed-level run and a cross-seed aggregate. Machine generation and episode-input generation use independent deterministic random streams, so the same seed/task uses paired training and held-out input sequences across complexity tiers. The aggregate reports the median and median absolute deviation (MAD) across per-seed task medians; it does not pool tasks across seeds. Use smaller `--tasks`, `--seeds`, `--state-sizes`, `--budgets`, or `--test-sequences` for smoke runs. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
+The sweep writes one JSON document containing every seed-level run and a cross-seed aggregate. Each metric retains its seed identity, including missing values, and reports the count of valid seeds. Use `--output` to save the JSON artifact; CI also uploads its small smoke-run output for inspection. Machine generation and episode-input generation use independent deterministic random streams, so the same seed/task uses paired training and held-out input sequences across complexity tiers. The aggregate reports the median and median absolute deviation (MAD) across per-seed task medians; it does not pool tasks across seeds. Use smaller `--tasks`, `--seeds`, `--state-sizes`, `--budgets`, or `--test-sequences` for smoke runs. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
 
 The sweep reports median and MAD across seed-level medians. This is descriptive dispersion, not a confidence interval; more seeds and a pre-registered inferential procedure are required for formal uncertainty claims.
 
