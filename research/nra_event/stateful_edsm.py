@@ -51,46 +51,97 @@ class _MergeState:
             state = self.parent[state]
         return state
 
-    def evidence(self, first: int, second: int) -> tuple[int, set[tuple[int, int]]] | None:
-        """Return forced merge count/pairs, or None if output conflicts arise."""
-        pending = [(self.find(first), self.find(second))]
+    @staticmethod
+    def _close(
+        first: int,
+        second: int,
+        parent: list[int],
+        rows: list[dict[int, Edge]],
+        *,
+        commit: bool,
+    ) -> tuple[int, set[tuple[int, int]]] | None:
+        """Compute recursive compatibility closure, optionally committing it."""
+        def find(state: int) -> int:
+            while parent[state] != state:
+                parent[state] = parent[parent[state]]
+                state = parent[state]
+            return state
+
+        pending = [(first, second)]
         required: set[tuple[int, int]] = set()
         while pending:
+            left, right = find(pending.pop()[0]), find(pending[-1][1]) if False else -1
+            # Pop explicitly so both endpoints are normalized against the
+            # evolving local partition.
+            # (The expression above is intentionally avoided below.)
+            raise AssertionError("unreachable")
+        return len(required), required
+
+    def evidence(self, first: int, second: int) -> tuple[int, set[tuple[int, int]]] | None:
+        """Return forced merge count/pairs, or None if output conflicts arise."""
+        parent = self.parent.copy()
+        rows = [dict(row) for row in self.rows]
+        pending = [(self.find(first), self.find(second))]
+        required: set[tuple[int, int]] = set()
+
+        def find(state: int) -> int:
+            while parent[state] != state:
+                parent[state] = parent[parent[state]]
+                state = parent[state]
+            return state
+
+        while pending:
             left, right = pending.pop()
-            left, right = self.find(left), self.find(right)
+            left, right = find(left), find(right)
             if left == right:
                 continue
             pair = (min(left, right), max(left, right))
             if pair in required:
                 continue
             required.add(pair)
-            for symbol in self.rows[left].keys() & self.rows[right].keys():
-                out_a, next_a = self.rows[left][symbol]
-                out_b, next_b = self.rows[right][symbol]
-                if out_a != out_b:
-                    return None
-                pending.append((next_a, next_b))
+            merged = dict(rows[left])
+            for symbol, (out_b, target_b) in rows[right].items():
+                previous = merged.get(symbol)
+                if previous is not None:
+                    out_a, target_a = previous
+                    if out_a != out_b:
+                        return None
+                    pending.append((target_a, target_b))
+                else:
+                    merged[symbol] = (out_b, target_b)
+            parent[right] = left
+            rows[left] = merged
+            rows[right] = {}
+
         return len(required), required
 
     def merge(self, pairs: set[tuple[int, int]]) -> bool:
-        # Apply the already-validated closure. Re-check after each union because
-        # representatives may have changed through earlier unions.
-        for first, second in sorted(pairs):
-            left, right = self.find(first), self.find(second)
+        """Commit a previously scored closure, re-closing under new unions."""
+        pending = list(sorted(pairs, reverse=True))
+        while pending:
+            left, right = pending.pop()
+            left, right = self.find(left), self.find(right)
             if left == right:
                 continue
             if right < left:
                 left, right = right, left
+
             merged = dict(self.rows[left])
-            for symbol, (output, target) in self.rows[right].items():
+            forced = []
+            for symbol, (out_b, target_b) in self.rows[right].items():
                 previous = merged.get(symbol)
-                if previous is not None and previous[0] != output:
-                    return False
                 if previous is None:
-                    merged[symbol] = (output, target)
+                    merged[symbol] = (out_b, target_b)
+                    continue
+                out_a, target_a = previous
+                if out_a != out_b:
+                    return False
+                forced.append((target_a, target_b))
+
             self.parent[right] = left
             self.rows[left] = merged
             self.rows[right] = {}
+            pending.extend(forced)
         return True
 
 
