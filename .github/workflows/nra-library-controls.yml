@@ -141,8 +141,10 @@ jobs:
       - name: Run sparse-affine covariance-shift transfer benchmark
         run: >-
           python -m research.nra_event.benchmark_sparse_affine_distribution_shift
-          --tasks 100 --train-examples 180 --test-examples 1000 --noise 0.2
-          --seed 20261218
+          --tasks 30 --train-examples 180 --test-examples 1000 --noise 0.2
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
           > /tmp/sparse-affine-distribution-shift.json
       - name: Upload covariance-shift benchmark results
         uses: actions/upload-artifact@v4
