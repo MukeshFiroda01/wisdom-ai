@@ -16,7 +16,7 @@ import json
 import random
 from statistics import median
 from time import perf_counter
-from typing import Callable, Sequence
+from typing import Sequence
 
 from research.nra_event.stateful_primitives import discover_stateful_primitive
 
@@ -191,11 +191,14 @@ def run(
     test_sequences: int = 100,
     test_length: int | None = None,
     seed: int = 20261217,
+    random_mealy_states: int = 4,
 ) -> dict:
     if tasks < 1 or not budgets or any(budget < 1 for budget in budgets):
         raise ValueError("tasks and all budgets must be positive")
     if train_length < 1 or test_sequences < 1:
         raise ValueError("train_length and test_sequences must be positive")
+    if random_mealy_states < 1:
+        raise ValueError("random_mealy_states must be positive")
     # Same-horizon evaluation is the fair default for a prefix-tree baseline.
     # Set test_length > train_length only for a separately labelled extrapolation run.
     if test_length is None:
@@ -210,7 +213,7 @@ def run(
             oracle = (
                 _modular_machine(task_rng)
                 if family == "modular"
-                else _random_mealy_machine(task_rng)
+                else _random_mealy_machine(task_rng, states=random_mealy_states)
             )
             machine_meta = {
                 "nominal_states": oracle.nominal_states,
@@ -297,6 +300,7 @@ def run(
             "oracle_role": "generator labels used only for scoring; no oracle learner timing or model-size comparison",
             "state_counts": "per task: nominal, reachable, and minimized states; learners are scored against the minimized equivalent machine",
             "seed": seed,
+            "random_mealy_nominal_states": random_mealy_states,
         },
         "summary": summary,
         "scope": "synthetic deterministic Mealy machines; not a general intelligence benchmark",
@@ -309,10 +313,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20261217)
     parser.add_argument("--train-length", type=int, default=8)
     parser.add_argument("--test-length", type=int, default=None)
+    parser.add_argument("--random-mealy-states", type=int, default=4)
     args = parser.parse_args()
     print(json.dumps(run(
         tasks=args.tasks, seed=args.seed,
         train_length=args.train_length, test_length=args.test_length,
+        random_mealy_states=args.random_mealy_states,
     ), indent=2))
 
 
