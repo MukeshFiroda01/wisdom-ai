@@ -103,3 +103,21 @@ def test_exhaustive_small_integer_affine_discovery_and_composition():
             combined = compose_affine_primitives(first, second)
             for x in range(-5, 6):
                 assert combined(x) == second(first(x))
+
+
+def test_rejects_non_integer_slope_and_conflicting_duplicate_inputs():
+    import pytest
+
+    with pytest.raises(ValueError, match="no bounded integer-affine"):
+        discover_affine_primitive(((0, 0), (2, 1)))
+    with pytest.raises(ValueError, match="no bounded integer-affine"):
+        discover_affine_primitive(((0, 0), (1, 1), (1, 2)))
+
+
+def test_large_coefficient_bound_does_not_require_enumerating_search_space():
+    # Exact two-point inference should be independent of the configured bound.
+    primitive = discover_affine_primitive(
+        ((0, 0), (1, 1_000_000)),
+        coefficient_bound=1_000_000,
+    )
+    assert primitive == AffinePrimitive(1_000_000, 0)
