@@ -28,7 +28,7 @@ jobs:
         run: python -m pip install pytest
       - name: Run primitive-library control tests
         run: python -m pytest -q tests/research/test_nra_event_program_library_controls.py tests/research/test_nra_event_program_library.py
-      - name: Run five-seed held-out benchmark
+      - name: Run fifty-seed held-out benchmark
         run: >-
           python -m research.nra_event.benchmark_program_library_controls
           --seeds 101 102 103 104 105 106 107 108 109 110
