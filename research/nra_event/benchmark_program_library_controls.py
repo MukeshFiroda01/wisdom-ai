@@ -49,6 +49,20 @@ def _null_corpus(seed: int, count: int) -> list[tuple[str, ...]]:
     return programs
 
 
+
+def _matched_permutation_corpus(
+    programs: Sequence[Sequence[str]], seed: int
+) -> list[tuple[str, ...]]:
+    """Destroy within-program order while preserving each token multiset."""
+    rng = random.Random(seed)
+    result = []
+    for program in programs:
+        shuffled = list(program)
+        rng.shuffle(shuffled)
+        result.append(tuple(shuffled))
+    return result
+
+
 def _evaluate(
     training: Sequence[Sequence[str]],
     held_out: Sequence[Sequence[str]],
@@ -121,10 +135,16 @@ def run(
                 max_primitive_length=max_primitive_length,
                 max_primitives=max_primitives,
             ),
+            "matched_permutation": _evaluate(
+                matched_train, matched_test,
+                min_frequency=min_frequency,
+                max_primitive_length=max_primitive_length,
+                max_primitives=max_primitives,
+            ),
         })
 
     summary = {}
-    for condition in ("positive", "random_null"):
+    for condition in ("positive", "random_null", "matched_permutation"):
         rows = [row[condition] for row in per_seed]
         values = [row["net_token_savings"] for row in rows]
         center = median(values)
@@ -151,7 +171,7 @@ def run(
             "max_primitives": max_primitives,
             "cost_accounting": (
                 "held-out encoded tokens plus library-definition tokens; "
-                "training corpus cost excluded equally from both conditions"
+                "training corpus cost excluded equally from all conditions"
             ),
         },
         "summary": summary,
@@ -163,7 +183,9 @@ def run(
             "Exact reconstruction is required in both conditions."
         ),
         "scope_warning": (
-            "Synthetic token-sequence corpus only. It does not establish "
+            "Synthetic token-sequence corpus only. The matched permutation "
+            "control preserves per-task token frequencies and lengths. It "
+            "does not establish "
             "semantic primitive discovery, execution-time speedup, or "
             "generalization to source code or natural tasks."
         ),
