@@ -54,3 +54,21 @@ def test_joint_program_library_benchmark_is_reproducible():
     assert first["summary"]["heldout_total"] == 12
     assert first["summary"]["baseline_exact_total"] >= 0
     assert first["summary"]["library_exact_total"] >= 0
+
+
+def test_global_cost_selection_prefers_reusable_exact_fit_candidates():
+    from research.nra_event.program_candidate_induction import (
+        select_candidates_by_global_compression_cost,
+    )
+
+    candidate_sets = [
+        (("reverse", "add_one", "negate"), ("sort", "unique", "rotate_left")),
+        (("reverse", "add_one", "sort"), ("keep_even", "add_two", "reverse")),
+        (("reverse", "add_one", "unique"), ("sort", "negate", "keep_even")),
+    ]
+    chosen, phrases, evaluations = select_candidates_by_global_compression_cost(
+        candidate_sets, max_phrase_length=2, min_task_support=3, max_sweeps=4
+    )
+    assert chosen == tuple(candidates[0] for candidates in candidate_sets)
+    assert ("reverse", "add_one") in phrases
+    assert evaluations > 0
