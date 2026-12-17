@@ -24,6 +24,24 @@ Report:
 
 Do not compare only on training accuracy. Plot accuracy and model size against observed-event budget.
 
+
+## Reproducible complexity sweep
+
+Run each cell as an independent process so a failure or timeout in one tier does not discard the others. Keep the training and held-out horizons matched. The following matrix uses three independent seeds and the same budgets for every tier:
+
+```bash
+for states in 4 8 16 32; do
+  for seed in 20261217 20261218 20261219; do
+    python -m research.nra_event.benchmark_stateful_sample_efficiency \
+      --tasks 30 --seed "$seed" --random-mealy-states "$states"
+  done
+done
+```
+
+Record the full JSON output for each invocation. Compare tiers using `median_generator_minimal_states`, not nominal state count: unreachable or behaviorally equivalent generated states are removed before scoring. Do not pool results across tiers until the per-tier distributions have been inspected. This matrix currently exercises the random Mealy family at the requested nominal sizes; the modular family remains a separate low-complexity control.
+
+The benchmark CLI emits one run at a time and does not yet aggregate multi-seed confidence intervals. A multi-seed summary should report per-seed medians and dispersion across seeds rather than treating individual tasks from one seed as independent replications.
+
 ## Track B — incomplete episodes
 
 Randomly truncate episodes at several lengths while preserving the reset-to-reset prefix semantics. Compare all methods using the same truncated observations and fixed held-out sequences. The current implementation accepts shorter episodes, but its performance under a controlled truncation study has not yet been measured.
