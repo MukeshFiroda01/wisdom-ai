@@ -163,6 +163,7 @@ A gate may pass in one domain and fail in another. Results are scoped, not avera
 - The joint-library result improved over its depth-2 direct baseline but did not beat its depth-3 direct baseline; it did not establish execution-speed or memory gains.
 - The affine behavioural primitive module remains a bounded proof-of-functionality step. Its coefficient inference now uses a direct algebraic solution plus observation verification (linear in the number of examples), instead of enumerating the coefficient grid. This is an implementation improvement, not evidence of an NRA-wide efficiency advantage.
 - A deterministic affine control benchmark now covers held-out affine inputs, quadratic and corrupted-label negative controls, and compositions of independently discovered affine components at depths 2–5. It is synthetic and scoped to the affine family; its CI execution is pending, and it does not establish open-ended discovery or cross-domain transfer.
+- A bounded non-affine polynomial discovery module now uses exact rational interpolation for integer-coefficient univariate polynomials up to a declared degree, verifies all observations, rejects out-of-class fits, and supports sequential composition without claiming fusion. Its benchmark tests held-out quadratic/cubic functions, quartic and corrupted-label controls, and compositions at depths 2–3. CI execution is pending; this is still a synthetic, predefined hypothesis family, not open-ended discovery.
 - CI runs must be reported by actual final status. Queued is not passed.
 - Cross-domain validation and independent reproduction are not established.
 
@@ -206,6 +207,22 @@ Freeze these thresholds before opening the final test set. A pilot may justify s
 | G5 — End-to-end efficiency | At least 10% reduction in the preregistered primary end-to-end cost metric versus the strongest fair baseline; lower bound of paired 95% CI must exceed 5%; correctness must be non-inferior within a predeclared margin (default 1 percentage point) | Include discovery, setup, conversion, execution, memory/storage and amortization. Report latency, throughput, peak memory and break-even reuse separately. A gain in one metric cannot hide a material regression in another. |
 | G6 — Robustness | Retain at least 80% of the clean-condition advantage under each preregistered stress condition; no more than 5 percentage-point absolute correctness loss from clean to stress conditions; no catastrophic failure on declared adversarial/OOD controls | Report every stress condition separately. If the clean advantage is near zero, this gate cannot be passed by a ratio; require absolute baseline-relative results instead. |
 | G7 — Independent reproduction | Independent clean-clone rerun reproduces the direction of the primary effect; point estimate within ±20% relative of the original effect (or within the original 95% CI when that is more appropriate); correctness within 1 percentage point | Independent reproduction must use a different person and separately provisioned environment. Publish discrepancies and failed attempts. |
+
+### Stretch targets — aim substantially beyond the minimum floors
+
+The gate thresholds above are the minimum pass contract. The research programme should aim for the following stronger results; these are stretch targets, not substitutes for the minimum gates and not claims that have already been achieved.
+
+| Gate | Stretch target |
+|---|---|
+| G1 — Functional discovery | ≥99.9% exact correctness on at least 10,000 valid generated/adversarial cases; ≤0.1% false-discovery rate on at least 10,000 negative controls |
+| G2 — Generalization | ≥99% exact task success on at least 1,000 sealed tasks spanning at least 100 independent seeds/task instances |
+| G3 — Composition | ≥99% exact success on at least 1,000 unseen compositions, with depths 2–10 reported separately |
+| G4 — Cross-domain | At least 5 genuinely distinct domains and 3 public workloads per domain; no domain below its preregistered success/non-inferiority threshold |
+| G5 — End-to-end efficiency | ≥25% reduction in the primary total-cost metric, with paired 95% CI lower bound above 15%, while maintaining correctness |
+| G6 — Robustness | Retain ≥90% of clean-condition advantage and limit correctness degradation to ≤2 percentage points under declared stress tests |
+| G7 — Independent reproduction | Reproduce the direction and practical magnitude in at least 2 independent groups/environments; effect estimate within ±10% where measurement precision permits |
+
+Do not stop at a stretch target if the system reveals a materially larger reproducible advantage. Conversely, never claim the stretch target from a small pilot. Sample size, independence, task diversity, and confidence intervals remain mandatory.
 
 ### Statistical and measurement requirements
 
