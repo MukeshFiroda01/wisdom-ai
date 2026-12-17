@@ -85,7 +85,7 @@ def discover_affine_primitive(
     delta_x = x1 - x0
     delta_y = y1 - y0
     if delta_y % delta_x:
-        raise ValueError("no integer-affine primitive fits the observations")
+        raise ValueError("no bounded integer-affine primitive fits the observations")
     multiplier = delta_y // delta_x
     offset = y0 - multiplier * x0
     if abs(multiplier) > coefficient_bound or abs(offset) > coefficient_bound:
