@@ -29,7 +29,15 @@ def test_sweep_rejects_duplicate_seeds_and_invalid_tiers():
     with pytest.raises(ValueError):
         run_sweep(tasks=1, seeds=(7, 7), state_sizes=(2,), budgets=(1,))
     with pytest.raises(ValueError):
+        run_sweep(tasks=1, seeds=(7,), state_sizes=(2, 2), budgets=(1,))
+    with pytest.raises(ValueError):
+        run_sweep(tasks=1, seeds=(7,), state_sizes=(2,), budgets=(1, 1))
+    with pytest.raises(ValueError):
         run_sweep(tasks=1, seeds=(7,), state_sizes=(0,), budgets=(1,))
+    with pytest.raises(ValueError):
+        run_sweep(tasks=1, seeds=(7,), state_sizes=(2,), budgets=(1,), train_length=0)
+    with pytest.raises(ValueError):
+        run_sweep(tasks=1, seeds=(7,), state_sizes=(2,), budgets=(1,), test_sequences=0)
 
 
 
