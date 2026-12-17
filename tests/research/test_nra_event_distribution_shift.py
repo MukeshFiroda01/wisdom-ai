@@ -44,3 +44,21 @@ def test_multiseed_shift_benchmark_aggregates_with_wilson_intervals():
         assert row["wrong_supports_among_acceptances"] >= 0
         assert row["false_discovery_fraction_among_acceptances"] is not None
         assert 0.0 <= row["support_recovery_rate_all_tasks"] <= 1.0
+
+
+def test_threshold_sensitivity_runs_multiple_predeclared_thresholds():
+    from research.nra_event.benchmark_sparse_affine_distribution_shift import (
+        run_threshold_sensitivity,
+    )
+
+    result = run_threshold_sensitivity(
+        seeds=[21],
+        thresholds=[0.0, 2.0, 6.0],
+        tasks_per_seed=1,
+        train_examples=60,
+        test_examples=80,
+        noise=0.1,
+    )
+    assert len(result["thresholds"]) == 3
+    assert [item["ambiguity_delta_bic"] for item in result["thresholds"]] == [0.0, 2.0, 6.0]
+    assert all(len(item["aggregate_results"]) == 4 for item in result["thresholds"])
