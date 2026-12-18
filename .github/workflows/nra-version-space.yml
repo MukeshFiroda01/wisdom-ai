@@ -8,8 +8,10 @@ on:
       - "research/nra_event/active_version_space.py"
       - "research/nra_event/benchmark_active_version_space.py"
       - "research/nra_event/aggregate_version_space_runs.py"
+      - "research/nra_event/benchmark_prefix_sharing.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
       - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
+      - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
       - ".github/workflows/nra-version-space.yml"
   pull_request:
     paths:
@@ -32,6 +34,10 @@ jobs:
         run: python -m pip install pytest
       - name: Run focused version-space tests
         run: python -m pytest -q tests/research/test_nra_event_counterexample_guided.py tests/research/test_nra_event_active_version_space_redundant_grammar.py
+      - name: Run prefix-sharing equivalence and resource benchmark
+        run: |
+          python -m pytest -q tests/research/test_nra_event_active_version_space_prefix_sharing.py
+          python -m research.nra_event.benchmark_prefix_sharing --output /tmp/nra-version-space/prefix-sharing.json
       - name: Run ten-seed depth-two composition benchmark
         shell: bash
         run: |
