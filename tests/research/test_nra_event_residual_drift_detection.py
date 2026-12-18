@@ -16,6 +16,14 @@ def test_residual_drift_detection_reports_stable_shift_and_drift_conditions():
         assert 0.0 <= row["alarm_rate"] <= 1.0
         assert row["wilson_95"] is not None
         assert row["alarms"] <= row["tasks"]
+        if row["condition"] in {"stable", "covariate_shift_only"}:
+            assert row["false_alarms"] == row["alarms"]
+            assert row["false_alarm_rate"] == row["alarm_rate"]
+            assert row["detection_rate"] is None
+        else:
+            assert row["misses"] == row["tasks"] - row["alarms"]
+            assert row["detection_rate"] == row["alarm_rate"]
+            assert row["false_alarm_rate"] is None
 
 
 def test_drift_monitor_does_not_claim_adaptation():
