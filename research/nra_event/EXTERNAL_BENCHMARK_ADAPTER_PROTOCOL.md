@@ -81,6 +81,28 @@ The PSB2 paper defines the task semantics and input/output types; consult the re
 For the first implementation smoke test, use one small problem (for example `gcd`) and a tiny local fixture. Do not download or evaluate the full task pool until the adapter's split integrity, reference semantics, license status, and baseline harness are checked. The eight-task list is a first wave, not a substitute for reporting full-suite coverage later.
 
 
+
+### PSB2 scoring protocol: official criteria and published reference results
+
+The PSB2 paper recommends 200 training examples and 2,000 unseen test examples per problem, and a fixed program-execution budget of 60 million program executions per synthesis run. A run is a success only when the synthesized program passes **every training case and every test case**. The paper recommends success rate over 100 independent synthesis runs as the primary metric; training fitness alone is not a successful solution. The reference PushGP setup used a population of 1,000 and 300 generations, allocating the 60 million execution budget across training cases and individuals. Different systems may allocate the same budget differently, but must report the actual budget and ensure a fair comparison.
+
+Published PushGP results for the eight predeclared tasks (successes out of 100 runs):
+
+| Task | PushGP successful runs | Generalization rate among training-perfect programs |
+|---|---:|---:|
+| GCD | 8 | 0.67 |
+| Fizz Buzz | 25 | 0.96 |
+| Camel Case | 1 | 1.00 |
+| Find Pair | 4 | 1.00 |
+| Indices of Substring | 0 | — |
+| Leaders | 0 | — |
+| Mastermind | 0 | — |
+| Bowling | 0 | — |
+
+These are useful historical reference points from the published paper, not results from a current rerun on the same hardware or necessarily identical dataset sampling. They should not be treated as a matched baseline until Clojush/PushGP is run under a pinned environment and identical task splits/budget. Clojush's PSB2 implementation is available at the `psb2-v1.0` release; the source project declares EPL-1.0. Dataset terms remain a separate licensing question.
+
+The current evaluator now uses exact output equality for integer, string, vector, and float outputs. No arbitrary floating-point tolerance is silently applied. If a task's official reference semantics require a tolerance, it must be justified from the official implementation and frozen in the task manifest before evaluating candidates.
+
 ### Compatibility audit: current NRA prototype versus PSB2
 
 This is an explicit blocker discovered during adapter integration. The current `program_induction.py` synthesizer accepts only `Sequence[int] -> Sequence[int]` examples and enumerates compositions of nine list operators: reverse, sort, rotate-left, add-one, add-two, negate, keep-even, keep-odd, and unique. It does not implement scalar inputs, strings, floats, booleans, multiple inputs, multiple outputs, or general control flow. The current affine primitive learner is also limited to exact elementwise affine sequence maps. Therefore **the existing learner cannot directly solve any of the eight predeclared PSB2 tasks as specified**; some tasks have compatible-looking substructures, but no task should be counted as solved until the exact input/output contract and full test split are supported.
