@@ -1,11 +1,15 @@
-"""Compare active query selection with fixed-order version-space queries."""
+"""Compare program-uniform and behavior-normalized version-space query policies.
+
+Probe inputs are generated independently from train, query, and held-out sets.
+Finite signatures are observational partitions only, never global equivalence proofs.
+"""
 from __future__ import annotations
 
 import argparse
 import json
 import random
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 from research.nra_event.active_version_space import synthesize_by_version_space_queries
 from research.nra_event.program_induction import OPERATORS, execute
@@ -21,81 +25,79 @@ def _inputs(rng: random.Random, count: int) -> list[tuple[int, ...]]:
 
 
 def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 2,
-        query_pool_size: int = 40, heldout_size: int = 100, max_depth: int = 2):
+        query_pool_size: int = 40, heldout_size: int = 100, max_depth: int = 2,
+        signature_probe_size: int = 16):
     rng = random.Random(seed)
     names = tuple(OPERATORS)
-    active_queries, fixed_queries = [], []
-    active_exact, fixed_exact = 0, 0
-    active_resolved, fixed_resolved = 0, 0
-    active_remaining, fixed_remaining = [], []
-    active_elapsed, fixed_elapsed = [], []
-    active_examined, fixed_examined = [], []
+    policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
+    records = {name: {
+        "queries": [], "resolved": 0, "exact": 0, "remaining": [],
+        "elapsed": [], "examined": [], "signature_evaluations": [],
+    } for name in policies}
+
     for _ in range(tasks):
         hidden = (rng.choice(names),)
-        samples = _inputs(rng, train_examples + query_pool_size + heldout_size)
-        train = [(x, execute(hidden, x)) for x in samples[:train_examples]]
-        query_pool = samples[train_examples:train_examples + query_pool_size]
-        heldout = [(x, execute(hidden, x)) for x in samples[train_examples + query_pool_size:]]
+        # Disjoint generated sets prevent train/query/probe/held-out leakage.
+        train_x = _inputs(rng, train_examples)
+        query_x = _inputs(rng, query_pool_size)
+        probes = _inputs(rng, signature_probe_size)
+        heldout_x = _inputs(rng, heldout_size)
+        train = [(x, execute(hidden, x)) for x in train_x]
+        heldout = [(x, execute(hidden, x)) for x in heldout_x]
         oracle = lambda x, program=hidden: execute(program, x)
 
-        active = synthesize_by_version_space_queries(
-            train, query_pool, oracle, max_depth=max_depth,
-            max_queries=query_pool_size, strategy="active",
+        for policy in policies:
+            kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
+            result = synthesize_by_version_space_queries(
+                train, query_x, oracle, max_depth=max_depth,
+                max_queries=query_pool_size, strategy=policy, **kwargs,
+            )
+            row = records[policy]
+            row["queries"].append(result.oracle_queries)
+            row["resolved"] += int(result.resolved_on_query_pool)
+            row["exact"] += int(
+                result.program is not None
+                and all(execute(result.program, x) == y for x, y in heldout)
+            )
+            row["remaining"].append(result.remaining_candidates)
+            row["elapsed"].append(result.elapsed_ms)
+            row["examined"].append(result.programs_examined)
+            row["signature_evaluations"].append(result.signature_evaluations)
+
+    summary = {}
+    for policy, row in records.items():
+        summary[policy] = {
+            "mean_oracle_queries": mean(row["queries"]),
+            "median_oracle_queries": median(row["queries"]),
+            "resolved_tasks_on_finite_query_pool": row["resolved"],
+            "heldout_exact_tasks": row["exact"],
+            "mean_remaining_candidates": mean(row["remaining"]),
+            "mean_elapsed_ms_per_task": mean(row["elapsed"]),
+            "total_elapsed_ms": sum(row["elapsed"]),
+            "mean_programs_examined_per_task": mean(row["examined"]),
+            "total_programs_examined": sum(row["examined"]),
+            "total_signature_evaluations": sum(row["signature_evaluations"]),
+            "per_task_oracle_queries": row["queries"],
+        }
+
+    baseline = summary["active"]["mean_oracle_queries"]
+    for policy, row in summary.items():
+        row["query_reduction_vs_program_uniform"] = (
+            (baseline - row["mean_oracle_queries"]) / baseline if baseline else 0.0
         )
-        fixed = synthesize_by_version_space_queries(
-            train, query_pool, oracle, max_depth=max_depth,
-            max_queries=query_pool_size, strategy="fixed",
-        )
-        active_queries.append(active.oracle_queries)
-        fixed_queries.append(fixed.oracle_queries)
-        active_resolved += int(active.resolved_on_query_pool)
-        fixed_resolved += int(fixed.resolved_on_query_pool)
-        active_remaining.append(active.remaining_candidates)
-        fixed_remaining.append(fixed.remaining_candidates)
-        active_elapsed.append(active.elapsed_ms)
-        fixed_elapsed.append(fixed.elapsed_ms)
-        active_examined.append(active.programs_examined)
-        fixed_examined.append(fixed.programs_examined)
-        active_exact += int(active.program is not None and all(execute(active.program, x) == y for x, y in heldout))
-        fixed_exact += int(fixed.program is not None and all(execute(fixed.program, x) == y for x, y in heldout))
 
     return {
-        "seed": seed,
-        "tasks": tasks,
+        "seed": seed, "tasks": tasks,
         "training_examples_per_task": train_examples,
         "query_pool_size": query_pool_size,
+        "independent_signature_probe_size": signature_probe_size,
         "heldout_examples_per_task": heldout_size,
-        "operator_count": len(names),
-        "max_program_depth": max_depth,
-        "active": {
-            "mean_oracle_queries": mean(active_queries),
-            "median_oracle_queries": sorted(active_queries)[len(active_queries) // 2],
-            "resolved_tasks_on_finite_query_pool": active_resolved,
-            "heldout_exact_tasks": active_exact,
-            "mean_remaining_candidates": mean(active_remaining),
-            "mean_elapsed_ms_per_task": mean(active_elapsed),
-            "total_elapsed_ms": sum(active_elapsed),
-            "mean_programs_examined_per_task": mean(active_examined),
-            "total_programs_examined": sum(active_examined),
-            "per_task_oracle_queries": active_queries,
-        },
-        "fixed_order": {
-            "mean_oracle_queries": mean(fixed_queries),
-            "median_oracle_queries": sorted(fixed_queries)[len(fixed_queries) // 2],
-            "resolved_tasks_on_finite_query_pool": fixed_resolved,
-            "heldout_exact_tasks": fixed_exact,
-            "mean_remaining_candidates": mean(fixed_remaining),
-            "mean_elapsed_ms_per_task": mean(fixed_elapsed),
-            "total_elapsed_ms": sum(fixed_elapsed),
-            "mean_programs_examined_per_task": mean(fixed_examined),
-            "total_programs_examined": sum(fixed_examined),
-            "per_task_oracle_queries": fixed_queries,
-        },
-        "active_query_reduction_fraction": (mean(fixed_queries) - mean(active_queries)) / mean(fixed_queries) if mean(fixed_queries) else 0.0,
+        "operator_count": len(names), "max_program_depth": max_depth,
+        "policies": summary,
         "warning": (
-            "Synthetic one-operator tasks in a known nine-operator DSL. "
-            "Finite-pool resolution is not formal verification; this does not "
-            "test open-ended primitive invention or establish general superiority."
+            "Synthetic one-operator targets in a known DSL. Probe signatures are "
+            "finite observational equivalence only. This does not test open-ended "
+            "primitive invention, composed targets, or establish general superiority."
         ),
     }
 
@@ -108,12 +110,14 @@ if __name__ == "__main__":
     parser.add_argument("--query-pool-size", type=int, default=40)
     parser.add_argument("--heldout-size", type=int, default=100)
     parser.add_argument("--max-depth", type=int, default=2)
+    parser.add_argument("--signature-probe-size", type=int, default=16)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result = run(args.seed, args.tasks, args.train_examples,
-                 args.query_pool_size, args.heldout_size, args.max_depth)
+                 args.query_pool_size, args.heldout_size, args.max_depth,
+                 args.signature_probe_size)
     rendered = json.dumps(result, indent=2)
     print(rendered)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered, encoding="utf-8")
+        args.output.write_text(rendered + "\\n", encoding="utf-8")
