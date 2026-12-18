@@ -8,6 +8,7 @@ on:
       - "research/nra_event/active_version_space.py"
       - "research/nra_event/benchmark_active_version_space.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
+      - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
       - ".github/workflows/nra-version-space.yml"
   pull_request:
     paths:
@@ -59,6 +60,22 @@ jobs:
           python -m research.nra_event.aggregate_version_space_runs \
             /tmp/nra-version-space/depth3-*.json \
             --output /tmp/nra-version-space/aggregate-depth3.json
+      - name: Run ten-seed redundant-grammar controls
+        shell: bash
+        run: |
+          for aliases in 0 3 9; do
+            for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+              python -m research.nra_event.benchmark_active_version_space \
+                --seed "$seed" --tasks 10 --train-examples 4 \
+                --query-pool-size 25 --heldout-size 50 \
+                --max-depth 2 --target-depth 2 --signature-probe-size 16 \
+                --redundant-aliases "$aliases" \
+                --output "/tmp/nra-version-space/aliases-$aliases-$seed.json"
+            done
+            python -m research.nra_event.aggregate_version_space_runs \
+              /tmp/nra-version-space/aliases-$aliases-*.json \
+              --output "/tmp/nra-version-space/aggregate-aliases-$aliases.json"
+          done
       - name: Upload multi-seed composition results
         uses: actions/upload-artifact@v4
         with:
