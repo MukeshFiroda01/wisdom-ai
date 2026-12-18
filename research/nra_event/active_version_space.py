@@ -96,22 +96,28 @@ def _enumerate_version_space_prefix_shared(
     operator_applications = 0
     cache: dict[int, tuple[int, ...]] = {}
 
-    def state_for(prefix: Program, example_index: int) -> tuple[int, ...]:
+    def state_for_code(code: int, depth: int, example_index: int) -> tuple[int, ...]:
         nonlocal operator_applications
-        code = 0
-        for name in prefix:
-            code = code * base + name_ids[name]
-        key = depth_offsets[len(prefix)] + code * example_count + example_index
+        key = depth_offsets[depth] + code * example_count + example_index
         if key in cache:
             return cache[key]
-        if not prefix:
+        if depth == 0:
             state = tuple(examples[example_index][0])
         else:
-            parent = prefix[:-1]
-            state = tuple(library[prefix[-1]](state_for(parent, example_index)))
+            parent_code, operator_id = divmod(code, base)
+            operator_name = names[operator_id]
+            state = tuple(
+                library[operator_name](state_for_code(parent_code, depth - 1, example_index))
+            )
             operator_applications += 1
         cache[key] = state
         return state
+
+    def state_for(prefix: Program, example_index: int) -> tuple[int, ...]:
+        code = 0
+        for name in prefix:
+            code = code * base + name_ids[name]
+        return state_for_code(code, len(prefix), example_index)
 
     if all(x == y for x, y in examples):
         candidates.append(())
