@@ -30,23 +30,31 @@ class ActiveVersionSpaceResult:
     programs_examined: int
     elapsed_ms: float
     signature_evaluations: int = 0
+    program_evaluations: int = 0
 
 
 def _enumerate_version_space(
     examples: Sequence[tuple[tuple[int, ...], tuple[int, ...]]],
     max_depth: int,
-) -> tuple[list[Program], int]:
+) -> tuple[list[Program], int, int]:
     names = tuple(OPERATORS)
     candidates: list[Program] = []
     examined = 0
+    evaluations = 0
     if all(x == y for x, y in examples):
         candidates.append(())
     for depth in range(1, max_depth + 1):
         for candidate in product(names, repeat=depth):
             examined += 1
-            if all(execute(candidate, x) == y for x, y in examples):
+            matches = True
+            for x, y in examples:
+                evaluations += 1
+                if execute(candidate, x) != y:
+                    matches = False
+                    break
+            if matches:
                 candidates.append(candidate)
-    return candidates, examined
+    return candidates, examined, evaluations
 
 
 def _description_length(program: Program) -> int:
@@ -100,7 +108,7 @@ def synthesize_by_version_space_queries(
         raise ValueError("query pool must contain an input not present in examples")
 
     started = perf_counter()
-    candidates, examined = _enumerate_version_space(normalized, max_depth)
+    candidates, examined, program_evaluations = _enumerate_version_space(normalized, max_depth)
     initial_count = len(candidates)
     queried: list[tuple[int, ...]] = []
     history = [len(candidates)]
@@ -121,10 +129,12 @@ def synthesize_by_version_space_queries(
             )
 
     while candidates and remaining and len(queried) < max_queries:
-        discriminating = [
-            x for x in remaining
-            if len({execute(program, x) for program in candidates}) > 1
-        ]
+        discriminating = []
+        for x in remaining:
+            outputs = [execute(program, x) for program in candidates]
+            program_evaluations += len(candidates)
+            if len(set(outputs)) > 1:
+                discriminating.append(x)
         if not discriminating:
             break
         if strategy in ("active", "fixed"):
