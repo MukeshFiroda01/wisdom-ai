@@ -194,3 +194,37 @@ def test_behavior_normalized_probes_must_be_disjoint_from_training_and_query():
             strategy="mdl_behavior",
             signature_inputs=[x_query],
         )
+
+
+def test_seed_aggregator_reports_confidence_interval_across_seeds(tmp_path):
+    import json
+    from research.nra_event.aggregate_version_space_runs import aggregate
+
+    docs = []
+    for seed, query_mean in [(1, 2.0), (2, 4.0), (3, 3.0)]:
+        docs.append({
+            "seed": seed,
+            "tasks": 10,
+            "target_composition_depth": 2,
+            "policies": {
+                "active": {
+                    "mean_oracle_queries": query_mean,
+                    "heldout_exact_tasks": 9,
+                    "mean_program_evaluations_per_task": 100.0 + seed,
+                    "mean_elapsed_ms_per_task": 1.0,
+                    "total_heldout_evaluations": 10,
+                    "total_measured_candidate_and_heldout_evaluations": 1000,
+                    "resolved_tasks_on_finite_query_pool": 10,
+                }
+            },
+        })
+    paths = []
+    for index, doc in enumerate(docs):
+        path = tmp_path / f"seed-{index}.json"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        paths.append(path)
+    result = aggregate(paths)
+    stats = result["policies"]["active"]["mean_oracle_queries_per_task"]
+    assert stats["mean"] == 3.0
+    assert stats["ci95_low"] < 3.0 < stats["ci95_high"]
+    assert result["seed_count"] == 3
