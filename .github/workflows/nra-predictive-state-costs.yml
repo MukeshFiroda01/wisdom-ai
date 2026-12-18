@@ -19,7 +19,7 @@ on:
       - ".github/workflows/nra-predictive-state-costs.yml"
 
 concurrency:
-  group: nra-predictive-state-costs-${{ github.ref }}
+  group: nra-predictive-state-costs-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
