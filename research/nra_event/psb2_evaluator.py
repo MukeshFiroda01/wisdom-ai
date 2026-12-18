@@ -116,7 +116,7 @@ def validate_psb2_example(problem: str, row: Mapping[str, Any]) -> None:
             raise ValueError(f"{problem}: {key} violates output type {kind}")
 
 
-def _equal(actual: Any, expected: Any, *, float_tolerance: bool) -> bool:
+def _equal(actual: Any, expected: Any) -> bool:
     if isinstance(expected, bool):
         return isinstance(actual, bool) and actual is expected
     if isinstance(expected, int):
@@ -131,7 +131,7 @@ def _equal(actual: Any, expected: Any, *, float_tolerance: bool) -> bool:
         return (
             isinstance(actual, (list, tuple))
             and len(actual) == len(expected)
-            and all(_equal(a, e, float_tolerance=float_tolerance) for a, e in zip(actual, expected))
+            and all(_equal(a, e) for a, e in zip(actual, expected))
         )
     if isinstance(expected, dict):
         return (
@@ -177,7 +177,7 @@ def evaluate_psb2_candidate(
         case_started = time.perf_counter()
         try:
             actual = solve(*args)
-            matches = _equal(actual, expected, float_tolerance=float_tolerance)
+            matches = _equal(actual, expected)
         except Exception:
             failed += 1
             matches = False
