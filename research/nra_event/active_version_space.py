@@ -121,6 +121,7 @@ def synthesize_by_version_space_queries(
         for program in candidates:
             signature = tuple(execute(program, x) for x in probes)
             signature_evaluations += len(probes)
+            program_evaluations += len(probes)
             signatures.setdefault(signature, []).append(program)
         for signature, programs in signatures.items():
             class_weights[signature] = (
@@ -139,6 +140,7 @@ def synthesize_by_version_space_queries(
             break
         if strategy in ("active", "fixed"):
             if strategy == "active":
+                program_evaluations += len(discriminating) * len(candidates)
                 selected = min(discriminating, key=lambda x: (_partition_score(candidates, x), remaining.index(x)))
             else:
                 selected = discriminating[0]
@@ -158,18 +160,25 @@ def synthesize_by_version_space_queries(
                         buckets[output] = buckets.get(output, 0.0) + mass
                 return sum(weight * weight for weight in buckets.values())
 
+            program_evaluations += len(discriminating) * len(candidates)
             selected = min(discriminating, key=lambda x: (weighted_score(x), remaining.index(x)))
 
         expected = tuple(oracle(selected))
         queried.append(selected)
         remaining.remove(selected)
-        candidates = [p for p in candidates if execute(p, selected) == expected]
+        filtered = []
+        for program in candidates:
+            program_evaluations += 1
+            if execute(program, selected) == expected:
+                filtered.append(program)
+        candidates = filtered
         history.append(len(candidates))
         if strategy in ("behavior_uniform", "mdl_behavior"):
             surviving: dict[tuple[tuple[int, ...], ...], list[Program]] = {}
             for program in candidates:
                 signature = tuple(execute(program, probe) for probe in probes)
                 signature_evaluations += len(probes)
+                program_evaluations += len(probes)
                 surviving.setdefault(signature, []).append(program)
             signatures = surviving
             class_weights = {
@@ -180,9 +189,14 @@ def synthesize_by_version_space_queries(
                 for signature, members in signatures.items()
             }
 
-    resolved = bool(candidates) and all(
-        len({execute(program, x) for program in candidates}) <= 1 for x in pool
-    )
+    resolved = bool(candidates)
+    if candidates:
+        for x in pool:
+            outputs = [execute(program, x) for program in candidates]
+            program_evaluations += len(candidates)
+            if len(set(outputs)) > 1:
+                resolved = False
+                break
     chosen = min(candidates, key=lambda p: (len(p), p)) if candidates else None
     return ActiveVersionSpaceResult(
         program=chosen,
@@ -195,4 +209,5 @@ def synthesize_by_version_space_queries(
         programs_examined=examined,
         elapsed_ms=(perf_counter() - started) * 1000,
         signature_evaluations=signature_evaluations,
+        program_evaluations=program_evaluations,
     )
