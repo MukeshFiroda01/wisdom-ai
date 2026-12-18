@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+from time import perf_counter, process_time
 from pathlib import Path
 from statistics import mean, median
 
@@ -50,7 +51,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
-        "elapsed": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [],
+        "elapsed": [], "end_to_end_wall": [], "end_to_end_cpu": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [],
     } for name in policies}
 
     for _ in range(tasks):
@@ -68,6 +69,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
 
         for policy in policies:
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
+            wall_started = perf_counter()
+            cpu_started = process_time()
             result = synthesize_by_version_space_queries(
                 train, query_x, oracle, max_depth=max_depth,
                 max_queries=query_pool_size, strategy=policy,
@@ -86,6 +89,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
                         break
             row["exact"] += int(heldout_exact)
             row["heldout_evaluations"].append(heldout_evaluations)
+            row["end_to_end_wall"].append((perf_counter() - wall_started) * 1000.0)
+            row["end_to_end_cpu"].append((process_time() - cpu_started) * 1000.0)
             row["remaining"].append(result.remaining_candidates)
             row["elapsed"].append(result.elapsed_ms)
             row["examined"].append(result.programs_examined)
@@ -100,8 +105,12 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             "resolved_tasks_on_finite_query_pool": row["resolved"],
             "heldout_exact_tasks": row["exact"],
             "mean_remaining_candidates": mean(row["remaining"]),
-            "mean_elapsed_ms_per_task": mean(row["elapsed"]),
-            "total_elapsed_ms": sum(row["elapsed"]),
+            "mean_synthesis_elapsed_ms_per_task": mean(row["elapsed"]),
+            "total_synthesis_elapsed_ms": sum(row["elapsed"]),
+            "mean_end_to_end_wall_ms_per_task": mean(row["end_to_end_wall"]),
+            "total_end_to_end_wall_ms": sum(row["end_to_end_wall"]),
+            "mean_end_to_end_cpu_ms_per_task": mean(row["end_to_end_cpu"]),
+            "total_end_to_end_cpu_ms": sum(row["end_to_end_cpu"]),
             "mean_programs_examined_per_task": mean(row["examined"]),
             "total_programs_examined": sum(row["examined"]),
             "total_signature_evaluations": sum(row["signature_evaluations"]),
