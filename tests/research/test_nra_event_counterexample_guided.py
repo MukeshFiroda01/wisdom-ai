@@ -163,6 +163,8 @@ def test_composed_version_space_benchmark_smoke_reports_depth_and_disjoint_split
         heldout_size=8, max_depth=2, signature_probe_size=4, target_depth=2,
     )
     assert result["target_composition_depth"] == 2
+    assert all(row["mean_end_to_end_wall_ms_per_task"] > 0 for row in result["policies"].values())
+    assert all(row["mean_end_to_end_cpu_ms_per_task"] > 0 for row in result["policies"].values())
     assert result["policies"].keys() == {
         "active", "fixed", "behavior_uniform", "mdl_behavior"
     }
@@ -211,7 +213,9 @@ def test_seed_aggregator_reports_confidence_interval_across_seeds(tmp_path):
                     "mean_oracle_queries": query_mean,
                     "heldout_exact_tasks": 9,
                     "mean_program_evaluations_per_task": 100.0 + seed,
-                    "mean_elapsed_ms_per_task": 1.0,
+                    "mean_synthesis_elapsed_ms_per_task": 1.0,
+                    "mean_end_to_end_wall_ms_per_task": 1.5,
+                    "mean_end_to_end_cpu_ms_per_task": 1.2,
                     "total_heldout_evaluations": 10,
                     "total_measured_candidate_and_heldout_evaluations": 1000,
                     "resolved_tasks_on_finite_query_pool": 10,
