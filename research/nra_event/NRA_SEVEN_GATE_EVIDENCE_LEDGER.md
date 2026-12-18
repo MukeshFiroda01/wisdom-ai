@@ -174,3 +174,19 @@ Interpretation:
 - The benchmark uses a known synthetic DSL and tracemalloc, not process RSS or energy. It does not establish G5: it is a narrow component-level result, and total end-to-end cost plus memory/energy and reuse accounting remain incomplete.
 
 Source artifact: GitHub Actions run 50376149767, artifact 17264305832, file `prefix-sharing.json`. This section is an addition to the ledger; it does not change the overall 0/7 acceptance status.
+
+
+## New verification: predictive-state full-cost benchmark
+
+The ten-seed isolated-process benchmark completed successfully on revision `9bd5e1cf183266e059160e7101a8b96b245d162a`. Report: `PREDICTIVE_STATE_FULL_COST_RESULTS.md`; workflow run 50381672969; artifact 17264396485.
+
+- All methods produced the same trajectory to floating-point precision (RMSE approximately 2e-15).
+- Full-prefix replay: 13.999 ms mean inference wall time, 7,260 transition evaluations.
+- Ordinary incremental update: 0.2955 ms, 120 evaluations.
+- Prefix memoization: 0.3388 ms, 120 evaluations.
+- Incremental vs replay relative wall saving: 97.87% (paired 95% CI 97.71–98.04%). This is an expected advantage over deliberately quadratic replay, not evidence of NRA novelty.
+- Memoization is 0.0433 ms slower than incremental (paired 95% CI 0.0384–0.0482 ms) and has 50,824 bytes peak Python allocation versus 8,632 bytes for incremental.
+- All methods return the same 7,680-byte trajectory. The memoization implementation's temporary prefix cache is not retained by the returned object; its overhead is captured in peak allocation/RSS.
+- Process peak RSS includes interpreter/import baseline and differs only modestly in this test. Reuse break-even values are amortization estimates, not separately timed repeated batches.
+
+Decision: this result supports ordinary incremental state maintenance and rejects memoization as the preferred implementation for this tested workload. It does not pass G5 or any other gate. Synthetic diagonal affine dynamics, no energy meter, no real-domain transfer, and no deployment/maintenance accounting remain limitations.
