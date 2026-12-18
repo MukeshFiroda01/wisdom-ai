@@ -199,7 +199,7 @@ def synthesize_by_version_space_queries(
             class_weights = {
                 signature: (
                     1.0 if strategy == "behavior_uniform"
-                    else sum(2.0 ** (-_description_length(program)) for program in members)
+                    else sum(2.0 ** (-_description_length(program, library)) for program in members)
                 )
                 for signature, members in signatures.items()
             }
