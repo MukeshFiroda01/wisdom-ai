@@ -41,6 +41,7 @@ def run(
     calibration_sizes: list[int] | None = None,
     noise: float = 0.2,
     z_threshold: float = 1.645,
+    empirical_blocks: int = 200,
 ) -> dict:
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("seeds must be nonempty and unique")
@@ -49,6 +50,8 @@ def run(
     sizes = calibration_sizes or [10, 20, 50, 100]
     if any(n < 2 for n in sizes):
         raise ValueError("calibration sizes must be at least 2")
+    if empirical_blocks < 20:
+        raise ValueError("empirical_blocks must be at least 20")
 
     conditions = (
         ("stable", 0.0, False),
@@ -59,6 +62,7 @@ def run(
     for n_cal in sizes:
         for condition, calibration_corr, target_drift in conditions:
             detected = false_alarms = misses = accepted = 0
+            empirical_detected = empirical_false_alarms = empirical_misses = 0
             calibration_mses = []
             for seed in seeds:
                 rng = np.random.default_rng(seed)
@@ -80,7 +84,17 @@ def run(
                     # Correct the in-sample residual variance's downward bias.
                     train_variance = train_mse * train_examples / residual_dof
                     relative_se = sqrt(2.0 / n_cal + 2.0 / residual_dof)
-                    threshold = train_variance * (1.0 + z_threshold * relative_se)
+                    gaussian_threshold = train_variance * (1.0 + z_threshold * relative_se)
+
+                    # Independent in-distribution reference blocks; monitoring
+                    # examples are not used to set this empirical threshold.
+                    reference_mses = []
+                    for _ in range(empirical_blocks):
+                        ref_x = _features(rng, n_cal, 0.0)
+                        ref_y = _target(ref_x, noise, rng)
+                        ref_pred = np.asarray([model.apply(x)[0] for x in ref_x])
+                        reference_mses.append(float(np.mean((ref_pred - ref_y) ** 2)))
+                    empirical_threshold = float(np.quantile(reference_mses, 0.95))
 
                     cal_x = _features(rng, n_cal, calibration_corr)
                     if target_drift:
@@ -91,16 +105,21 @@ def run(
                         cal_y = _target(cal_x, noise, rng)
                     cal_pred = np.asarray([model.apply(x)[0] for x in cal_x])
                     cal_mse = float(np.mean((cal_pred - cal_y) ** 2))
-                    alarm = cal_mse > threshold
+                    alarm = cal_mse > gaussian_threshold
+                    empirical_alarm = cal_mse > empirical_threshold
                     accepted += 1
+                    empirical_detected += int(empirical_alarm)
                     detected += int(alarm)
                     calibration_mses.append(cal_mse)
                     if not target_drift:
                         false_alarms += int(alarm)
+                        empirical_false_alarms += int(empirical_alarm)
                     else:
                         misses += int(not alarm)
+                        empirical_misses += int(not empirical_alarm)
 
             rows.append({
+                "detector": "gaussian_variance_approximation",
                 "condition": condition,
                 "calibration_size": n_cal,
                 "tasks": accepted,
@@ -118,18 +137,41 @@ def run(
                 "mean_calibration_mse": mean(calibration_mses) if calibration_mses else None,
                 "threshold_z": z_threshold,
             })
+            rows.append({
+                "detector": "independent_empirical_95th_percentile",
+                "condition": condition,
+                "calibration_size": n_cal,
+                "tasks": accepted,
+                "alarms": empirical_detected,
+                "alarm_rate": empirical_detected / accepted if accepted else None,
+                "wilson_95": _wilson(empirical_detected, accepted),
+                "false_alarms": empirical_false_alarms,
+                "false_alarm_rate": (
+                    empirical_false_alarms / accepted
+                    if accepted and not target_drift else None
+                ),
+                "detection_rate": (
+                    empirical_detected / accepted
+                    if accepted and target_drift else None
+                ),
+                "misses": empirical_misses,
+                "mean_calibration_mse": mean(calibration_mses) if calibration_mses else None,
+                "reference_blocks": empirical_blocks,
+                "reference_quantile": 0.95,
+            })
     return {
         "seeds": seeds,
         "tasks_per_seed": tasks_per_seed,
         "train_examples": train_examples,
         "noise_std": noise,
         "calibration_sizes": sizes,
-        "method": "One-sided residual-MSE alarm using training residual variance and a Gaussian variance approximation.",
+        "methods": ["Gaussian variance approximation", "independent empirical 95th-percentile reference-block threshold"],
+        "empirical_reference_blocks": empirical_blocks,
         "results": rows,
         "limitations": [
             "Synthetic linear mechanisms only.",
             "Uses labelled post-training calibration examples; no zero-shot drift detection.",
-            "Gaussian variance approximation; finite-sample false-alarm calibration needs validation.",
+            "Empirical threshold depends on reference blocks representing the no-drift distribution.",
             "Does not adapt or repair the model after detecting drift.",
             "Conventional residual monitoring, not a novel NRA method.",
         ],
@@ -143,9 +185,10 @@ if __name__ == "__main__":
     parser.add_argument("--train-examples", type=int, default=180)
     parser.add_argument("--calibration-sizes", type=int, nargs="+", default=[10, 20, 50, 100])
     parser.add_argument("--noise", type=float, default=0.2)
+    parser.add_argument("--empirical-blocks", type=int, default=200)
     parser.add_argument("--output")
     args = parser.parse_args()
-    result = run(args.seeds, args.tasks, args.train_examples, args.calibration_sizes, args.noise)
+    result = run(args.seeds, args.tasks, args.train_examples, args.calibration_sizes, args.noise, empirical_blocks=args.empirical_blocks)
     rendered = json.dumps(result, indent=2)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as handle:
