@@ -8,7 +8,7 @@ from research.nra_event.psb2_evaluator import evaluate_psb2_candidate
 def test_evaluator_handles_ordered_inputs_and_exact_scalar_outputs() -> None:
     rows = [
         {"input2": 3, "input1": 2, "output1": 5},
-        {"input1": 10, "input2": -4, "output1": 6},
+        {"input1": 10, "input2": 4, "output1": 14},
     ]
     result = evaluate_psb2_candidate("gcd", lambda a, b: a + b, rows)
     assert result.total == 2
@@ -21,7 +21,7 @@ def test_evaluator_handles_ordered_inputs_and_exact_scalar_outputs() -> None:
 
 def test_evaluator_handles_multiple_outputs_and_float_tolerance() -> None:
     mastermind_rows = [
-        {"input1": "ABCD", "input2": "ABDC", "output1": 2, "output2": 2}
+        {"input1": "BRWY", "input2": "BWRY", "output1": 2, "output2": 2}
     ]
     result = evaluate_psb2_candidate(
         "mastermind", lambda code, guess: (2, 2), mastermind_rows
@@ -32,7 +32,7 @@ def test_evaluator_handles_multiple_outputs_and_float_tolerance() -> None:
         {"input1": 6, "input2": 3, "output1": 0.5}
     ]
     float_result = evaluate_psb2_candidate(
-        "bouncing-balls", lambda _a, _b: 0.5000000001, float_rows
+        "dice-game", lambda _a, _b: 0.5000000001, float_rows
     )
     assert float_result.correct == 1
 
@@ -59,3 +59,9 @@ def test_evaluator_rejects_non_contiguous_fields() -> None:
     rows = [{"input1": 1, "input3": 3, "output1": 4}]
     with pytest.raises(ValueError, match="contiguous"):
         evaluate_psb2_candidate("gcd", lambda *_: 4, rows)
+
+
+def test_evaluator_rejects_rows_outside_official_task_ranges() -> None:
+    rows = [{"input1": 0, "input2": 3, "output1": 3}]
+    with pytest.raises(ValueError, match="input type/range"):
+        evaluate_psb2_candidate("gcd", lambda a, b: a + b, rows)
