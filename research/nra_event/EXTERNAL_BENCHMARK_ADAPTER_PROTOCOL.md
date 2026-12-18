@@ -80,6 +80,28 @@ The PSB2 paper defines the task semantics and input/output types; consult the re
 
 For the first implementation smoke test, use one small problem (for example `gcd`) and a tiny local fixture. Do not download or evaluate the full task pool until the adapter's split integrity, reference semantics, license status, and baseline harness are checked. The eight-task list is a first wave, not a substitute for reporting full-suite coverage later.
 
+
+### Compatibility audit: current NRA prototype versus PSB2
+
+This is an explicit blocker discovered during adapter integration. The current `program_induction.py` synthesizer accepts only `Sequence[int] -> Sequence[int]` examples and enumerates compositions of nine list operators: reverse, sort, rotate-left, add-one, add-two, negate, keep-even, keep-odd, and unique. It does not implement scalar inputs, strings, floats, booleans, multiple inputs, multiple outputs, or general control flow. The current affine primitive learner is also limited to exact elementwise affine sequence maps. Therefore **the existing learner cannot directly solve any of the eight predeclared PSB2 tasks as specified**; some tasks have compatible-looking substructures, but no task should be counted as solved until the exact input/output contract and full test split are supported.
+
+| Predeclared task | Official PSB2 input → output type | Missing capability in current prototype |
+|---|---|---|
+| GCD | two integers → integer | scalar arguments, integer control/Euclidean iteration |
+| Fizz Buzz | integer → string | scalar input, divisibility branches, string outputs |
+| Camel Case | string → string | string tokenization, case transformation, string assembly |
+| Indices of Substring | two strings → integer vector | multiple inputs, string search, overlapping-match semantics |
+| Leaders | integer vector → integer vector | right-to-left scan and comparison against suffix maximum |
+| Find Pair | integer vector + target integer → two integers | heterogeneous arguments, pair search, multiple scalar outputs |
+| Mastermind | two four-character strings → two integers | character/multiset counting and multiple outputs |
+| Bowling | roll-card string → integer | string parsing and stateful frame-scoring control flow |
+
+Source: Helmuth and Kelly, *PSB2: The Second Program Synthesis Benchmark Suite*, GECCO 2021, Table 1 and task descriptions, DOI 10.1145/3449639.3459285. The paper explicitly identifies integers, floats, Booleans, characters, strings, integer vectors, and float vectors across the suite, and notes multiple-output problems.
+
+**Implementation decision:** do not extend the nine-operator DSL with eight task-specific hard-coded solvers and then call that generalization. The next research implementation must define a typed, compositional instruction language and a common interpreter, with explicit signatures and resource accounting. Keep the task-specific reference implementations only as evaluation oracles. Compare against at least (a) direct task-specific reference algorithms as an upper bound, (b) a conventional typed enumerative/grammar-guided synthesis baseline over the same grammar and budget, and (c) the published PushGP results as historical context—not as a directly comparable rerun. Report unsupported tasks and timeouts as failures/coverage, not exclusions.
+
+A minimal first vertical slice should use the `gcd` task because its contract is small and its conventional algorithm is clear. It must still be learned from examples through the frozen typed grammar, not injected as a special-case GCD implementation. Only after that vertical slice works should the harness expand to the remaining seven tasks.
+
 ### B. SyGuS
 
 Select benchmark instances before tuning, spanning at least two theory/grammar categories (for example, linear integer arithmetic and bit-vectors, if supported by the candidate system).
