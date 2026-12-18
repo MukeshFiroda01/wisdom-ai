@@ -170,3 +170,27 @@ def test_composed_version_space_benchmark_smoke_reports_depth_and_disjoint_split
         result["policies"][name]["heldout_exact_tasks"] <= 2
         for name in result["policies"]
     )
+
+
+def test_behavior_normalized_probes_must_be_disjoint_from_training_and_query():
+    import pytest
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    x_train = (1, 2, 3)
+    x_query = (4, 5, 6)
+    with pytest.raises(ValueError, match="disjoint"):
+        synthesize_by_version_space_queries(
+            [(x_train, x_train[::-1])],
+            [x_query],
+            lambda x: tuple(reversed(x)),
+            strategy="behavior_uniform",
+            signature_inputs=[x_train],
+        )
+    with pytest.raises(ValueError, match="disjoint"):
+        synthesize_by_version_space_queries(
+            [(x_train, x_train[::-1])],
+            [x_query],
+            lambda x: tuple(reversed(x)),
+            strategy="mdl_behavior",
+            signature_inputs=[x_query],
+        )
