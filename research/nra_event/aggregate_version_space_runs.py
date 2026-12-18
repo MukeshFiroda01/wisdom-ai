@@ -27,6 +27,9 @@ def aggregate(paths: list[Path]) -> dict:
     docs = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(paths)]
     if not docs:
         raise ValueError("no per-seed benchmark files found")
+    alias_counts = {doc.get("redundant_aliases", 0) for doc in docs}
+    if len(alias_counts) != 1:
+        raise ValueError("cannot aggregate different redundant-alias conditions")
     policies = tuple(docs[0]["policies"])
     if any(tuple(doc["policies"]) != policies for doc in docs):
         raise ValueError("policy sets differ between seed files")
@@ -56,6 +59,7 @@ def aggregate(paths: list[Path]) -> dict:
         "seed_count": len(docs),
         "seeds": [doc["seed"] for doc in docs],
         "target_composition_depths": sorted({doc["target_composition_depth"] for doc in docs}),
+        "redundant_alias_counts": sorted({doc.get("redundant_aliases", 0) for doc in docs}),
         "policies": output,
         "confidence_interval_method": "two-sided Student-t 95% CI across independent seed-level means; tasks are nested within seeds",
         "warning": "Synthetic bounded DSL benchmark only; intervals quantify seed variation, not external validity.",
