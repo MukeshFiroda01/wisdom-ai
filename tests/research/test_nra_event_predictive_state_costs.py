@@ -9,5 +9,5 @@ def test_isolated_predictive_state_cost_benchmark_smoke():
     assert result["methods"]["incremental"]["rmse"][0] < 1e-10
     assert result["methods"]["memoized"]["rmse"][0] < 1e-10
     assert result["methods"]["incremental"]["transition_evaluations"][0] == 12
-    assert result["methods"]["memoized"]["retained_state_bytes_float64"][0] > 0
+    assert result["methods"]["memoized"]["output_state_bytes_float64"][0] > 0
     assert set(result["reuse_break_even_estimates"]) == {1, 10, 100, 1000}
