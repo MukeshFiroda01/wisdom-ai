@@ -155,6 +155,8 @@ def run(
             rows.append({
                 "detector": "independent_empirical_95th_percentile",
                 "condition": condition,
+                "mechanism_drift_strength": drift_strength,
+                "outcome_noise_scale": outcome_noise_scale,
                 "calibration_size": n_cal,
                 "tasks": accepted,
                 "alarms": empirical_detected,
