@@ -50,6 +50,7 @@ def _integer_key_reference(examples, max_depth, library):
     if max_depth < 0:
         raise ValueError("max_depth must be non-negative")
     names = tuple(library)
+    name_ids = {name: index for index, name in enumerate(names)}
     count, base = len(examples), len(names)
     offsets, level_size = [0], 1
     for _ in range(max_depth):
@@ -79,7 +80,7 @@ def _integer_key_reference(examples, max_depth, library):
             examined += 1
             code = 0
             for name in candidate:
-                code = code * base + names.index(name)
+                code = code * base + name_ids[name]
             for i, (_, expected) in enumerate(examples):
                 checks += 1
                 if state_for(code, depth, i) != expected:
