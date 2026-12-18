@@ -4,7 +4,7 @@ from research.nra_event.program_induction import OPERATORS
 
 def test_injected_redundant_operator_aliases_are_kept_in_same_behavior_class():
     library = {**OPERATORS, "reverse_alias": OPERATORS["reverse"]}
-    examples = [([1, 2], [2, 1])]
+    examples = [([1, 2, 3], [3, 2, 1])]
     queries = [[2, 3, 1], [4, 1, 3]]
     probes = [[3, 1, 2], [5, 2, 4]]
 
