@@ -15,6 +15,13 @@ from research.nra_event.active_version_space import synthesize_by_version_space_
 from research.nra_event.program_induction import OPERATORS, execute
 
 
+def _execute_with_library(program, values, library):
+    state = tuple(values)
+    for name in program:
+        state = tuple(library[name](state))
+    return state
+
+
 def _inputs(rng: random.Random, count: int) -> list[tuple[int, ...]]:
     values: list[tuple[int, ...]] = []
     while len(values) < count:
@@ -26,13 +33,20 @@ def _inputs(rng: random.Random, count: int) -> list[tuple[int, ...]]:
 
 def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         query_pool_size: int = 40, heldout_size: int = 100, max_depth: int = 3,
-        signature_probe_size: int = 16, target_depth: int = 2):
+        signature_probe_size: int = 16, target_depth: int = 2,
+        redundant_aliases: int = 0):
+    if redundant_aliases < 0:
+        raise ValueError("redundant_aliases must be non-negative")
     if target_depth < 1 or target_depth > max_depth:
         raise ValueError("target_depth must be between 1 and max_depth")
     if min(tasks, train_examples, query_pool_size, heldout_size, signature_probe_size) < 1:
         raise ValueError("all benchmark counts must be positive")
     rng = random.Random(seed)
     names = tuple(OPERATORS)
+    library = dict(OPERATORS)
+    for alias_index in range(redundant_aliases):
+        source_name = names[alias_index % len(names)]
+        library[f"alias_{alias_index}_{source_name}"] = OPERATORS[source_name]
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
@@ -56,7 +70,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
             result = synthesize_by_version_space_queries(
                 train, query_x, oracle, max_depth=max_depth,
-                max_queries=query_pool_size, strategy=policy, **kwargs,
+                max_queries=query_pool_size, strategy=policy,
+                operator_library=library, **kwargs,
             )
             row = records[policy]
             row["queries"].append(result.oracle_queries)
@@ -66,7 +81,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             if result.program is not None:
                 for x, y in heldout:
                     heldout_evaluations += 1
-                    if execute(result.program, x) != y:
+                    if _execute_with_library(result.program, x, library) != y:
                         heldout_exact = False
                         break
             row["exact"] += int(heldout_exact)
@@ -109,7 +124,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "query_pool_size": query_pool_size,
         "independent_signature_probe_size": signature_probe_size,
         "heldout_examples_per_task": heldout_size,
-        "operator_count": len(names), "max_program_depth": max_depth,
+        "operator_count": len(names), "grammar_operator_count": len(library),
+        "redundant_aliases": redundant_aliases, "max_program_depth": max_depth,
         "target_composition_depth": target_depth,
         "policies": summary,
         "warning": (
@@ -130,11 +146,12 @@ if __name__ == "__main__":
     parser.add_argument("--max-depth", type=int, default=3)
     parser.add_argument("--target-depth", type=int, default=2)
     parser.add_argument("--signature-probe-size", type=int, default=16)
+    parser.add_argument("--redundant-aliases", type=int, default=0)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result = run(args.seed, args.tasks, args.train_examples,
                  args.query_pool_size, args.heldout_size, args.max_depth,
-                 args.signature_probe_size, args.target_depth)
+                 args.signature_probe_size, args.target_depth, args.redundant_aliases)
     rendered = json.dumps(result, indent=2)
     print(rendered)
     if args.output:
