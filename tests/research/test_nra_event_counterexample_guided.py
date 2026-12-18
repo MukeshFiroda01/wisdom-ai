@@ -146,3 +146,27 @@ def test_finite_signature_collision_is_not_reported_as_global_equivalence():
     assert result.signature_evaluations > 0
     # Resolution is explicitly only over the supplied query pool.
     assert isinstance(result.resolved_on_query_pool, bool)
+
+
+def test_mdl_description_length_penalizes_longer_operator_sequences():
+    from research.nra_event.active_version_space import _description_length
+
+    assert _description_length(("keep_even",)) < _description_length(("keep_even", "reverse"))
+    assert _description_length(()) > 0
+
+
+def test_composed_version_space_benchmark_smoke_reports_depth_and_disjoint_splits():
+    from research.nra_event.benchmark_active_version_space import run
+
+    result = run(
+        seed=901, tasks=2, train_examples=3, query_pool_size=5,
+        heldout_size=8, max_depth=2, signature_probe_size=4, target_depth=2,
+    )
+    assert result["target_composition_depth"] == 2
+    assert result["policies"].keys() == {
+        "active", "fixed", "behavior_uniform", "mdl_behavior"
+    }
+    assert all(
+        result["policies"][name]["heldout_exact_tasks"] <= 2
+        for name in result["policies"]
+    )
