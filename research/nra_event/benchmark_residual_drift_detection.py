@@ -163,11 +163,11 @@ def run(
                 "false_alarms": empirical_false_alarms,
                 "false_alarm_rate": (
                     empirical_false_alarms / accepted
-                    if accepted and not target_drift else None
+                    if accepted and drift_strength == 0.0 else None
                 ),
                 "detection_rate": (
                     empirical_detected / accepted
-                    if accepted and target_drift else None
+                    if accepted and drift_strength > 0.0 else None
                 ),
                 "misses": empirical_misses,
                 "mean_calibration_mse": mean(calibration_mses) if calibration_mses else None,
