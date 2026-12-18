@@ -1,4 +1,4 @@
-"""Compare tuple-key and mixed-radix prefix caches on identical workloads."""
+"""Compare tuple-key reference and depth-adaptive prefix caches on identical workloads."""
 from __future__ import annotations
 
 import json
@@ -80,16 +80,16 @@ def run(seeds=tuple(range(20261219, 20261229)), depths=(2, 3, 4, 5), repeats=5):
             rows.append({
                 "depth": depth, "seed": seed,
                 "tuple_key_median_ms": statistics.median(old_times),
-                "integer_key_median_ms": statistics.median(new_times),
+                "adaptive_key_median_ms": statistics.median(new_times),
                 "tuple_key_peak_bytes": _peak(old),
-                "integer_key_peak_bytes": _peak(new),
+                "adaptive_key_peak_bytes": _peak(new),
                 "exact_result_equivalence": True,
             })
     grouped = {}
     for depth in depths:
         subset = [r for r in rows if r["depth"] == depth]
-        memory_savings = [(r["tuple_key_peak_bytes"] - r["integer_key_peak_bytes"]) / r["tuple_key_peak_bytes"] for r in subset]
-        time_savings = [(r["tuple_key_median_ms"] - r["integer_key_median_ms"]) / r["tuple_key_median_ms"] for r in subset]
+        memory_savings = [(r["tuple_key_peak_bytes"] - r["adaptive_key_peak_bytes"]) / r["tuple_key_peak_bytes"] for r in subset]
+        time_savings = [(r["tuple_key_median_ms"] - r["adaptive_key_median_ms"]) / r["tuple_key_median_ms"] for r in subset]
         grouped[str(depth)] = {
             "seed_count": len(subset),
             "mean_tuple_key_peak_bytes": statistics.mean(r["tuple_key_peak_bytes"] for r in subset),
@@ -100,7 +100,7 @@ def run(seeds=tuple(range(20261219, 20261229)), depths=(2, 3, 4, 5), repeats=5):
             "mean_wall_time_saving_fraction": statistics.mean(time_savings),
         }
     return {
-        "comparison": "previous tuple cache keys vs mixed-radix integer cache keys",
+        "comparison": "tuple-key reference vs depth-adaptive cache (tuple at depths 2-4, integer at depth 5+)",
         "seeds": list(seeds), "depths": list(depths), "timing_repeats": repeats,
         "by_depth": grouped, "raw": rows,
         "limitations": ["Synthetic known-DSL workloads only.", "tracemalloc is Python allocation, not RSS.", "No energy measurement."],
