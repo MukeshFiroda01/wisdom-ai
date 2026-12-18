@@ -59,18 +59,35 @@ def _indexed_fields(row: Mapping[str, Any], prefix: str) -> list[str]:
 def _valid(value: Any, kind: str) -> bool:
     if kind == "int":
         return isinstance(value, int) and not isinstance(value, bool)
-    if kind == "positive_int":
-        return isinstance(value, int) and not isinstance(value, bool) and value > 0
+    if kind == "int_1_1m":
+        return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1_000_000
+    if kind == "int_1_1000":
+        return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1000
+    if kind == "target_int":
+        return isinstance(value, int) and not isinstance(value, bool) and -20_000 <= value <= 20_000
     if kind == "number":
         return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
     if kind == "str":
         return isinstance(value, str)
+    if kind == "str_1_20":
+        return isinstance(value, str) and 1 <= len(value) <= 20
+    if kind == "mastermind_code":
+        return isinstance(value, str) and len(value) == 4 and set(value) <= set("BRWYOG")
     if kind == "int_vector":
         return isinstance(value, list) and all(
             isinstance(item, int) and not isinstance(item, bool) for item in value
         )
+    if kind == "leaders_vector":
+        return isinstance(value, list) and len(value) <= 20 and all(
+            isinstance(item, int) and not isinstance(item, bool) and 0 <= item <= 1000
+            for item in value
+        )
+    if kind == "pair_vector":
+        return isinstance(value, list) and 2 <= len(value) <= 20 and all(
+            isinstance(item, int) and not isinstance(item, bool) and -10_000 <= item <= 10_000
+            for item in value
+        )
     return False
-
 
 def validate_psb2_example(problem: str, row: Mapping[str, Any]) -> None:
     if problem not in PSB2_TASK_SCHEMAS:
