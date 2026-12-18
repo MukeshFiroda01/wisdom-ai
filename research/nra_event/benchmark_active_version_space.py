@@ -113,7 +113,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "target_composition_depth": target_depth,
         "policies": summary,
         "warning": (
-            Synthetic bounded-composition targets in a known DSL. Probe signatures "
+            "Synthetic bounded-composition targets in a known DSL. Probe signatures "
             "are finite observational equivalence only. This does not test open-ended "
             "primitive invention or establish general superiority."
         ),
