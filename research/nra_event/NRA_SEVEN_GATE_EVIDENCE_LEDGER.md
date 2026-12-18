@@ -153,3 +153,24 @@ Missing for pass:
 - Never promote a partial result to a gate pass without the full criterion and controls.
 
 **Current decision:** retain the candidate mechanisms as research hypotheses. Do not claim that NRA is a superior general architecture, a transformer replacement, or a validated efficiency breakthrough. Current evidence is useful precisely because it identifies where the candidate succeeds narrowly and where it fails.
+
+
+## New verification: prefix-sharing benchmark (run 50376149767)
+
+The latest successful version-space workflow on commit `691b0648cd178f39f1adf07d38053a7a371856dd` produced artifact ID `17264305832` with the prefix-sharing benchmark. Ten seeds and seven timing repeats per method were run at each depth; exact candidate equivalence was asserted.
+
+| Depth | Mean wall-time saving | Paired 95% CI | Operator applications (baseline → prefix) | Peak Python allocation (baseline → prefix) |
+|---:|---:|---:|---:|---:|
+| 2 | -5.2% | -24.3% to +13.9% | 184.7 → 102.7 | 7.5 → 12.3 KB |
+| 3 | 7.9% | 1.7% to 14.0% | 2,564.6 → 934.8 | 48.1 → 110.9 KB |
+| 4 | 17.1% | 11.8% to 22.3% | 32,066.8 → 8,684.9 | 403.9 KB → 1.64 MB |
+| 5 | 23.1% | 19.8% to 26.3% | 362,278.3 → 76,974.6 | 745.9 KB → 16.82 MB |
+
+Interpretation:
+- Exact candidate equivalence held across the tested seeds/depths.
+- Prefix reuse reduced counted operator applications at every depth.
+- Wall-time evidence is positive at depths 3–5; depth 2 shows no reliable saving.
+- The speedup comes with a substantial allocation penalty: at depth 5, peak Python allocations are about 22.6× the baseline. This is a serious memory trade-off, not a free optimization.
+- The benchmark uses a known synthetic DSL and tracemalloc, not process RSS or energy. It does not establish G5: it is a narrow component-level result, and total end-to-end cost plus memory/energy and reuse accounting remain incomplete.
+
+Source artifact: GitHub Actions run 50376149767, artifact 17264305832, file `prefix-sharing.json`. This section is an addition to the ledger; it does not change the overall 0/7 acceptance status.
