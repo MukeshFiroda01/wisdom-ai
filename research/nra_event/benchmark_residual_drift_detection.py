@@ -53,14 +53,21 @@ def run(
     if empirical_blocks < 20:
         raise ValueError("empirical_blocks must be at least 20")
 
+    # Drift strengths interpolate between the training target and a distinct
+    # target mechanism. Noise inflation is a negative control: it worsens
+    # residuals without changing the conditional mean mechanism.
     conditions = (
-        ("stable", 0.0, False),
-        ("covariate_shift_only", -0.99, False),
-        ("target_mechanism_drift", 0.0, True),
+        ("stable", 0.0, 0.0, 1.0),
+        ("covariate_shift_only", -0.99, 0.0, 1.0),
+        ("outcome_noise_increase", 0.0, 0.0, 3.0),
+        ("mechanism_drift_weak", 0.0, 0.10, 1.0),
+        ("mechanism_drift_moderate", 0.0, 0.25, 1.0),
+        ("mechanism_drift_strong", 0.0, 0.50, 1.0),
+        ("mechanism_drift_large", 0.0, 1.00, 1.0),
     )
     rows = []
     for n_cal in sizes:
-        for condition, calibration_corr, target_drift in conditions:
+        for condition, calibration_corr, drift_strength, outcome_noise_scale in conditions:
             detected = false_alarms = misses = accepted = 0
             empirical_detected = empirical_false_alarms = empirical_misses = 0
             calibration_mses = []
@@ -97,12 +104,18 @@ def run(
                     empirical_threshold = float(np.quantile(reference_mses, 0.95))
 
                     cal_x = _features(rng, n_cal, calibration_corr)
-                    if target_drift:
-                        cal_y = 0.8 - 1.2 * cal_x[:, 2] + 0.9 * cal_x[:, 5] + rng.normal(
-                            scale=noise, size=n_cal
+                    if drift_strength > 0.0:
+                        original_mean = 0.8 + 1.7 * cal_x[:, 1] - 0.4 * cal_x[:, 5]
+                        changed_mean = 0.8 - 1.2 * cal_x[:, 2] + 0.9 * cal_x[:, 5]
+                        cal_mean = (
+                            (1.0 - drift_strength) * original_mean
+                            + drift_strength * changed_mean
+                        )
+                        cal_y = cal_mean + rng.normal(
+                            scale=noise * outcome_noise_scale, size=n_cal
                         )
                     else:
-                        cal_y = _target(cal_x, noise, rng)
+                        cal_y = _target(cal_x, noise * outcome_noise_scale, rng)
                     cal_pred = np.asarray([model.apply(x)[0] for x in cal_x])
                     cal_mse = float(np.mean((cal_pred - cal_y) ** 2))
                     alarm = cal_mse > gaussian_threshold
@@ -111,7 +124,7 @@ def run(
                     empirical_detected += int(empirical_alarm)
                     detected += int(alarm)
                     calibration_mses.append(cal_mse)
-                    if not target_drift:
+                    if drift_strength == 0.0:
                         false_alarms += int(alarm)
                         empirical_false_alarms += int(empirical_alarm)
                     else:
@@ -121,6 +134,8 @@ def run(
             rows.append({
                 "detector": "gaussian_variance_approximation",
                 "condition": condition,
+                "mechanism_drift_strength": drift_strength,
+                "outcome_noise_scale": outcome_noise_scale,
                 "calibration_size": n_cal,
                 "tasks": accepted,
                 "alarms": detected,
@@ -128,10 +143,10 @@ def run(
                 "wilson_95": _wilson(detected, accepted),
                 "false_alarms": false_alarms,
                 "false_alarm_rate": (
-                    false_alarms / accepted if accepted and not target_drift else None
+                    false_alarms / accepted if accepted and drift_strength == 0.0 else None
                 ),
                 "detection_rate": (
-                    detected / accepted if accepted and target_drift else None
+                    detected / accepted if accepted and drift_strength > 0.0 else None
                 ),
                 "misses": misses,
                 "mean_calibration_mse": mean(calibration_mses) if calibration_mses else None,
@@ -171,6 +186,7 @@ def run(
         "limitations": [
             "Synthetic linear mechanisms only.",
             "Uses labelled post-training calibration examples; no zero-shot drift detection.",
+            "Residual alarms cannot distinguish mechanism changes from increased outcome noise.",
             "Empirical threshold depends on reference blocks representing the no-drift distribution.",
             "Does not adapt or repair the model after detecting drift.",
             "Conventional residual monitoring, not a novel NRA method.",
