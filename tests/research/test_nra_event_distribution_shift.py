@@ -38,7 +38,7 @@ def test_multiseed_shift_benchmark_aggregates_with_wilson_intervals():
         noise=0.1,
     )
     assert result["seeds"] == [11, 12]
-    assert len(result["aggregate_results"]) == 4
+    assert len(result["aggregate_results"]) == 5
     for row in result["aggregate_results"]:
         assert row["tasks"] == 4
         assert row["support_recovery_wilson_95"] is not None
@@ -62,7 +62,7 @@ def test_threshold_sensitivity_runs_multiple_predeclared_thresholds():
     )
     assert len(result["thresholds"]) == 3
     assert [item["ambiguity_delta_bic"] for item in result["thresholds"]] == [0.0, 2.0, 6.0]
-    assert all(len(item["aggregate_results"]) == 4 for item in result["thresholds"])
+    assert all(len(item["aggregate_results"]) == 5 for item in result["thresholds"])
 
 
 def test_target_mechanism_drift_is_explicitly_reported():
