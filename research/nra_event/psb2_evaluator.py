@@ -1,8 +1,6 @@
 """Task-neutral PSB2 candidate evaluator.
 
-This module validates task row structure, calls a trusted candidate, and reports
-exact correctness, exceptions, coverage, and per-case latency. Candidate code
-runs in-process: this is not a sandbox or timeout enforcer.
+Candidates execute in-process and must be trusted; this is not a sandbox.
 """
 from __future__ import annotations
 
@@ -15,10 +13,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from research.nra_event.psb2_adapter import PSB2_PROBLEMS
 
-_FIELD = re.compile(r"^(input|output)(\\d+)$")
-
-# Structural contracts transcribed for the first-wave tasks. The task manifest
-# remains the authority for detailed semantic constraints and split metadata.
+_FIELD = re.compile(r"^(input|output)(\d+)$")
 PSB2_TASK_SCHEMAS: dict[str, dict[str, Any]] = {
     "gcd": {"inputs": ("positive_int", "positive_int"), "outputs": ("int",)},
     "dice-game": {"inputs": ("int", "int"), "outputs": ("number",)},
@@ -78,9 +73,8 @@ def _valid(value: Any, kind: str) -> bool:
 
 
 def validate_psb2_example(problem: str, row: Mapping[str, Any]) -> None:
-    """Raise ValueError if a row violates the task's declared structural schema."""
     if problem not in PSB2_TASK_SCHEMAS:
-        raise ValueError(f"no frozen task schema for PSB2 problem {problem!r}")
+        raise ValueError(f"no evaluator schema for PSB2 problem {problem!r}")
     schema = PSB2_TASK_SCHEMAS[problem]
     input_fields = _indexed_fields(row, "input")
     output_fields = _indexed_fields(row, "output")
@@ -97,7 +91,6 @@ def validate_psb2_example(problem: str, row: Mapping[str, Any]) -> None:
 
 
 def _equal(actual: Any, expected: Any) -> bool:
-    """Strict typed equality; no implicit numeric coercion or tolerance."""
     if isinstance(expected, bool):
         return isinstance(actual, bool) and actual is expected
     if isinstance(expected, int):
@@ -122,11 +115,6 @@ def evaluate_psb2_candidate(
     solve: Callable[..., Any],
     examples: Sequence[Mapping[str, Any]],
 ) -> PSB2Evaluation:
-    """Evaluate solve(*inputs); multi-output candidates return tuple/list.
-
-    Candidate exceptions are counted separately from ordinary wrong answers.
-    Both reduce accuracy; only exceptions reduce execution coverage.
-    """
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
     if problem not in PSB2_TASK_SCHEMAS:
@@ -148,7 +136,6 @@ def evaluate_psb2_candidate(
         args = [row[key] for key in input_fields]
         outputs = [row[key] for key in output_fields]
         expected: Any = outputs[0] if len(outputs) == 1 else tuple(outputs)
-
         case_started = time.perf_counter()
         try:
             actual = solve(*args)
