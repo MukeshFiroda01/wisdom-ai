@@ -44,10 +44,10 @@ def test_injected_library_controls_mdl_code_width():
 def test_finite_signature_collision_is_resolved_by_independent_query():
     library = {
         "reverse": OPERATORS["reverse"],
-        "sort": OPERATORS["sort"],
+        "rotate_left": OPERATORS["rotate_left"],
     }
-    examples = [([2, 1, 1], [1, 1, 2])]
-    probes = [[2, 1, 2]]
+    examples = [([1, 2], [2, 1])]
+    probes = [[4, 5]]
     heldout_discriminator = [3, 1, 2]
 
     result = synthesize_by_version_space_queries(
