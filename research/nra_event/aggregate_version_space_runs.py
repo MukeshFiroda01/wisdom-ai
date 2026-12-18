@@ -44,8 +44,14 @@ def aggregate(paths: list[Path]) -> dict:
             "mean_program_evaluations_per_task": interval([
                 r["mean_program_evaluations_per_task"] for r in rows
             ]),
-            "mean_elapsed_ms_per_task": interval([
-                r["mean_elapsed_ms_per_task"] for r in rows
+            "mean_synthesis_elapsed_ms_per_task": interval([
+                r["mean_synthesis_elapsed_ms_per_task"] for r in rows
+            ]),
+            "mean_end_to_end_wall_ms_per_task": interval([
+                r["mean_end_to_end_wall_ms_per_task"] for r in rows
+            ]),
+            "mean_end_to_end_cpu_ms_per_task": interval([
+                r["mean_end_to_end_cpu_ms_per_task"] for r in rows
             ]),
             "total_heldout_evaluations": sum(r["total_heldout_evaluations"] for r in rows),
             "total_candidate_and_heldout_evaluations": sum(
