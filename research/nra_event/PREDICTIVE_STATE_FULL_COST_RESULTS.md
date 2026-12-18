@@ -1,9 +1,9 @@
 # Predictive-state full-cost benchmark results
 
-**Status:** completed ten-seed controlled component benchmark; not an NRA acceptance-gate pass.  
-**Workflow:** [run 50381672969](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50381672969)  
-**Artifact:** `nra-predictive-state-full-costs`, ID `17264396485`  
-**Code revision:** `9bd5e1cf183266e059160e7101a8b96b245d162a`
+**Status:** completed ten-seed controlled component benchmark rerun on the current research revision; not an NRA acceptance-gate pass.  
+**Workflow:** [run 50384947288](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50384947288)  
+**Artifact:** `nra-predictive-state-full-costs`, ID `17265297960`  
+**Code revision:** `0d9e1e3ad040e167318246befa4ebeab2ae3628f`
 
 ## Protocol
 
@@ -23,20 +23,20 @@ Values below are means across ten seed-level observations, with 95% Student-t co
 
 | Metric | Full replay | Incremental | Memoized |
 |---|---:|---:|---:|
-| Fit wall time | 0.338 ms [0.319, 0.356] | 0.340 ms [0.326, 0.354] | 0.327 ms [0.318, 0.336] |
-| Inference wall time | 13.999 ms [13.084, 14.913] | 0.2955 ms [0.2893, 0.3017] | 0.3388 ms [0.3350, 0.3426] |
+| Fit wall time | 0.5045 ms [0.4832, 0.5258] | 0.5086 ms [0.4933, 0.5238] | 0.5001 ms [0.4884, 0.5118] |
+| Inference wall time | 14.2308 ms [13.8403, 14.6212] | 0.3912 ms [0.3829, 0.3996] | 0.4551 ms [0.4428, 0.4674] |
 | Transition evaluations | 7,260 | 120 | 120 |
 | Peak Python allocation | 8,736 bytes | 8,632 bytes | 50,824 bytes |
 | Returned trajectory storage | 7,680 bytes | 7,680 bytes | 7,680 bytes |
 | RMSE | approximately 2e-15 | approximately 2e-15 | approximately 2e-15 |
 
-Process peak RSS includes the interpreter and imported dependencies. Means were approximately 48.07 MB for replay, 48.07 MB for incremental, and 48.21 MB for memoization. This is a small absolute difference on this runner; do not generalize it as a stable memory ratio.
+Process peak RSS includes the interpreter and imported dependencies. Means were approximately 48.02 MB for replay, 48.04 MB for incremental, and 48.16 MB for memoization. This is a small absolute difference on this runner; do not generalize it as a stable memory ratio.
 
 ### Paired wall-time comparisons
 
-- Incremental vs replay: **97.87% lower inference wall time**, 95% CI **97.71% to 98.04%**.
-- Memoized vs replay: **97.56% lower inference wall time**, 95% CI **97.38% to 97.74%**.
-- Memoized vs incremental: memoization was **0.0433 ms slower** per test sequence, paired 95% CI **0.0384 to 0.0482 ms** (approximately 14.7% slower relative to incremental).
+- Incremental vs replay: **97.25% lower inference wall time**, 95% CI **97.17% to 97.33%**.
+- Memoized vs replay: **96.80% lower inference wall time**, 95% CI **96.75% to 96.85%**.
+- Memoized vs incremental: memoization was **0.0639 ms slower** per test sequence (0.4551 vs 0.3912 ms; approximately 16.3% slower relative to incremental).
 
 The large replay comparison is expected because replay deliberately recomputes every prefix and performs 7,260 transitions, while the ordinary incremental algorithm performs 120. **Incremental update is the appropriate strong conventional baseline.** The result supports ordinary incremental state maintenance, not a new NRA advantage.
 
@@ -48,10 +48,10 @@ The script estimates fit-time amortization as measured fit time divided by reuse
 
 | Reuses | Replay | Incremental | Memoized |
 |---:|---:|---:|---:|
-| 1 | 14.336 ms | 0.635 ms | 0.666 ms |
-| 10 | 14.033 ms | 0.329 ms | 0.372 ms |
-| 100 | 14.002 ms | 0.299 ms | 0.342 ms |
-| 1,000 | 13.999 ms | 0.296 ms | 0.339 ms |
+| 1 | 14.735 ms | 0.900 ms | 0.955 ms |
+| 10 | 14.281 ms | 0.442 ms | 0.505 ms |
+| 100 | 14.236 ms | 0.396 ms | 0.460 ms |
+| 1,000 | 14.231 ms | 0.392 ms | 0.456 ms |
 
 These are arithmetic amortization estimates, not independent measured reuse experiments.
 
