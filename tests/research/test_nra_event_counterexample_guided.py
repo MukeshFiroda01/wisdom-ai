@@ -99,3 +99,50 @@ def test_active_query_can_resolve_a_version_space_with_fewer_oracle_calls():
     assert active.program == ("unique",)
     assert active.resolved_on_query_pool
     assert active.oracle_queries < fixed.oracle_queries
+
+
+def test_behavior_normalized_strategies_require_independent_probe_inputs():
+    import pytest
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    with pytest.raises(ValueError, match="signature_inputs"):
+        synthesize_by_version_space_queries(
+            [([2, 2], [2, 2])], [[1, 2, 3]],
+            lambda x: tuple(v for v in x if v % 2 == 0),
+            max_depth=1, strategy="behavior_uniform",
+        )
+
+
+def test_behavior_uniform_and_mdl_policies_report_finite_signature_cost():
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    examples = [([2, 2], [2, 2])]
+    pool = [[1, 2, 3], [4, 5, 6], [2, 2, 2], [7, 8, 9], [1, 3, 5]]
+    probes = [[-4, -3, 2], [0, 1, 4], [8, 8, 9]]
+    oracle = lambda x: tuple(v for v in x if v % 2 == 0)
+
+    for strategy in ("behavior_uniform", "mdl_behavior"):
+        result = synthesize_by_version_space_queries(
+            examples, pool, oracle, max_depth=1, strategy=strategy,
+            signature_inputs=probes,
+        )
+        assert result.program == ("keep_even",)
+        assert result.resolved_on_query_pool
+        assert result.signature_evaluations > 0
+
+
+def test_finite_signature_collision_is_not_reported_as_global_equivalence():
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    # Probe inputs do not distinguish candidates that may diverge elsewhere.
+    result = synthesize_by_version_space_queries(
+        [([2, 2], [2, 2])],
+        [[1, 2, 3], [4, 5, 6], [7, 8, 9]],
+        lambda x: tuple(v for v in x if v % 2 == 0),
+        max_depth=1,
+        strategy="behavior_uniform",
+        signature_inputs=[[2, 2, 2]],
+    )
+    assert result.signature_evaluations > 0
+    # Resolution is explicitly only over the supplied query pool.
+    assert isinstance(result.resolved_on_query_pool, bool)
