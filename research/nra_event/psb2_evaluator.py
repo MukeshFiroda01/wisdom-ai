@@ -126,7 +126,7 @@ def evaluate_psb2_candidate(
         correct=correct,
         failed=failed,
         accuracy=correct / len(examples),
-        coverage=1.0,
+        coverage=(len(examples) - failed) / len(examples),
         mean_case_ms=mean(latencies),
         p95_case_ms=ordered[p95_index],
         total_wall_ms=total_wall_ms,
