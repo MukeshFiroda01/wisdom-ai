@@ -106,8 +106,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "policies": summary,
         "warning": (
             Synthetic bounded-composition targets in a known DSL. Probe signatures "
-            "are finite observational equivalence only. This does not test open-ended 
-            "primitive invention, composed targets, or establish general superiority."
+            "are finite observational equivalence only. This does not test open-ended "
+            "primitive invention or establish general superiority."
         ),
     }
 
@@ -131,4 +131,4 @@ if __name__ == "__main__":
     print(rendered)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered + "\\n", encoding="utf-8")
+        args.output.write_text(rendered + "\n", encoding="utf-8")
