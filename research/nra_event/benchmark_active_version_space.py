@@ -36,7 +36,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
-        "elapsed": [], "examined": [], "signature_evaluations": [],
+        "elapsed": [], "examined": [], "signature_evaluations": [], "program_evaluations": [],
     } for name in policies}
 
     for _ in range(tasks):
@@ -69,6 +69,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             row["elapsed"].append(result.elapsed_ms)
             row["examined"].append(result.programs_examined)
             row["signature_evaluations"].append(result.signature_evaluations)
+            row["program_evaluations"].append(result.program_evaluations)
 
     summary = {}
     for policy, row in records.items():
@@ -83,6 +84,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             "mean_programs_examined_per_task": mean(row["examined"]),
             "total_programs_examined": sum(row["examined"]),
             "total_signature_evaluations": sum(row["signature_evaluations"]),
+            "total_program_evaluations": sum(row["program_evaluations"]),
+            "mean_program_evaluations_per_task": mean(row["program_evaluations"]),
             "per_task_oracle_queries": row["queries"],
         }
 
