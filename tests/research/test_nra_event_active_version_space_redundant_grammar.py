@@ -65,3 +65,20 @@ def test_finite_signature_collision_is_resolved_by_independent_query():
     assert result.remaining_candidates == 1
     assert result.program == ("reverse",)
     assert result.resolved_on_query_pool
+
+
+def test_redundant_grammar_benchmark_keeps_target_semantics_fixed():
+    from research.nra_event.benchmark_active_version_space import run
+
+    baseline = run(seed=71, tasks=2, train_examples=3, query_pool_size=8,
+                   heldout_size=5, max_depth=2, signature_probe_size=4,
+                   target_depth=1, redundant_aliases=0)
+    redundant = run(seed=71, tasks=2, train_examples=3, query_pool_size=8,
+                    heldout_size=5, max_depth=2, signature_probe_size=4,
+                    target_depth=1, redundant_aliases=3)
+
+    assert baseline["operator_count"] == redundant["operator_count"] == len(OPERATORS)
+    assert baseline["grammar_operator_count"] == len(OPERATORS)
+    assert redundant["grammar_operator_count"] == len(OPERATORS) + 3
+    assert redundant["redundant_aliases"] == 3
+    assert all(row["heldout_exact_tasks"] <= 2 for row in redundant["policies"].values())
