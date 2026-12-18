@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+from pathlib import Path
 from statistics import mean
 
 from research.nra_event.active_version_space import synthesize_by_version_space_queries
@@ -27,6 +28,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 2,
     active_exact, fixed_exact = 0, 0
     active_resolved, fixed_resolved = 0, 0
     active_remaining, fixed_remaining = [], []
+    active_elapsed, fixed_elapsed = [], []
+    active_examined, fixed_examined = [], []
     for _ in range(tasks):
         hidden = (rng.choice(names),)
         samples = _inputs(rng, train_examples + query_pool_size + heldout_size)
@@ -49,6 +52,10 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 2,
         fixed_resolved += int(fixed.resolved_on_query_pool)
         active_remaining.append(active.remaining_candidates)
         fixed_remaining.append(fixed.remaining_candidates)
+        active_elapsed.append(active.elapsed_ms)
+        fixed_elapsed.append(fixed.elapsed_ms)
+        active_examined.append(active.programs_examined)
+        fixed_examined.append(fixed.programs_examined)
         active_exact += int(active.program is not None and all(execute(active.program, x) == y for x, y in heldout))
         fixed_exact += int(fixed.program is not None and all(execute(fixed.program, x) == y for x, y in heldout))
 
@@ -66,6 +73,11 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 2,
             "resolved_tasks_on_finite_query_pool": active_resolved,
             "heldout_exact_tasks": active_exact,
             "mean_remaining_candidates": mean(active_remaining),
+            "mean_elapsed_ms_per_task": mean(active_elapsed),
+            "total_elapsed_ms": sum(active_elapsed),
+            "mean_programs_examined_per_task": mean(active_examined),
+            "total_programs_examined": sum(active_examined),
+            "per_task_oracle_queries": active_queries,
         },
         "fixed_order": {
             "mean_oracle_queries": mean(fixed_queries),
@@ -73,7 +85,13 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 2,
             "resolved_tasks_on_finite_query_pool": fixed_resolved,
             "heldout_exact_tasks": fixed_exact,
             "mean_remaining_candidates": mean(fixed_remaining),
+            "mean_elapsed_ms_per_task": mean(fixed_elapsed),
+            "total_elapsed_ms": sum(fixed_elapsed),
+            "mean_programs_examined_per_task": mean(fixed_examined),
+            "total_programs_examined": sum(fixed_examined),
+            "per_task_oracle_queries": fixed_queries,
         },
+        "active_query_reduction_fraction": (mean(fixed_queries) - mean(active_queries)) / mean(fixed_queries) if mean(fixed_queries) else 0.0,
         "warning": (
             "Synthetic one-operator tasks in a known nine-operator DSL. "
             "Finite-pool resolution is not formal verification; this does not "
@@ -90,6 +108,12 @@ if __name__ == "__main__":
     parser.add_argument("--query-pool-size", type=int, default=40)
     parser.add_argument("--heldout-size", type=int, default=100)
     parser.add_argument("--max-depth", type=int, default=2)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    print(json.dumps(run(args.seed, args.tasks, args.train_examples,
-                         args.query_pool_size, args.heldout_size, args.max_depth), indent=2))
+    result = run(args.seed, args.tasks, args.train_examples,
+                 args.query_pool_size, args.heldout_size, args.max_depth)
+    rendered = json.dumps(result, indent=2)
+    print(rendered)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\\n", encoding="utf-8")
