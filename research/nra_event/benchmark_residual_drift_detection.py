@@ -76,8 +76,11 @@ def run(
                     # Account approximately for uncertainty in both variance
                     # estimates; threshold is fixed before calibration labels.
                     p = len(model.outputs[0].features) + 1
-                    relative_se = sqrt(2.0 / n_cal + 2.0 / max(1, train_examples - p))
-                    threshold = train_mse * (1.0 + z_threshold * relative_se)
+                    residual_dof = max(1, train_examples - p)
+                    # Correct the in-sample residual variance's downward bias.
+                    train_variance = train_mse * train_examples / residual_dof
+                    relative_se = sqrt(2.0 / n_cal + 2.0 / residual_dof)
+                    threshold = train_variance * (1.0 + z_threshold * relative_se)
 
                     cal_x = _features(rng, n_cal, calibration_corr)
                     if target_drift:
