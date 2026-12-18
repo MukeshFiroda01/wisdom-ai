@@ -68,7 +68,7 @@ def synthesize_by_version_space_queries(
     strategy: Literal["active", "fixed", "behavior_uniform", "mdl_behavior"] = "active",
     signature_inputs: Sequence[Sequence[int]] | None = None,
 ) -> ActiveVersionSpaceResult:
-    """Filter all exact-fit programs using active or fixed-order oracle queries.
+    """Filter exact-fit programs using active, fixed, or behavior-normalized queries.
 
     A successful result means only that the chosen program is behaviorally
     indistinguishable from remaining candidates on the supplied finite query
@@ -80,8 +80,10 @@ def synthesize_by_version_space_queries(
         raise ValueError("at least one query input is required")
     if max_depth < 0 or max_queries < 0:
         raise ValueError("max_depth and max_queries must be non-negative")
-    if strategy not in ("active", "fixed"):
-        raise ValueError("strategy must be 'active' or 'fixed'")
+    if strategy not in ("active", "fixed", "behavior_uniform", "mdl_behavior"):
+        raise ValueError("strategy must be active, fixed, behavior_uniform, or mdl_behavior")
+    if strategy in ("behavior_uniform", "mdl_behavior") and not signature_inputs:
+        raise ValueError("signature_inputs must be a non-empty independent probe set")
 
     normalized = tuple((tuple(x), tuple(y)) for x, y in examples)
     known = {x for x, _ in normalized}
