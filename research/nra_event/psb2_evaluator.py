@@ -65,8 +65,8 @@ def _valid(value: Any, kind: str) -> bool:
         return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1000
     if kind == "target_int":
         return isinstance(value, int) and not isinstance(value, bool) and -20_000 <= value <= 20_000
-    if kind == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if kind == "float":
+        return isinstance(value, float) and math.isfinite(value)
     if kind == "str":
         return isinstance(value, str)
     if kind == "str_1_20":
