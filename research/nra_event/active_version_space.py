@@ -125,10 +125,17 @@ def synthesize_by_version_space_queries(
         else:
             def weighted_score(x: tuple[int, ...]) -> float:
                 buckets: dict[tuple[int, ...], float] = {}
-                for signature, weight in class_weights.items():
-                    representative = signatures[signature][0]
-                    output = execute(representative, x)
-                    buckets[output] = buckets.get(output, 0.0) + weight
+                for signature, members in signatures.items():
+                    surviving = [p for p in members if p in candidates]
+                    if not surviving:
+                        continue
+                    raw = [2.0 ** (-len(p)) if strategy == "mdl_behavior" else 1.0
+                           for p in surviving]
+                    total = sum(raw)
+                    for program, prior in zip(surviving, raw):
+                        output = execute(program, x)
+                        mass = class_weights[signature] * prior / total
+                        buckets[output] = buckets.get(output, 0.0) + mass
                 return sum(weight * weight for weight in buckets.values())
 
             selected = min(discriminating, key=lambda x: (weighted_score(x), remaining.index(x)))
@@ -139,10 +146,12 @@ def synthesize_by_version_space_queries(
         candidates = [p for p in candidates if execute(p, selected) == expected]
         history.append(len(candidates))
         if strategy in ("behavior_uniform", "mdl_behavior"):
-            surviving = {
-                tuple(execute(p, probe) for probe in probes) for p in candidates
-            }
-            signatures = {s: ps for s, ps in signatures.items() if s in surviving}
+            surviving: dict[tuple[tuple[int, ...], ...], list[Program]] = {}
+            for program in candidates:
+                signature = tuple(execute(program, probe) for probe in probes)
+                signature_evaluations += len(probes)
+                surviving.setdefault(signature, []).append(program)
+            signatures = surviving
             class_weights = {s: w for s, w in class_weights.items() if s in surviving}
 
     resolved = bool(candidates) and all(
