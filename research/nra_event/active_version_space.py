@@ -94,7 +94,10 @@ def _enumerate_version_space_prefix_shared(
     examined = 0
     candidate_checks = 0
     operator_applications = 0
-    cache: dict[int, tuple[int, ...]] = {}
+    # Shallow searches avoid integer encoding overhead; at depth five and
+    # beyond, integer keys reduce the much larger tuple-key allocation cost.
+    cache_mode = "integer" if max_depth >= 5 else "tuple"
+    cache: dict[object, tuple[int, ...]] = {}
 
     def state_for_code(code: int, depth: int, example_index: int) -> tuple[int, ...]:
         nonlocal operator_applications
@@ -114,6 +117,20 @@ def _enumerate_version_space_prefix_shared(
         return state
 
     def state_for(prefix: Program, example_index: int) -> tuple[int, ...]:
+        if cache_mode == "tuple":
+            nonlocal operator_applications
+            key = (prefix, example_index)
+            if key in cache:
+                return cache[key]
+            if not prefix:
+                state = tuple(examples[example_index][0])
+            else:
+                state = tuple(
+                    library[prefix[-1]](state_for(prefix[:-1], example_index))
+                )
+                operator_applications += 1
+            cache[key] = state
+            return state
         code = 0
         for name in prefix:
             code = code * base + name_ids[name]
