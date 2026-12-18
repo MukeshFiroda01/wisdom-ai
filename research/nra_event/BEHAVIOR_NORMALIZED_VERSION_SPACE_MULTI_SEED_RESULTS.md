@@ -25,19 +25,19 @@ Values are means per task; brackets are 95% seed-level confidence intervals.
 
 | Policy | Oracle queries | Held-out exact-task rate | Program evaluations | End-to-end wall ms |
 |---|---:|---:|---:|---:|
-| Active | 0.303 [0.254, 0.353] | 1.000 [1.000, 1.000] | 1,606.0 [1,515.6, 1,696.3] | 2.586 [2.452, 2.719] |
-| Fixed | 0.353 [0.285, 0.422] | 1.000 [1.000, 1.000] | 1,631.5 [1,540.4, 1,722.5] | 2.565 [2.415, 2.715] |
-| Behavior-uniform | 0.310 [0.254, 0.366] | 1.000 [1.000, 1.000] | 1,790.7 [1,680.8, 1,900.6] | 2.864 [2.692, 3.037] |
-| MDL behavior | 0.303 [0.254, 0.353] | 1.000 [1.000, 1.000] | 1,785.5 [1,678.1, 1,892.9] | 2.884 [2.727, 3.042] |
+| Active | 0.303 [0.254, 0.353] | 1.000 [1.000, 1.000] | 1,606.0 [1,515.6, 1,696.3] | 2.590 [2.457, 2.723] |
+| Fixed | 0.353 [0.285, 0.422] | 1.000 [1.000, 1.000] | 1,631.5 [1,540.4, 1,722.5] | 2.591 [2.460, 2.721] |
+| Behavior-uniform | 0.310 [0.254, 0.366] | 1.000 [1.000, 1.000] | 1,790.7 [1,680.8, 1,900.6] | 2.890 [2.726, 3.054] |
+| MDL behavior | 0.303 [0.254, 0.353] | 1.000 [1.000, 1.000] | 1,785.5 [1,678.1, 1,892.9] | 2.910 [2.748, 3.072] |
 
 ### Target depth 3 (300 tasks)
 
 | Policy | Oracle queries | Held-out exact-task rate | Program evaluations | End-to-end wall ms |
 |---|---:|---:|---:|---:|
-| Active | 0.210 [0.154, 0.266] | 1.000 [1.000, 1.000] | 1,713.0 [1,596.6, 1,829.5] | 2.818 [2.644, 2.993] |
-| Fixed | 0.247 [0.165, 0.328] | 1.000 [1.000, 1.000] | 1,741.9 [1,595.7, 1,888.2] | 2.846 [2.631, 3.060] |
-| Behavior-uniform | 0.210 [0.154, 0.266] | 1.000 [1.000, 1.000] | 1,903.1 [1,756.4, 2,049.7] | 3.142 [2.908, 3.377] |
-| MDL behavior | 0.203 [0.156, 0.250] | 1.000 [1.000, 1.000] | 1,899.8 [1,758.4, 2,041.1] | 3.163 [2.911, 3.414] |
+| Active | 0.210 [0.154, 0.266] | 1.000 [1.000, 1.000] | 1,713.0 [1,596.6, 1,829.5] | 2.846 [2.683, 3.009] |
+| Fixed | 0.247 [0.165, 0.328] | 1.000 [1.000, 1.000] | 1,741.9 [1,595.7, 1,888.2] | 2.874 [2.667, 3.080] |
+| Behavior-uniform | 0.210 [0.154, 0.266] | 1.000 [1.000, 1.000] | 1,903.1 [1,756.4, 2,049.7] | 3.137 [2.921, 3.353] |
+| MDL behavior | 0.203 [0.156, 0.250] | 1.000 [1.000, 1.000] | 1,899.8 [1,758.4, 2,041.1] | 3.146 [2.930, 3.361] |
 
 ### Paired seed-level differences versus fixed
 
@@ -45,12 +45,12 @@ Differences are policy minus fixed; brackets are 95% paired Student-t intervals 
 
 | Depth | Policy | Oracle queries/task | Wall ms/task | Program evaluations/task |
 |---|---|---:|---:|---:|
-| 2 | Active | -0.050 [-0.078, -0.022] | +0.021 [-0.013, +0.054] | -25.5 [-45.8, -5.2] |
+| 2 | Active | -0.050 [-0.078, -0.022] | -0.001 [-0.029, +0.027] | -25.5 [-45.8, -5.2] |
 | 2 | Behavior-uniform | -0.043 [-0.073, -0.013] | +0.300 [+0.223, +0.376] | +159.2 [+130.3, +188.2] |
 | 2 | MDL behavior | -0.050 [-0.078, -0.022] | +0.319 [+0.273, +0.366] | +154.1 [+129.6, +178.5] |
-| 3 | Active | -0.037 [-0.073, -0.0003] | -0.027 [-0.088, +0.034] | -28.9 [-66.1, +8.3] |
-| 3 | Behavior-uniform | -0.037 [-0.073, -0.0003] | +0.297 [+0.258, +0.336] | +161.1 [+139.2, +183.1] |
-| 3 | MDL behavior | -0.043 [-0.094, +0.007] | +0.317 [+0.225, +0.409] | +157.8 [+131.5, +184.1] |
+| 3 | Active | -0.037 [-0.073, -0.0003] | -0.027 [-0.078, +0.024] | -28.9 [-66.1, +8.3] |
+| 3 | Behavior-uniform | -0.037 [-0.073, -0.0003] | +0.264 [+0.229, +0.298] | +161.1 [+139.2, +183.1] |
+| 3 | MDL behavior | -0.043 [-0.094, +0.007] | +0.272 [+0.231, +0.313] | +157.8 [+131.5, +184.1] |
 
 The optimized active policy reduces oracle queries and has lower mean candidate-evaluation counts than fixed selection at both depths. The paired evaluation-count interval excludes zero at depth 2, but includes zero at depth 3. Wall-time intervals include zero at both depths: this benchmark does not establish a runtime speedup or penalty for active versus fixed selection. Behavior-uniform and MDL behavior remain materially more expensive than fixed in both candidate evaluations and measured wall time, without higher held-out exact-task accuracy.
 
