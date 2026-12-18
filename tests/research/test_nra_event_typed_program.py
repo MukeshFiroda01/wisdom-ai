@@ -2,6 +2,7 @@ import pytest
 
 from research.nra_event.typed_program import (
     Assign,
+    AssignMany,
     If,
     Return,
     StepLimitExceeded,
@@ -54,3 +55,11 @@ def test_boolean_not_is_type_checked() -> None:
     assert execute(program, {"n": 4}) == -4
     with pytest.raises(TypeError):
         execute((If(unary("not", var("n")), (Return(const(1)),)),), {"n": 1})
+
+
+def test_parallel_assignment_reads_old_values() -> None:
+    program = (
+        AssignMany(("a", "b"), (var("b"), var("a"))),
+        Return(var("a")),
+    )
+    assert execute(program, {"a": 3, "b": 9}) == 9
