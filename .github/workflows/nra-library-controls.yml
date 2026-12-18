@@ -21,6 +21,8 @@ on:
       - "tests/research/test_nra_event_affine_discovery_benchmark.py"
       - "research/nra_event/benchmark_sparse_affine_distribution_shift.py"
       - "tests/research/test_nra_event_distribution_shift.py"
+      - "research/nra_event/benchmark_residual_drift_detection.py"
+      - "tests/research/test_nra_event_residual_drift_detection.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -44,6 +46,8 @@ on:
       - "tests/research/test_nra_event_affine_discovery_benchmark.py"
       - "research/nra_event/benchmark_sparse_affine_distribution_shift.py"
       - "tests/research/test_nra_event_distribution_shift.py"
+      - "research/nra_event/benchmark_residual_drift_detection.py"
+      - "tests/research/test_nra_event_residual_drift_detection.py"
       - ".github/workflows/nra-library-controls.yml"
 
 jobs:
@@ -68,6 +72,7 @@ jobs:
           tests/research/test_nra_event_polynomial_discovery_benchmark.py
           tests/research/test_nra_event_affine_discovery_benchmark.py
           tests/research/test_nra_event_distribution_shift.py
+          tests/research/test_nra_event_residual_drift_detection.py
       - name: Run bounded affine discovery held-out controls
         run: >-
           python -m research.nra_event.benchmark_affine_discovery
@@ -166,6 +171,21 @@ jobs:
         with:
           name: sparse-affine-threshold-sensitivity
           path: /tmp/sparse-affine-threshold-sensitivity.json
+          if-no-files-found: error
+      - name: Benchmark residual-based target-mechanism drift detection
+        run: >-
+          python -m research.nra_event.benchmark_residual_drift_detection
+          --tasks 30 --train-examples 180 --calibration-sizes 10 20 50 100
+          --noise 0.2
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          --output /tmp/residual-drift-detection.json
+      - name: Upload residual drift detection results
+        uses: actions/upload-artifact@v4
+        with:
+          name: residual-drift-detection
+          path: /tmp/residual-drift-detection.json
           if-no-files-found: error
       - name: Upload benchmark evidence
         uses: actions/upload-artifact@v4
