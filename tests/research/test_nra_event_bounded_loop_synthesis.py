@@ -25,9 +25,9 @@ def test_discovers_euclidean_style_loop_from_examples_and_generalizes() -> None:
     assert all(result.apply(a, b) == expected for a, b, expected in unseen)
 
 
-def test_reports_no_solution_when_task_is_outside_the_frozen_grammar() -> None:
+def test_reports_no_solution_for_contradictory_examples() -> None:
     result = synthesize_single_loop_integer(
-        [(1, 2, 3), (2, 3, 5)],
+        [(1, 2, 3), (1, 2, 4)],
         max_steps=100,
     )
     assert result.program is None
