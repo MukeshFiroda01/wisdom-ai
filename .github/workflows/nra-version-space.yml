@@ -7,6 +7,7 @@ on:
     paths:
       - "research/nra_event/active_version_space.py"
       - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/aggregate_version_space_runs.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
       - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
       - ".github/workflows/nra-version-space.yml"
@@ -61,6 +62,36 @@ jobs:
           python -m research.nra_event.aggregate_version_space_runs \
             /tmp/nra-version-space/depth3-*.json \
             --output /tmp/nra-version-space/aggregate-depth3.json
+      - name: Run ten-seed depth-four composition benchmark
+        shell: bash
+        run: |
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 20 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 5 --target-depth 4 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth4-$seed.json"
+          done
+      - name: Run ten-seed depth-five composition benchmark
+        shell: bash
+        run: |
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 20 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 5 --target-depth 5 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth5-$seed.json"
+          done
+      - name: Aggregate depth-four seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth4-*.json \
+            --output /tmp/nra-version-space/aggregate-depth4.json
+      - name: Aggregate depth-five seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth5-*.json \
+            --output /tmp/nra-version-space/aggregate-depth5.json
       - name: Run ten-seed redundant-grammar controls
         shell: bash
         run: |
