@@ -7,6 +7,7 @@ import random
 import statistics
 import time
 import tracemalloc
+from pathlib import Path
 
 from research.nra_event.active_version_space import (
     _enumerate_version_space,
@@ -127,5 +128,6 @@ if __name__ == "__main__":
     rendered = json.dumps(result, indent=2)
     print(rendered)
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as handle:
-            handle.write(rendered + "\\n")
+        output_path = Path(args.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(rendered + "\\n", encoding="utf-8")
