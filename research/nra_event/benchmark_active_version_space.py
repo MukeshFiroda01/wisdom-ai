@@ -36,7 +36,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
-        "elapsed": [], "examined": [], "signature_evaluations": [], "program_evaluations": [],
+        "elapsed": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [],
     } for name in policies}
 
     for _ in range(tasks):
@@ -61,10 +61,16 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             row = records[policy]
             row["queries"].append(result.oracle_queries)
             row["resolved"] += int(result.resolved_on_query_pool)
-            row["exact"] += int(
-                result.program is not None
-                and all(execute(result.program, x) == y for x, y in heldout)
-            )
+            heldout_evaluations = 0
+            heldout_exact = result.program is not None
+            if result.program is not None:
+                for x, y in heldout:
+                    heldout_evaluations += 1
+                    if execute(result.program, x) != y:
+                        heldout_exact = False
+                        break
+            row["exact"] += int(heldout_exact)
+            row["heldout_evaluations"].append(heldout_evaluations)
             row["remaining"].append(result.remaining_candidates)
             row["elapsed"].append(result.elapsed_ms)
             row["examined"].append(result.programs_examined)
@@ -86,6 +92,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             "total_signature_evaluations": sum(row["signature_evaluations"]),
             "total_program_evaluations": sum(row["program_evaluations"]),
             "mean_program_evaluations_per_task": mean(row["program_evaluations"]),
+            "total_heldout_evaluations": sum(row["heldout_evaluations"]),
+            "total_measured_candidate_and_heldout_evaluations": sum(row["program_evaluations"]) + sum(row["heldout_evaluations"]),
             "per_task_oracle_queries": row["queries"],
         }
 
