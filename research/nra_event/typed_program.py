@@ -1,0 +1,173 @@
+"""Small typed imperative DSL and bounded interpreter for synthesis research.
+
+The interpreter is task-neutral. It provides integer expressions, boolean
+conditions, assignments, conditionals, bounded loops, and returns. Search
+procedures live separately so the execution semantics can be tested without
+baking a task-specific solver into the runtime.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TypeAlias
+
+Scalar: TypeAlias = int | bool
+Env: TypeAlias = dict[str, Scalar]
+
+
+@dataclass(frozen=True)
+class Expr:
+    op: str
+    args: tuple[Expr | Scalar | str, ...]
+
+
+@dataclass(frozen=True)
+class Assign:
+    name: str
+    value: Expr
+
+
+@dataclass(frozen=True)
+class If:
+    condition: Expr
+    then_body: tuple[Statement, ...]
+    else_body: tuple[Statement, ...] = ()
+
+
+@dataclass(frozen=True)
+class While:
+    condition: Expr
+    body: tuple[Statement, ...]
+
+
+@dataclass(frozen=True)
+class Return:
+    value: Expr
+
+
+Statement: TypeAlias = Assign | If | While | Return
+
+
+class StepLimitExceeded(RuntimeError):
+    """Raised when a program exceeds its explicit interpreter step budget."""
+
+
+def var(name: str) -> Expr:
+    return Expr("var", (name,))
+
+
+def const(value: Scalar) -> Expr:
+    return Expr("const", (value,))
+
+
+def unary(op: str, value: Expr) -> Expr:
+    if op not in {"not", "neg"}:
+        raise ValueError(f"unsupported unary operator: {op}")
+    return Expr(op, (value,))
+
+
+def binary(op: str, left: Expr, right: Expr) -> Expr:
+    if op not in {"add", "sub", "mul", "mod", "eq", "ne", "lt", "le", "gt", "ge", "and", "or"}:
+        raise ValueError(f"unsupported binary operator: {op}")
+    return Expr(op, (left, right))
+
+
+def evaluate(expr: Expr, env: Env) -> Scalar:
+    if expr.op == "const":
+        return expr.args[0]  # type: ignore[return-value]
+    if expr.op == "var":
+        name = expr.args[0]
+        if not isinstance(name, str) or name not in env:
+            raise KeyError(f"undefined variable: {name}")
+        return env[name]
+    values = [evaluate(arg, env) if isinstance(arg, Expr) else arg for arg in expr.args]
+    if expr.op == "not":
+        return not _as_bool(values[0])
+    if expr.op == "neg":
+        return -_as_int(values[0])
+    left = values[0]
+    right = values[1]
+    if expr.op == "add":
+        return _as_int(left) + _as_int(right)
+    if expr.op == "sub":
+        return _as_int(left) - _as_int(right)
+    if expr.op == "mul":
+        return _as_int(left) * _as_int(right)
+    if expr.op == "mod":
+        divisor = _as_int(right)
+        if divisor == 0:
+            raise ZeroDivisionError("modulo by zero")
+        return _as_int(left) % divisor
+    if expr.op == "eq":
+        return left == right
+    if expr.op == "ne":
+        return left != right
+    if expr.op == "lt":
+        return _as_int(left) < _as_int(right)
+    if expr.op == "le":
+        return _as_int(left) <= _as_int(right)
+    if expr.op == "gt":
+        return _as_int(left) > _as_int(right)
+    if expr.op == "ge":
+        return _as_int(left) >= _as_int(right)
+    if expr.op == "and":
+        return _as_bool(left) and _as_bool(right)
+    if expr.op == "or":
+        return _as_bool(left) or _as_bool(right)
+    raise ValueError(f"unknown expression operator: {expr.op}")
+
+
+def _as_int(value: Scalar) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"expected integer, got {type(value).__name__}")
+    return value
+
+
+def _as_bool(value: Scalar) -> bool:
+    if not isinstance(value, bool):
+        raise TypeError(f"expected boolean, got {type(value).__name__}")
+    return value
+
+
+def execute(
+    program: tuple[Statement, ...],
+    inputs: dict[str, int],
+    *,
+    max_steps: int = 10_000,
+) -> int:
+    """Execute a program and return its integer result under a hard step budget."""
+    if max_steps < 1:
+        raise ValueError("max_steps must be positive")
+    env: Env = dict(inputs)
+    remaining = max_steps
+
+    def run_block(block: tuple[Statement, ...]) -> int | None:
+        nonlocal remaining
+        for statement in block:
+            remaining -= 1
+            if remaining < 0:
+                raise StepLimitExceeded("program exceeded interpreter step budget")
+            if isinstance(statement, Assign):
+                env[statement.name] = evaluate(statement.value, env)
+            elif isinstance(statement, If):
+                chosen = statement.then_body if _as_bool(evaluate(statement.condition, env)) else statement.else_body
+                result = run_block(chosen)
+                if result is not None:
+                    return result
+            elif isinstance(statement, While):
+                while _as_bool(evaluate(statement.condition, env)):
+                    remaining -= 1
+                    if remaining < 0:
+                        raise StepLimitExceeded("program exceeded interpreter step budget")
+                    result = run_block(statement.body)
+                    if result is not None:
+                        return result
+            elif isinstance(statement, Return):
+                return _as_int(evaluate(statement.value, env))
+            else:
+                raise TypeError(f"unknown statement: {type(statement).__name__}")
+        return None
+
+    result = run_block(program)
+    if result is None:
+        raise RuntimeError("program terminated without returning a value")
+    return result
