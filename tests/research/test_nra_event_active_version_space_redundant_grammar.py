@@ -46,7 +46,7 @@ def test_finite_signature_collision_is_resolved_by_independent_query():
         "reverse": OPERATORS["reverse"],
         "sort": OPERATORS["sort"],
     }
-    examples = [([1, 2, 1], [1, 2, 1])]
+    examples = [([2, 1, 1], [1, 1, 2])]
     probes = [[2, 1, 2]]
     heldout_discriminator = [3, 1, 2]
 
