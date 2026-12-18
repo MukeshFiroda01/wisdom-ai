@@ -116,7 +116,7 @@ def synthesize_by_version_space_queries(
     if not pool:
         raise ValueError("query pool must contain an input not present in examples")
 
-    library = dict(operator_library or OPERATORS)
+    library = dict(OPERATORS if operator_library is None else operator_library)
     if not library:
         raise ValueError("operator_library must contain at least one operator")
     started = perf_counter()
