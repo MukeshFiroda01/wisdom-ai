@@ -140,7 +140,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "warning": (
             "Synthetic bounded-composition targets in a known DSL. Probe signatures "
             "are finite observational equivalence only. This does not test open-ended "
-            "primitive invention or establish general superiority."
+            "primitive invention or establish general superiority. Added aliases are exact duplicate callables; finite probe classes can still contain globally distinct programs, so class-level normalization is not assumed to remove every within-class alias bias."
         ),
     }
 
