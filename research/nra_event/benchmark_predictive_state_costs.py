@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import resource
 import statistics
 import subprocess
@@ -104,7 +103,7 @@ def run(seeds: int = 10, dimensions: int = 8, train_steps: int = 160,
     if seeds < 2 or dimensions < 1 or train_steps < 10 or test_steps < 1 or repeats < 3:
         raise ValueError("Use >=2 seeds, >=3 repeats, positive dimensions and sequence lengths")
     raw = []
-    script = str(Path(__file__).resolve())
+    script = "research.nra_event.benchmark_predictive_state_costs"
     for seed_index in range(seeds):
         seed = 20261218 + seed_index
         # Rotate method order across seeds to reduce systematic order bias.
@@ -113,7 +112,7 @@ def run(seeds: int = 10, dimensions: int = 8, train_steps: int = 160,
         order = order[shift:] + order[:shift]
         for method in order:
             command = [
-                sys.executable, script, "--worker", "--seed", str(seed),
+                sys.executable, "-m", script, "--worker", "--seed", str(seed),
                 "--method", method, "--dimensions", str(dimensions),
                 "--train-steps", str(train_steps), "--test-steps", str(test_steps),
                 "--repeats", str(repeats),
