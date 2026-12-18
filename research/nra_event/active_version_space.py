@@ -71,46 +71,51 @@ def _enumerate_version_space_prefix_shared(
     max_depth: int,
     library: Mapping[str, Callable],
 ) -> tuple[list[Program], int, int, int]:
-    """Enumerate the same bounded grammar while reusing each prefix's states.
+    """Enumerate the same grammar with lazy per-example prefix-state reuse.
 
-    Prefixes are never pruned for failing to match the target: later operators
-    may transform a nonmatching intermediate state into a matching program.
-    Returns candidates, complete programs examined, legacy candidate-example
-    checks (with the same early-mismatch convention), and operator applications.
+    A prefix/example state is computed only when a complete candidate reaches
+    that example during the reference algorithm's ordered exact-fit check.
+    Failed prefixes are never pruned: their states remain available to longer
+    programs. Returns candidates, programs examined, legacy candidate-example
+    checks, and newly executed operator applications.
     """
     if max_depth < 0:
         raise ValueError("max_depth must be non-negative")
     names = tuple(library)
-    candidates_by_depth: list[list[Program]] = [[] for _ in range(max_depth + 1)]
+    candidates: list[Program] = []
     examined = 0
     candidate_checks = 0
     operator_applications = 0
-    if all(x == y for x, y in examples):
-        candidates_by_depth[0].append(())
+    cache: dict[tuple[Program, int], tuple[int, ...]] = {}
 
-    # Each recursion frame owns the states for its prefix. Memory is bounded by
-    # O(max_depth * number_of_examples * state_size), not the whole search tree.
-    def visit(prefix: Program, states: tuple[tuple[int, ...], ...]) -> None:
-        nonlocal examined, candidate_checks, operator_applications
-        if len(prefix) >= max_depth:
-            return
-        for name in names:
-            next_prefix = prefix + (name,)
-            next_states = tuple(tuple(library[name](state)) for state in states)
-            operator_applications += len(states)
+    def state_for(prefix: Program, example_index: int) -> tuple[int, ...]:
+        nonlocal operator_applications
+        key = (prefix, example_index)
+        if key in cache:
+            return cache[key]
+        if not prefix:
+            state = examples[example_index][0]
+        else:
+            parent = prefix[:-1]
+            state = library[prefix[-1]](state_for(parent, example_index))
+            state = tuple(state)
+            operator_applications += 1
+        cache[key] = state
+        return state
+
+    if all(x == y for x, y in examples):
+        candidates.append(())
+    for depth in range(1, max_depth + 1):
+        for candidate in product(names, repeat=depth):
             examined += 1
             matches = True
-            for actual, (_, expected) in zip(next_states, examples):
+            for example_index, (_, expected) in enumerate(examples):
                 candidate_checks += 1
-                if actual != expected:
+                if state_for(candidate, example_index) != expected:
                     matches = False
                     break
             if matches:
-                candidates_by_depth[len(next_prefix)].append(next_prefix)
-            visit(next_prefix, next_states)
-
-    visit((), tuple(x for x, _ in examples))
-    candidates = [program for level in candidates_by_depth for program in level]
+                candidates.append(candidate)
     return candidates, examined, candidate_checks, operator_applications
 
 
