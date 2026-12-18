@@ -65,11 +65,12 @@ def _enumerate_version_space(
     return candidates, examined, evaluations
 
 
-def _description_length(program: Program, library: Mapping[str, Callable]) -> int:
+def _description_length(program: Program, library: Mapping[str, Callable] | None = None) -> int:
     """Finite grammar code length: Elias-gamma depth plus fixed-width operator IDs."""
     depth = len(program)
     depth_code_bits = 2 * ((depth + 1).bit_length() - 1) + 1
-    operator_bits = max(1, (len(library) - 1).bit_length())
+    operator_count = len(OPERATORS if library is None else library)
+    operator_bits = max(1, (operator_count - 1).bit_length())
     return depth_code_bits + depth * operator_bits
 
 
