@@ -14,6 +14,7 @@ def test_distribution_shift_benchmark_reports_all_conditions_and_coverage():
         "moderate_shift",
         "correlation_reversal",
         "near_collinear_train_then_reversal",
+        "target_mechanism_drift",
     ]
     for row in result["results"]:
         assert row["sparse_acceptances"] + row["sparse_abstentions"] == 2
@@ -62,3 +63,21 @@ def test_threshold_sensitivity_runs_multiple_predeclared_thresholds():
     assert len(result["thresholds"]) == 3
     assert [item["ambiguity_delta_bic"] for item in result["thresholds"]] == [0.0, 2.0, 6.0]
     assert all(len(item["aggregate_results"]) == 4 for item in result["thresholds"])
+
+
+def test_target_mechanism_drift_is_explicitly_reported():
+    result = run(
+        tasks=3,
+        train_examples=100,
+        test_examples=120,
+        noise=0.1,
+        seed=29,
+    )
+    drift = next(
+        row for row in result["results"]
+        if row["condition"] == "target_mechanism_drift"
+    )
+    assert drift["target_mechanism_changed"] is True
+    assert drift["test_target_support"] == [2, 5]
+    assert drift["tasks"] == 3
+    assert drift["sparse_test_rmse_when_accepted_mean"] is not None
