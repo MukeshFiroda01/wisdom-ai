@@ -33,3 +33,50 @@ def test_cegis_requires_examples_and_positive_round_limit():
         synthesize_with_counterexamples([], [[1]], lambda x: x)
     with pytest.raises(ValueError):
         synthesize_with_counterexamples([([1], [1])], [], lambda x: x, max_rounds=0)
+
+
+def test_active_version_space_uses_discriminating_queries_and_resolves_finite_pool():
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    examples = [([2, 2], [2, 2])]
+    pool = [[1, 2, 3], [4, 5, 6], [2, 2, 2], [7, 8, 9], [1, 3, 5]]
+    oracle = lambda x: tuple(v for v in x if v % 2 == 0)
+    active = synthesize_by_version_space_queries(
+        examples, pool, oracle, max_depth=1, strategy="active"
+    )
+    fixed = synthesize_by_version_space_queries(
+        examples, pool, oracle, max_depth=1, strategy="fixed"
+    )
+    assert active.program == ("keep_even",)
+    assert active.resolved_on_query_pool
+    assert active.remaining_candidates > 0
+    assert active.oracle_queries <= fixed.oracle_queries
+    assert all(
+        __import__("research.nra_event.program_induction", fromlist=["execute"]).execute(
+            active.program, x
+        ) == oracle(x)
+        for x in pool
+    )
+
+
+def test_active_version_space_reports_grammar_mismatch_without_claiming_success():
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    result = synthesize_by_version_space_queries(
+        [([1, 2], [1, 4])],
+        [[2, 3], [3, 4]],
+        lambda x: tuple(v * v for v in x),
+        max_depth=2,
+    )
+    assert result.program is None
+    assert not result.resolved_on_query_pool
+
+
+def test_active_version_space_validates_query_pool_and_limits():
+    import pytest
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    with pytest.raises(ValueError):
+        synthesize_by_version_space_queries([([1], [1])], [], lambda x: x)
+    with pytest.raises(ValueError):
+        synthesize_by_version_space_queries([([1], [1])], [[2]], lambda x: x, max_queries=-1)
