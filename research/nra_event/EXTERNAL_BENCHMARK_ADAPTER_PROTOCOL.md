@@ -60,6 +60,26 @@ For each selected problem:
 
 **Baselines:** supplied PushGP reference implementation where applicable; direct hand-coded/reference solution as an upper-bound correctness check (not a fair synthesis baseline); a simple enumerative or grammar-guided baseline where a compatible implementation exists. Compare under matched primitives, examples, time, and memory budgets. Do not compare an NRA system given extra task-specific information against a baseline that is not.
 
+
+### PSB2 first-wave task shortlist (predeclared before running NRA)
+
+Use these eight tasks for the first adapter smoke/evaluation wave. The selection is intended to span different input/output structures, not to maximize NRA's expected score:
+
+| Task | Main structure exercised | Why included |
+|---|---|---|
+| `gcd` | Numeric algorithm / iterative state | A compact algorithmic task with a strong conventional baseline. |
+| `fizz-buzz` | Branching and modular predicates | Checks conditional composition and output formatting. |
+| `camel-case` | String tokenization and transformation | Tests sequence/string operations and boundary handling. |
+| `indices-of-substring` | String search with overlapping matches | Exposes off-by-one and overlap errors. |
+| `leaders` | Vector scan / suffix condition | Requires reasoning about later elements, not just local mapping. |
+| `find-pair` | Vector search with target constraint | Tests relational selection and duplicate/negative cases. |
+| `mastermind` | Multiset matching plus positional matching | Tests two interacting counting rules. |
+| `bowling` | Stateful parsing and scoring | Tests sequential state and special-case transitions. |
+
+The PSB2 paper defines the task semantics and input/output types; consult the reference implementation for exact edge-case behavior. The suite's original PushGP study used 100 runs per task and 2,000 unseen test cases, and reported that PushGP solved 17 of 25 tasks in at least one run; use these results as historical context, not as a directly comparable result unless the same protocol and resources are reproduced. Cite Helmuth and Kelly (GECCO 2021, DOI 10.1145/3449639.3459285).
+
+For the first implementation smoke test, use one small problem (for example `gcd`) and a tiny local fixture. Do not download or evaluate the full task pool until the adapter's split integrity, reference semantics, license status, and baseline harness are checked. The eight-task list is a first wave, not a substitute for reporting full-suite coverage later.
+
 ### B. SyGuS
 
 Select benchmark instances before tuning, spanning at least two theory/grammar categories (for example, linear integer arithmetic and bit-vectors, if supported by the candidate system).
