@@ -47,7 +47,7 @@ jobs:
           mkdir -p /tmp/nra-version-space
           python -m pytest -q tests/research/test_nra_event_active_version_space_prefix_sharing.py
           python -m research.nra_event.benchmark_prefix_sharing --output /tmp/nra-version-space/prefix-sharing.json
-      - name: Compare tuple-key and integer-key prefix caches
+      - name: Compare tuple-key reference and depth-adaptive prefix caches
         run: |
           mkdir -p /tmp/nra-version-space
           python -m research.nra_event.benchmark_prefix_cache_keys --output /tmp/nra-version-space/prefix-cache-keys.json
