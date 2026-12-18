@@ -51,3 +51,27 @@ def test_prefix_shared_identity_candidate_and_zero_depth():
     )
     assert candidates == [()]
     assert examined == checks == applications == 0
+
+
+
+def test_prefix_shared_integer_ids_preserve_negative_and_arbitrary_precision_states():
+    huge = 10**100
+    library = {
+        "shift": lambda values: tuple(x - 7 for x in values),
+        "scale": lambda values: tuple(x * huge for x in values),
+    }
+    examples = (
+        ((-huge, 2), (-huge - 7, 2 - 7)),
+        ((huge, -3), (huge - 7, -10)),
+    )
+
+    reference, reference_examined, reference_checks = _enumerate_version_space(
+        examples, 2, library
+    )
+    shared, shared_examined, shared_checks, _ = _enumerate_version_space_prefix_shared(
+        examples, 2, library
+    )
+
+    assert shared == reference
+    assert shared_examined == reference_examined
+    assert shared_checks == reference_checks
