@@ -53,20 +53,25 @@ def run(
 
     rng = np.random.default_rng(seed)
     conditions = (
-        ("no_shift", 0.0, 0.0),
-        ("moderate_shift", 0.0, 0.9),
-        ("correlation_reversal", 0.99, -0.99),
-        ("near_collinear_train_then_reversal", 0.9999, -0.9999),
+        ("no_shift", 0.0, 0.0, False),
+        ("moderate_shift", 0.0, 0.9, False),
+        ("correlation_reversal", 0.99, -0.99, False),
+        ("near_collinear_train_then_reversal", 0.9999, -0.9999, False),
+        # The data distribution is stable, but the target mechanism changes.
+        ("target_mechanism_drift", 0.0, 0.0, True),
     )
     rows = []
-    for name, train_corr, test_corr in conditions:
+    for name, train_corr, test_corr, target_drift in conditions:
         accepted = correct_support = 0
         sparse_errors, dense_errors, oracle_errors = [], [], []
         for _ in range(tasks):
             train_x = _features(rng, train_examples, train_corr)
             test_x = _features(rng, test_examples, test_corr)
             train_y = _target(train_x, noise, rng)
-            test_y = 0.8 + 1.7 * test_x[:, 1] - 0.4 * test_x[:, 5]
+            if target_drift:
+                test_y = 0.8 - 1.2 * test_x[:, 2] + 0.9 * test_x[:, 5]
+            else:
+                test_y = 0.8 + 1.7 * test_x[:, 1] - 0.4 * test_x[:, 5]
 
             examples = [
                 (row, (target,)) for row, target in zip(train_x, train_y)
@@ -91,13 +96,17 @@ def run(
             test_design = np.column_stack((np.ones(test_examples), test_x))
             dense_prediction = test_design @ dense_coefficients
             dense_errors.append(_rmse(dense_prediction, test_y))
-            oracle_errors.append(_rmse(
-                0.8 + 1.7 * test_x[:, 1] - 0.4 * test_x[:, 5],
-                test_y,
-            ))
+            test_oracle = (
+                0.8 - 1.2 * test_x[:, 2] + 0.9 * test_x[:, 5]
+                if target_drift
+                else 0.8 + 1.7 * test_x[:, 1] - 0.4 * test_x[:, 5]
+            )
+            oracle_errors.append(_rmse(test_oracle, test_y))
 
         rows.append({
             "condition": name,
+            "target_mechanism_changed": target_drift,
+            "test_target_support": [2, 5] if target_drift else list(TRUE_SUPPORT),
             "train_distractor_correlation": train_corr,
             "test_distractor_correlation": test_corr,
             "tasks": tasks,
@@ -128,8 +137,8 @@ def run(
         "ambiguity_delta_bic": ambiguity_delta_bic,
         "results": rows,
         "limitations": [
-            "Synthetic linear systems and one controlled covariance shift.",
-            "The target function is invariant; only a distractor correlation shifts.",
+            "Synthetic linear systems with controlled covariance and target-mechanism shifts.",
+            "The target-mechanism-drift condition intentionally changes the true support after training.",
             "Dense least squares is one comparator, not a complete baseline suite.",
             "No wall-clock, memory, energy, or independent reproduction claim.",
         ],
@@ -173,7 +182,7 @@ def run_multiseed(
     ]
     aggregate = []
     for index, name in enumerate(
-        ("no_shift", "moderate_shift", "correlation_reversal", "near_collinear_train_then_reversal")
+        ("no_shift", "moderate_shift", "correlation_reversal", "near_collinear_train_then_reversal", "target_mechanism_drift")
     ):
         rows = [result["results"][index] for result in runs]
         total = sum(row["tasks"] for row in rows)
