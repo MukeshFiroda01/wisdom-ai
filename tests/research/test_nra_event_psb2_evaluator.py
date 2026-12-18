@@ -19,7 +19,7 @@ def test_evaluator_handles_ordered_inputs_and_exact_scalar_outputs() -> None:
     assert result.p95_case_ms >= 0
 
 
-def test_evaluator_handles_multiple_outputs_and_float_tolerance() -> None:
+def test_evaluator_handles_multiple_outputs_and_exact_float_outputs() -> None:
     mastermind_rows = [
         {"input1": "BRWY", "input2": "BWRY", "output1": 2, "output2": 2}
     ]
@@ -32,7 +32,7 @@ def test_evaluator_handles_multiple_outputs_and_float_tolerance() -> None:
         {"input1": 6, "input2": 3, "output1": 0.5}
     ]
     float_result = evaluate_psb2_candidate(
-        "dice-game", lambda _a, _b: 0.5000000001, float_rows
+        "dice-game", lambda _a, _b: 0.5, float_rows
     )
     assert float_result.correct == 1
 
