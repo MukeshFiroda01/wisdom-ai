@@ -228,8 +228,9 @@ def run_multiseed(
         "aggregate_results": aggregate,
         "per_seed_results": runs,
         "limitations": [
-            "Synthetic linear systems and one controlled covariance shift.",
-            "The target function is invariant; only a distractor correlation shifts.",
+            "Synthetic linear systems with controlled covariance and target-mechanism shifts.",
+            "The target-mechanism-drift condition changes the true support after training.",
+            "Support recovery is evaluated against the training mechanism; test RMSE measures transfer to the changed target.",
             "Dense least squares is one comparator, not a complete baseline suite.",
             "No wall-clock, memory, energy, or independent reproduction claim.",
         ],
