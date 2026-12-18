@@ -95,9 +95,9 @@ def run(
                     accepted += 1
                     detected += int(alarm)
                     calibration_mses.append(cal_mse)
-                    if condition == "stable":
+                    if not target_drift:
                         false_alarms += int(alarm)
-                    elif target_drift:
+                    else:
                         misses += int(not alarm)
 
             rows.append({
@@ -108,6 +108,12 @@ def run(
                 "alarm_rate": detected / accepted if accepted else None,
                 "wilson_95": _wilson(detected, accepted),
                 "false_alarms": false_alarms,
+                "false_alarm_rate": (
+                    false_alarms / accepted if accepted and not target_drift else None
+                ),
+                "detection_rate": (
+                    detected / accepted if accepted and target_drift else None
+                ),
                 "misses": misses,
                 "mean_calibration_mse": mean(calibration_mses) if calibration_mses else None,
                 "threshold_z": z_threshold,
