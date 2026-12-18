@@ -65,3 +65,10 @@ This is a real scaling warning: more input/output symbols increase the number of
 The benchmark artifact records configuration, per-run summaries, per-seed aggregate values, and scope. The smoke artifact is a pipeline check only and is not a substitute for the full sweep. Timings are environment-specific CI measurements and should be treated as comparative within-run observations, not portable absolute latency claims.
 
 The full research workflow completed successfully with no failed steps. This indicates the scripted experiments and artifact uploads completed; it does not mean the scientific hypotheses passed every threshold.
+
+
+## 6. December 18 follow-up evidence
+
+A later expanded run on revision `2be0a4baaca70a57d1db9b04f2accb0ccb191dab` completed the expanded complexity, structural robustness, incomplete-episode, contextual validation, behavior-first, symbolic/hybrid, composition, and predictive-update benchmarks. The audited results and updated artifact provenance are documented in [December 18 Research Evidence Audit](DECEMBER_18_RESEARCH_EVIDENCE_AUDIT.md).
+
+The newer results refine the earlier figures in this report. In particular, state-merging matches EDSM at 100% median exact recovery for the random 8-state tier at budget 64 while building faster (1.297 ms vs 2.862 ms). Contextual mean discovery also fails an important variance-only negative control: clean-test MAE is worse than the global model on all three seeds, despite positive validation gains. See the follow-up audit before reusing earlier figures as the latest result.
