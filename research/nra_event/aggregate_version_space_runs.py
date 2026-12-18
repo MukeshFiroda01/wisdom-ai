@@ -11,6 +11,8 @@ T_975 = {
     7: 2.447, 8: 2.365, 9: 2.306, 10: 2.262, 11: 2.228,
     12: 2.201, 13: 2.179, 14: 2.160, 15: 2.145, 16: 2.131,
     17: 2.120, 18: 2.110, 19: 2.101, 20: 2.093,
+    21: 2.086, 22: 2.080, 23: 2.074, 24: 2.069, 25: 2.064,
+    26: 2.060, 27: 2.056, 28: 2.052, 29: 2.048, 30: 2.045,
 }
 
 
@@ -18,7 +20,12 @@ def interval(values: list[float]) -> dict[str, float | None]:
     center = mean(values)
     if len(values) < 2:
         return {"mean": center, "ci95_low": None, "ci95_high": None}
-    critical = T_975.get(len(values), 1.96)
+    if len(values) not in T_975:
+        raise ValueError(
+            f"Student-t critical value unavailable for n={len(values)}; "
+            "extend T_975 rather than silently substituting a normal approximation"
+        )
+    critical = T_975[len(values)]
     half = critical * stdev(values) / (len(values) ** 0.5)
     return {"mean": center, "ci95_low": center - half, "ci95_high": center + half}
 
