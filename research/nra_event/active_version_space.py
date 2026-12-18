@@ -207,7 +207,7 @@ def synthesize_by_version_space_queries(
     resolved = bool(candidates)
     if candidates:
         for x in pool:
-            outputs = [execute(program, x) for program in candidates]
+            outputs = [_execute(program, x, library) for program in candidates]
             program_evaluations += len(candidates)
             if len(set(outputs)) > 1:
                 resolved = False
