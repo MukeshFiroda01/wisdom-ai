@@ -49,6 +49,16 @@ jobs:
               --max-depth 3 --target-depth 3 --signature-probe-size 16 \
               --output "/tmp/nra-version-space/depth3-$seed.json"
           done
+      - name: Aggregate depth-two seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth2-*.json \
+            --output /tmp/nra-version-space/aggregate-depth2.json
+      - name: Aggregate depth-three seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth3-*.json \
+            --output /tmp/nra-version-space/aggregate-depth3.json
       - name: Upload multi-seed composition results
         uses: actions/upload-artifact@v4
         with:
