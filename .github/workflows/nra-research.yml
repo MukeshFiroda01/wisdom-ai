@@ -57,6 +57,7 @@ jobs:
           tests/research/test_nra_event_stateful_sample_efficiency.py
           tests/research/test_nra_event_stateful_sample_efficiency_sweep.py
           tests/research/test_nra_event_stateful_composition.py
+          tests/research/test_nra_event_stateful_truncation.py
           tests/research/test_nra_event_hybrid_primitives.py
           tests/research/test_nra_event_hidden_mode_reuse.py
           tests/research/test_nra_event_shared_mechanism_discovery.py
@@ -177,6 +178,20 @@ jobs:
         with:
           name: stateful-structural-robustness
           path: /tmp/stateful-structural-robustness.json
+          if-no-files-found: error
+      - name: Benchmark controlled incomplete-episode learning
+        run: >-
+          python -m research.nra_event.benchmark_stateful_truncation
+          --tasks 12 --seeds 20261228 20261229 20261230
+          --state-sizes 4 8 --budgets 16 32 64
+          --max-prefix-lengths 2 4 6 8 --train-episodes 64
+          --train-length 8 --test-sequences 100
+          --output /tmp/stateful-truncation.json
+      - name: Upload incomplete-episode results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-truncation
+          path: /tmp/stateful-truncation.json
           if-no-files-found: error
       - name: Benchmark reusable stateful composition across task pairs
         run: python -m research.nra_event.benchmark_stateful_composition --components-per-side 4 --train-episodes 64
