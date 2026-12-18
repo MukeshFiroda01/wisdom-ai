@@ -65,6 +65,54 @@ def _enumerate_version_space(
     return candidates, examined, evaluations
 
 
+
+def _enumerate_version_space_prefix_shared(
+    examples: Sequence[tuple[tuple[int, ...], tuple[int, ...]]],
+    max_depth: int,
+    library: Mapping[str, Callable],
+) -> tuple[list[Program], int, int, int]:
+    """Enumerate the same bounded grammar while reusing each prefix's states.
+
+    Prefixes are never pruned for failing to match the target: later operators
+    may transform a nonmatching intermediate state into a matching program.
+    Returns candidates, complete programs examined, legacy candidate-example
+    checks (with the same early-mismatch convention), and operator applications.
+    """
+    if max_depth < 0:
+        raise ValueError("max_depth must be non-negative")
+    names = tuple(library)
+    candidates: list[Program] = []
+    examined = 0
+    candidate_checks = 0
+    operator_applications = 0
+    if all(x == y for x, y in examples):
+        candidates.append(())
+
+    # Each recursion frame owns the states for its prefix. Memory is bounded by
+    # O(max_depth * number_of_examples * state_size), not the whole search tree.
+    def visit(prefix: Program, states: tuple[tuple[int, ...], ...]) -> None:
+        nonlocal examined, candidate_checks, operator_applications
+        if len(prefix) >= max_depth:
+            return
+        for name in names:
+            next_prefix = prefix + (name,)
+            next_states = tuple(tuple(library[name](state)) for state in states)
+            operator_applications += len(states)
+            examined += 1
+            matches = True
+            for actual, (_, expected) in zip(next_states, examples):
+                candidate_checks += 1
+                if actual != expected:
+                    matches = False
+                    break
+            if matches:
+                candidates.append(next_prefix)
+            visit(next_prefix, next_states)
+
+    visit((), tuple(x for x, _ in examples))
+    return candidates, examined, candidate_checks, operator_applications
+
+
 def _description_length(program: Program, library: Mapping[str, Callable] | None = None) -> int:
     """Finite grammar code length: Elias-gamma depth plus fixed-width operator IDs."""
     depth = len(program)
