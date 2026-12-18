@@ -15,14 +15,14 @@ from research.nra_event.psb2_adapter import PSB2_PROBLEMS
 
 _FIELD = re.compile(r"^(input|output)(\d+)$")
 PSB2_TASK_SCHEMAS: dict[str, dict[str, Any]] = {
-    "gcd": {"inputs": ("positive_int", "positive_int"), "outputs": ("int",)},
-    "dice-game": {"inputs": ("int", "int"), "outputs": ("number",)},
-    "fizz-buzz": {"inputs": ("int",), "outputs": ("str",)},
-    "camel-case": {"inputs": ("str",), "outputs": ("str",)},
-    "indices-of-substring": {"inputs": ("str", "str"), "outputs": ("int_vector",)},
-    "leaders": {"inputs": ("int_vector",), "outputs": ("int_vector",)},
-    "find-pair": {"inputs": ("int_vector", "int"), "outputs": ("int", "int")},
-    "mastermind": {"inputs": ("str", "str"), "outputs": ("int", "int")},
+    "gcd": {"inputs": ("int_1_1m", "int_1_1m"), "outputs": ("int",)},
+    "dice-game": {"inputs": ("int_1_1000", "int_1_1000"), "outputs": ("number",)},
+    "fizz-buzz": {"inputs": ("int_1_1m",), "outputs": ("str",)},
+    "camel-case": {"inputs": ("str_1_20",), "outputs": ("str",)},
+    "indices-of-substring": {"inputs": ("str_1_20", "str_1_20"), "outputs": ("int_vector",)},
+    "leaders": {"inputs": ("leaders_vector",), "outputs": ("int_vector",)},
+    "find-pair": {"inputs": ("pair_vector", "target_int"), "outputs": ("int", "int")},
+    "mastermind": {"inputs": ("mastermind_code", "mastermind_code"), "outputs": ("int", "int")},
     "bowling": {"inputs": ("str",), "outputs": ("int",)},
 }
 
