@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import product
 from time import perf_counter
-from typing import Callable, Literal, Sequence
+from typing import Callable, Literal, Mapping, Sequence
 
-from research.nra_event.program_induction import OPERATORS, execute
+from research.nra_event.program_induction import OPERATORS
 
 Example = tuple[Sequence[int], Sequence[int]]
 Oracle = Callable[[Sequence[int]], Sequence[int]]
@@ -33,11 +33,19 @@ class ActiveVersionSpaceResult:
     program_evaluations: int = 0
 
 
+def _execute(program: Program, values: Sequence[int], library: Mapping[str, Callable]) -> tuple[int, ...]:
+    state = tuple(values)
+    for name in program:
+        state = tuple(library[name](state))
+    return state
+
+
 def _enumerate_version_space(
     examples: Sequence[tuple[tuple[int, ...], tuple[int, ...]]],
     max_depth: int,
+    library: Mapping[str, Callable],
 ) -> tuple[list[Program], int, int]:
-    names = tuple(OPERATORS)
+    names = tuple(library)
     candidates: list[Program] = []
     examined = 0
     evaluations = 0
@@ -49,7 +57,7 @@ def _enumerate_version_space(
             matches = True
             for x, y in examples:
                 evaluations += 1
-                if execute(candidate, x) != y:
+                if _execute(candidate, x, library) != y:
                     matches = False
                     break
             if matches:
@@ -57,19 +65,19 @@ def _enumerate_version_space(
     return candidates, examined, evaluations
 
 
-def _description_length(program: Program) -> int:
+def _description_length(program: Program, library: Mapping[str, Callable]) -> int:
     """Finite grammar code length: Elias-gamma depth plus fixed-width operator IDs."""
     depth = len(program)
     depth_code_bits = 2 * ((depth + 1).bit_length() - 1) + 1
-    operator_bits = max(1, (len(OPERATORS) - 1).bit_length())
+    operator_bits = max(1, (len(library) - 1).bit_length())
     return depth_code_bits + depth * operator_bits
 
 
-def _partition_score(candidates: Sequence[Program], x: tuple[int, ...]) -> int:
+def _partition_score(candidates: Sequence[Program], x: tuple[int, ...], library: Mapping[str, Callable]) -> int:
     """Sum of squared bucket sizes; lower means a more balanced split."""
     counts: dict[tuple[int, ...], int] = {}
     for program in candidates:
-        output = execute(program, x)
+        output = _execute(program, x, library)
         counts[output] = counts.get(output, 0) + 1
     return sum(size * size for size in counts.values())
 
@@ -83,6 +91,7 @@ def synthesize_by_version_space_queries(
     max_queries: int = 32,
     strategy: Literal["active", "fixed", "behavior_uniform", "mdl_behavior"] = "active",
     signature_inputs: Sequence[Sequence[int]] | None = None,
+    operator_library: Mapping[str, Callable] | None = None,
 ) -> ActiveVersionSpaceResult:
     """Filter exact-fit programs using active, fixed, or behavior-normalized queries. MDL uses a declared finite-grammar code length.
 
@@ -107,8 +116,11 @@ def synthesize_by_version_space_queries(
     if not pool:
         raise ValueError("query pool must contain an input not present in examples")
 
+    library = dict(operator_library or OPERATORS)
+    if not library:
+        raise ValueError("operator_library must contain at least one operator")
     started = perf_counter()
-    candidates, examined, program_evaluations = _enumerate_version_space(normalized, max_depth)
+    candidates, examined, program_evaluations = _enumerate_version_space(normalized, max_depth, library)
     initial_count = len(candidates)
     queried: list[tuple[int, ...]] = []
     history = [len(candidates)]
@@ -125,20 +137,20 @@ def synthesize_by_version_space_queries(
     class_weights: dict[tuple[tuple[int, ...], ...], float] = {}
     if strategy in ("behavior_uniform", "mdl_behavior"):
         for program in candidates:
-            signature = tuple(execute(program, x) for x in probes)
+            signature = tuple(_execute(program, x, library) for x in probes)
             signature_evaluations += len(probes)
             program_evaluations += len(probes)
             signatures.setdefault(signature, []).append(program)
         for signature, programs in signatures.items():
             class_weights[signature] = (
                 1.0 if strategy == "behavior_uniform"
-                else sum(2.0 ** (-_description_length(p)) for p in programs)
+                else sum(2.0 ** (-_description_length(p, library)) for p in programs)
             )
 
     while candidates and remaining and len(queried) < max_queries:
         discriminating = []
         for x in remaining:
-            outputs = [execute(program, x) for program in candidates]
+            outputs = [_execute(program, x, library) for program in candidates]
             program_evaluations += len(candidates)
             if len(set(outputs)) > 1:
                 discriminating.append(x)
@@ -147,7 +159,7 @@ def synthesize_by_version_space_queries(
         if strategy in ("active", "fixed"):
             if strategy == "active":
                 program_evaluations += len(discriminating) * len(candidates)
-                selected = min(discriminating, key=lambda x: (_partition_score(candidates, x), remaining.index(x)))
+                selected = min(discriminating, key=lambda x: (_partition_score(candidates, x, library), remaining.index(x)))
             else:
                 selected = discriminating[0]
         else:
@@ -158,7 +170,7 @@ def synthesize_by_version_space_queries(
                            for p in members]
                     total = sum(raw)
                     for program, prior in zip(members, raw):
-                        output = execute(program, x)
+                        output = _execute(program, x, library)
                         mass = class_weights[signature] * prior / total
                         buckets[output] = buckets.get(output, 0.0) + mass
                 return sum(weight * weight for weight in buckets.values())
@@ -172,14 +184,14 @@ def synthesize_by_version_space_queries(
         filtered = []
         for program in candidates:
             program_evaluations += 1
-            if execute(program, selected) == expected:
+            if _execute(program, selected, library) == expected:
                 filtered.append(program)
         candidates = filtered
         history.append(len(candidates))
         if strategy in ("behavior_uniform", "mdl_behavior"):
             surviving: dict[tuple[tuple[int, ...], ...], list[Program]] = {}
             for program in candidates:
-                signature = tuple(execute(program, probe) for probe in probes)
+                signature = tuple(_execute(program, probe, library) for probe in probes)
                 signature_evaluations += len(probes)
                 program_evaluations += len(probes)
                 surviving.setdefault(signature, []).append(program)
