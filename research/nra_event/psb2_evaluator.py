@@ -49,6 +49,68 @@ def _indexed_fields(row: Mapping[str, Any], prefix: str) -> list[str]:
     return [key for _, key in indexed]
 
 
+
+# Type/range contracts transcribed from Helmuth & Kelly (GECCO 2021), Table 1.
+# Bounds are part of the benchmark contract, not learned from the examples.
+PSB2_TASK_SCHEMAS: dict[str, dict[str, Any]] = {
+    "gcd": {"inputs": ("int_pos", "int_pos"), "outputs": ("int",)},
+    "fizz-buzz": {"inputs": ("int_1_1m",), "outputs": ("str",)},
+    "camel-case": {"inputs": ("str_1_20",), "outputs": ("str",)},
+    "indices-of-substring": {"inputs": ("str_1_20", "str_1_20"), "outputs": ("int_vector",)},
+    "leaders": {"inputs": ("int_vector_0_20",), "outputs": ("int_vector",)},
+    "find-pair": {"inputs": ("int_vector_2_20", "int_-20k_20k"), "outputs": ("int", "int")},
+    "mastermind": {"inputs": ("mastermind_code", "mastermind_code"), "outputs": ("int", "int")},
+    "bowling": {"inputs": ("str",), "outputs": ("int",)},
+}
+
+
+def _matches_schema(value: Any, kind: str) -> bool:
+    if kind == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if kind == "int_pos":
+        return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1_000_000
+    if kind == "int_1_1m":
+        return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1_000_000
+    if kind == "int_-20k_20k":
+        return isinstance(value, int) and not isinstance(value, bool) and -20_000 <= value <= 20_000
+    if kind == "str":
+        return isinstance(value, str)
+    if kind == "str_1_20":
+        return isinstance(value, str) and 1 <= len(value) <= 20
+    if kind == "mastermind_code":
+        return isinstance(value, str) and len(value) == 4 and set(value) <= set("BRWYOG")
+    if kind == "int_vector":
+        return isinstance(value, list) and all(isinstance(x, int) and not isinstance(x, bool) for x in value)
+    if kind == "int_vector_0_20":
+        return isinstance(value, list) and len(value) <= 20 and all(
+            isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 1000 for x in value
+        )
+    if kind == "int_vector_2_20":
+        return isinstance(value, list) and 2 <= len(value) <= 20 and all(
+            isinstance(x, int) and not isinstance(x, bool) and -10_000 <= x <= 10_000 for x in value
+        )
+    return False
+
+
+def validate_psb2_example(problem: str, row: Mapping[str, Any]) -> None:
+    """Raise ValueError when a row violates the selected task's public schema."""
+    if problem not in PSB2_TASK_SCHEMAS:
+        raise ValueError(f"no frozen task schema for PSB2 problem {problem!r}")
+    schema = PSB2_TASK_SCHEMAS[problem]
+    input_fields = _indexed_fields(row, "input")
+    output_fields = _indexed_fields(row, "output")
+    if len(input_fields) != len(schema["inputs"]):
+        raise ValueError(f"{problem}: expected {len(schema['inputs'])} inputs, got {len(input_fields)}")
+    if len(output_fields) != len(schema["outputs"]):
+        raise ValueError(f"{problem}: expected {len(schema['outputs'])} outputs, got {len(output_fields)}")
+    for key, kind in zip(input_fields, schema["inputs"]):
+        if not _matches_schema(row[key], kind):
+            raise ValueError(f"{problem}: {key} violates input type/range {kind}")
+    for key, kind in zip(output_fields, schema["outputs"]):
+        if not _matches_schema(row[key], kind):
+            raise ValueError(f"{problem}: {key} violates output type {kind}")
+
+
 def _equal(actual: Any, expected: Any, *, float_tolerance: bool) -> bool:
     if isinstance(expected, bool):
         return isinstance(actual, bool) and actual is expected
@@ -100,6 +162,7 @@ def evaluate_psb2_candidate(
     float_tolerance = problem in _FLOAT_TASKS
 
     for row in examples:
+        validate_psb2_example(problem, row)
         input_fields = _indexed_fields(row, "input")
         output_fields = _indexed_fields(row, "output")
         args = [row[key] for key in input_fields]
