@@ -150,33 +150,43 @@ def synthesize_by_version_space_queries(
 
     while candidates and remaining and len(queried) < max_queries:
         discriminating = []
+        outputs_by_input: dict[tuple[int, ...], list[tuple[int, ...]]] = {}
         for x in remaining:
             outputs = [_execute(program, x, library) for program in candidates]
             program_evaluations += len(candidates)
+            outputs_by_input[x] = outputs
             if len(set(outputs)) > 1:
                 discriminating.append(x)
         if not discriminating:
             break
         if strategy in ("active", "fixed"):
             if strategy == "active":
-                program_evaluations += len(discriminating) * len(candidates)
-                selected = min(discriminating, key=lambda x: (_partition_score(candidates, x, library), remaining.index(x)))
+                def partition_score_from_outputs(x: tuple[int, ...]) -> int:
+                    counts: dict[tuple[int, ...], int] = {}
+                    for output in outputs_by_input[x]:
+                        counts[output] = counts.get(output, 0) + 1
+                    return sum(size * size for size in counts.values())
+
+                selected = min(
+                    discriminating,
+                    key=lambda x: (partition_score_from_outputs(x), remaining.index(x)),
+                )
             else:
                 selected = discriminating[0]
         else:
             def weighted_score(x: tuple[int, ...]) -> float:
                 buckets: dict[tuple[int, ...], float] = {}
+                output_by_program = dict(zip(candidates, outputs_by_input[x]))
                 for signature, members in signatures.items():
                     raw = [2.0 ** (-_description_length(p, library)) if strategy == "mdl_behavior" else 1.0
                            for p in members]
                     total = sum(raw)
                     for program, prior in zip(members, raw):
-                        output = _execute(program, x, library)
+                        output = output_by_program[program]
                         mass = class_weights[signature] * prior / total
                         buckets[output] = buckets.get(output, 0.0) + mass
                 return sum(weight * weight for weight in buckets.values())
 
-            program_evaluations += len(discriminating) * len(candidates)
             selected = min(discriminating, key=lambda x: (weighted_score(x), remaining.index(x)))
 
         expected = tuple(oracle(selected))
