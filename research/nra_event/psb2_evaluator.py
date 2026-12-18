@@ -16,7 +16,7 @@ from research.nra_event.psb2_adapter import PSB2_PROBLEMS
 _FIELD = re.compile(r"^(input|output)(\d+)$")
 PSB2_TASK_SCHEMAS: dict[str, dict[str, Any]] = {
     "gcd": {"inputs": ("int_1_1m", "int_1_1m"), "outputs": ("int",)},
-    "dice-game": {"inputs": ("int_1_1000", "int_1_1000"), "outputs": ("number",)},
+    "dice-game": {"inputs": ("int_1_1000", "int_1_1000"), "outputs": ("float",)},
     "fizz-buzz": {"inputs": ("int_1_1m",), "outputs": ("str",)},
     "camel-case": {"inputs": ("str_1_20",), "outputs": ("str",)},
     "indices-of-substring": {"inputs": ("str_1_20", "str_1_20"), "outputs": ("int_vector",)},
