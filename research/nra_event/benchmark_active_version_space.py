@@ -121,7 +121,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             "per_task_oracle_queries": row["queries"],
         }
 
-    baseline = summary["active"]["mean_oracle_queries"]
+    baseline = summary["fixed"]["mean_oracle_queries"]
     for policy, row in summary.items():
         row["query_reduction_vs_program_uniform"] = (
             (baseline - row["mean_oracle_queries"]) / baseline if baseline else 0.0
