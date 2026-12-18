@@ -81,4 +81,7 @@ def test_redundant_grammar_benchmark_keeps_target_semantics_fixed():
     assert baseline["grammar_operator_count"] == len(OPERATORS)
     assert redundant["grammar_operator_count"] == len(OPERATORS) + 3
     assert redundant["redundant_aliases"] == 3
-    assert all(row["heldout_exact_tasks"] <= 2 for row in redundant["policies"].values())
+    assert (baseline["policies"]["behavior_uniform"]["mean_oracle_queries"]
+            == redundant["policies"]["behavior_uniform"]["mean_oracle_queries"])
+    assert (baseline["policies"]["behavior_uniform"]["heldout_exact_tasks"]
+            == redundant["policies"]["behavior_uniform"]["heldout_exact_tasks"])
