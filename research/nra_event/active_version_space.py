@@ -1,0 +1,129 @@
+"""Active version-space synthesis for the NRA toy DSL.
+
+Unlike first-fit CEGIS, this keeps every program consistent with observations
+and chooses oracle queries that maximally partition the remaining hypotheses.
+The oracle is a finite experimental interface, not a formal proof oracle.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import product
+from time import perf_counter
+from typing import Callable, Literal, Sequence
+
+from research.nra_event.program_induction import OPERATORS, execute
+
+Example = tuple[Sequence[int], Sequence[int]]
+Oracle = Callable[[Sequence[int]], Sequence[int]]
+Program = tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ActiveVersionSpaceResult:
+    program: Program | None
+    initial_candidates: int
+    remaining_candidates: int
+    oracle_queries: int
+    queried_inputs: tuple[tuple[int, ...], ...]
+    candidate_history: tuple[int, ...]
+    resolved_on_query_pool: bool
+    programs_examined: int
+    elapsed_ms: float
+
+
+def _enumerate_version_space(
+    examples: Sequence[tuple[tuple[int, ...], tuple[int, ...]]],
+    max_depth: int,
+) -> tuple[list[Program], int]:
+    names = tuple(OPERATORS)
+    candidates: list[Program] = []
+    examined = 0
+    if all(x == y for x, y in examples):
+        candidates.append(())
+    for depth in range(1, max_depth + 1):
+        for candidate in product(names, repeat=depth):
+            examined += 1
+            if all(execute(candidate, x) == y for x, y in examples):
+                candidates.append(candidate)
+    return candidates, examined
+
+
+def _partition_score(candidates: Sequence[Program], x: tuple[int, ...]) -> int:
+    """Sum of squared bucket sizes; lower means a more balanced split."""
+    counts: dict[tuple[int, ...], int] = {}
+    for program in candidates:
+        output = execute(program, x)
+        counts[output] = counts.get(output, 0) + 1
+    return sum(size * size for size in counts.values())
+
+
+def synthesize_by_version_space_queries(
+    examples: Sequence[Example],
+    query_inputs: Sequence[Sequence[int]],
+    oracle: Oracle,
+    *,
+    max_depth: int = 3,
+    max_queries: int = 32,
+    strategy: Literal["active", "fixed"] = "active",
+) -> ActiveVersionSpaceResult:
+    """Filter all exact-fit programs using active or fixed-order oracle queries.
+
+    A successful result means only that the chosen program is behaviorally
+    indistinguishable from remaining candidates on the supplied finite query
+    pool. It is not a proof of correctness outside that pool.
+    """
+    if not examples:
+        raise ValueError("at least one example is required")
+    if not query_inputs:
+        raise ValueError("at least one query input is required")
+    if max_depth < 0 or max_queries < 0:
+        raise ValueError("max_depth and max_queries must be non-negative")
+    if strategy not in ("active", "fixed"):
+        raise ValueError("strategy must be 'active' or 'fixed'")
+
+    normalized = tuple((tuple(x), tuple(y)) for x, y in examples)
+    known = {x for x, _ in normalized}
+    pool = tuple(dict.fromkeys(tuple(x) for x in query_inputs if tuple(x) not in known))
+    if not pool:
+        raise ValueError("query pool must contain an input not present in examples")
+
+    started = perf_counter()
+    candidates, examined = _enumerate_version_space(normalized, max_depth)
+    initial_count = len(candidates)
+    queried: list[tuple[int, ...]] = []
+    history = [len(candidates)]
+    remaining = list(pool)
+
+    while candidates and remaining and len(queried) < max_queries:
+        discriminating = [
+            x for x in remaining
+            if len({execute(program, x) for program in candidates}) > 1
+        ]
+        if not discriminating:
+            break
+        if strategy == "active":
+            selected = min(discriminating, key=lambda x: (_partition_score(candidates, x), remaining.index(x)))
+        else:
+            selected = discriminating[0]
+
+        expected = tuple(oracle(selected))
+        queried.append(selected)
+        remaining.remove(selected)
+        candidates = [p for p in candidates if execute(p, selected) == expected]
+        history.append(len(candidates))
+
+    resolved = bool(candidates) and all(
+        len({execute(program, x) for program in candidates}) <= 1 for x in pool
+    )
+    chosen = min(candidates, key=lambda p: (len(p), p)) if candidates else None
+    return ActiveVersionSpaceResult(
+        program=chosen,
+        initial_candidates=initial_count,
+        remaining_candidates=len(candidates),
+        oracle_queries=len(queried),
+        queried_inputs=tuple(queried),
+        candidate_history=tuple(history),
+        resolved_on_query_pool=resolved,
+        programs_examined=examined,
+        elapsed_ms=(perf_counter() - started) * 1000,
+    )
