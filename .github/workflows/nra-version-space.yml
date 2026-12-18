@@ -1,7 +1,7 @@
 name: NRA behavior-normalized version-space benchmark
 
 concurrency:
-  group: nra-version-space-${{ github.ref }}
+  group: nra-version-space-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
