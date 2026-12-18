@@ -178,15 +178,22 @@ Source artifact: GitHub Actions run 50376149767, artifact 17264305832, file `pre
 
 ## New verification: predictive-state full-cost benchmark
 
-The ten-seed isolated-process benchmark completed successfully on revision `9bd5e1cf183266e059160e7101a8b96b245d162a`. Report: `PREDICTIVE_STATE_FULL_COST_RESULTS.md`; workflow run 50381672969; artifact 17264396485.
+The ten-seed isolated-process benchmark was rerun successfully on revision `0d9e1e3ad040e167318246befa4ebeab2ae3628f`. Report: `PREDICTIVE_STATE_FULL_COST_RESULTS.md`; workflow run 50384947288; artifact 17265297960.
 
 - All methods produced the same trajectory to floating-point precision (RMSE approximately 2e-15).
-- Full-prefix replay: 13.999 ms mean inference wall time, 7,260 transition evaluations.
-- Ordinary incremental update: 0.2955 ms, 120 evaluations.
-- Prefix memoization: 0.3388 ms, 120 evaluations.
-- Incremental vs replay relative wall saving: 97.87% (paired 95% CI 97.71–98.04%). This is an expected advantage over deliberately quadratic replay, not evidence of NRA novelty.
-- Memoization is 0.0433 ms slower than incremental (paired 95% CI 0.0384–0.0482 ms) and has 50,824 bytes peak Python allocation versus 8,632 bytes for incremental.
+- Full-prefix replay: 14.2308 ms mean inference wall time, 7,260 transition evaluations.
+- Ordinary incremental update: 0.3912 ms, 120 evaluations.
+- Prefix memoization: 0.4551 ms, 120 evaluations.
+- Incremental vs replay relative wall saving: 97.25% (paired 95% CI 97.17–97.33%). This is an expected advantage over deliberately quadratic replay, not evidence of NRA novelty.
+- Memoization is 0.0639 ms slower than incremental and has 50,824 bytes peak Python allocation versus 8,632 bytes for incremental.
 - All methods return the same 7,680-byte trajectory. The memoization implementation's temporary prefix cache is not retained by the returned object; its overhead is captured in peak allocation/RSS.
-- Process peak RSS includes interpreter/import baseline and differs only modestly in this test. Reuse break-even values are amortization estimates, not separately timed repeated batches.
+- Process peak RSS includes interpreter/import baseline and differs only modestly in this test. Reuse break-even values are arithmetic amortization estimates, not separately timed repeated batches.
 
 Decision: this result supports ordinary incremental state maintenance and rejects memoization as the preferred implementation for this tested workload. It does not pass G5 or any other gate. Synthetic diagonal affine dynamics, no energy meter, no real-domain transfer, and no deployment/maintenance accounting remain limitations.
+
+
+## External benchmark adapter status: PSB2
+
+A bounded-memory PSB2 adapter is now implemented in `research/nra_event/psb2_adapter.py` (commit `31bd48c1570d7c6abb45fa6c6c19174e432ca625`). It streams the random JSONL pool through reservoir sampling, keeps edge cases in training, uses a local seeded RNG, samples train/test without replacement from one pool, atomically caches downloads, and records SHA-256 checksums. Four adapter tests were added in `tests/research/test_nra_event_psb2_adapter.py` (commit `c60bc2c03621748f0fc1ebdd2b37b7c00cbd7438`); the full repository test workflow passed on revision `0d9e1e3`.
+
+The first eight PSB2 tasks are predeclared in `EXTERNAL_BENCHMARK_ADAPTER_PROTOCOL.md`: gcd, fizz-buzz, camel-case, indices-of-substring, leaders, find-pair, mastermind, and bowling. No PSB2 task evaluation has been run yet. The adapter's passing unit tests establish split mechanics only, not task-solving capability, benchmark validity, or any gate pass. Before scoring, confirm dataset licensing/redistribution terms, pin source checksums and task semantics, and implement matched conventional synthesis baselines.
