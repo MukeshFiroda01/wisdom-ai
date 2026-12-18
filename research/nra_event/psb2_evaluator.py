@@ -54,6 +54,7 @@ def _indexed_fields(row: Mapping[str, Any], prefix: str) -> list[str]:
 # Bounds are part of the benchmark contract, not learned from the examples.
 PSB2_TASK_SCHEMAS: dict[str, dict[str, Any]] = {
     "gcd": {"inputs": ("int_pos", "int_pos"), "outputs": ("int",)},
+    "dice-game": {"inputs": ("int_1_1000", "int_1_1000"), "outputs": ("float",)},
     "fizz-buzz": {"inputs": ("int_1_1m",), "outputs": ("str",)},
     "camel-case": {"inputs": ("str_1_20",), "outputs": ("str",)},
     "indices-of-substring": {"inputs": ("str_1_20", "str_1_20"), "outputs": ("int_vector",)},
@@ -69,10 +70,14 @@ def _matches_schema(value: Any, kind: str) -> bool:
         return isinstance(value, int) and not isinstance(value, bool)
     if kind == "int_pos":
         return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1_000_000
+    if kind == "int_1_1000":
+        return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1000
     if kind == "int_1_1m":
         return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 1_000_000
     if kind == "int_-20k_20k":
         return isinstance(value, int) and not isinstance(value, bool) and -20_000 <= value <= 20_000
+    if kind == "float":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
     if kind == "str":
         return isinstance(value, str)
     if kind == "str_1_20":
