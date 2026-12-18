@@ -31,9 +31,9 @@ def test_evaluator_handles_multiple_outputs_and_exact_float_outputs() -> None:
     )
     assert result.correct == 1
 
-    float_rows = [{"input1": 6, "input2": 3, "output1": 0.5}]
+    float_rows = [{"input1": 6, "input2": 3, "output1": 2 / 3}]
     float_result = evaluate_psb2_candidate(
-        "dice-game", lambda _a, _b: 0.5, float_rows
+        "dice-game", lambda _a, _b: 2 / 3, float_rows
     )
     assert float_result.correct == 1
 
