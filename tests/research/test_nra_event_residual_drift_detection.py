@@ -26,4 +26,4 @@ def test_drift_monitor_does_not_claim_adaptation():
         calibration_sizes=[10],
         noise=0.2,
     )
-    assert any("does not adapt" in item for item in result["limitations"])
+    assert any("does not adapt" in item.lower() for item in result["limitations"])
