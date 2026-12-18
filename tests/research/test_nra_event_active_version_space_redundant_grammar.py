@@ -39,3 +39,29 @@ def test_injected_library_controls_mdl_code_width():
     )
     assert result.initial_candidates == 2
     assert result.signature_evaluations == 2
+
+
+def test_finite_signature_collision_is_resolved_by_independent_query():
+    library = {
+        "reverse": OPERATORS["reverse"],
+        "sort": OPERATORS["sort"],
+    }
+    examples = [([1, 2, 1], [1, 2, 1])]
+    probes = [[2, 1, 2]]
+    heldout_discriminator = [3, 1, 2]
+
+    result = synthesize_by_version_space_queries(
+        examples,
+        [heldout_discriminator],
+        lambda values: tuple(reversed(values)),
+        max_depth=1,
+        strategy="behavior_uniform",
+        signature_inputs=probes,
+        operator_library=library,
+    )
+
+    assert result.initial_candidates == 2
+    assert result.oracle_queries == 1
+    assert result.remaining_candidates == 1
+    assert result.program == ("reverse",)
+    assert result.resolved_on_query_pool
