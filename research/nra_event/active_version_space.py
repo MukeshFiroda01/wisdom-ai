@@ -81,12 +81,12 @@ def _enumerate_version_space_prefix_shared(
     if max_depth < 0:
         raise ValueError("max_depth must be non-negative")
     names = tuple(library)
-    candidates: list[Program] = []
+    candidates_by_depth: list[list[Program]] = [[] for _ in range(max_depth + 1)]
     examined = 0
     candidate_checks = 0
     operator_applications = 0
     if all(x == y for x, y in examples):
-        candidates.append(())
+        candidates_by_depth[0].append(())
 
     # Each recursion frame owns the states for its prefix. Memory is bounded by
     # O(max_depth * number_of_examples * state_size), not the whole search tree.
@@ -106,10 +106,11 @@ def _enumerate_version_space_prefix_shared(
                     matches = False
                     break
             if matches:
-                candidates.append(next_prefix)
+                candidates_by_depth[len(next_prefix)].append(next_prefix)
             visit(next_prefix, next_states)
 
     visit((), tuple(x for x, _ in examples))
+    candidates = [program for level in candidates_by_depth for program in level]
     return candidates, examined, candidate_checks, operator_applications
 
 
