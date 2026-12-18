@@ -115,6 +115,12 @@ def synthesize_by_version_space_queries(
     remaining = list(pool)
     signature_evaluations = 0
     probes = tuple(tuple(x) for x in (signature_inputs or ()))
+    if strategy in ("behavior_uniform", "mdl_behavior"):
+        probe_set = set(probes)
+        if len(probe_set) != len(probes):
+            raise ValueError("signature_inputs must not contain duplicates")
+        if probe_set.intersection(known) or probe_set.intersection(pool):
+            raise ValueError("signature_inputs must be disjoint from training and query inputs")
     signatures: dict[tuple[tuple[int, ...], ...], list[Program]] = {}
     class_weights: dict[tuple[tuple[int, ...], ...], float] = {}
     if strategy in ("behavior_uniform", "mdl_behavior"):
@@ -148,13 +154,10 @@ def synthesize_by_version_space_queries(
             def weighted_score(x: tuple[int, ...]) -> float:
                 buckets: dict[tuple[int, ...], float] = {}
                 for signature, members in signatures.items():
-                    surviving = [p for p in members if p in candidates]
-                    if not surviving:
-                        continue
                     raw = [2.0 ** (-_description_length(p)) if strategy == "mdl_behavior" else 1.0
-                           for p in surviving]
+                           for p in members]
                     total = sum(raw)
-                    for program, prior in zip(surviving, raw):
+                    for program, prior in zip(members, raw):
                         output = execute(program, x)
                         mass = class_weights[signature] * prior / total
                         buckets[output] = buckets.get(output, 0.0) + mass
