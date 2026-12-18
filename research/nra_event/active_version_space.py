@@ -154,7 +154,13 @@ def synthesize_by_version_space_queries(
                 signature_evaluations += len(probes)
                 surviving.setdefault(signature, []).append(program)
             signatures = surviving
-            class_weights = {s: w for s, w in class_weights.items() if s in surviving}
+            class_weights = {
+                signature: (
+                    1.0 if strategy == "behavior_uniform"
+                    else sum(2.0 ** (-len(program)) for program in members)
+                )
+                for signature, members in signatures.items()
+            }
 
     resolved = bool(candidates) and all(
         len({execute(program, x) for program in candidates}) <= 1 for x in pool
