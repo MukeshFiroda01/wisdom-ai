@@ -84,3 +84,8 @@ def test_redundant_grammar_benchmark_keeps_target_semantics_fixed():
     assert set(baseline["policies"]) == set(redundant["policies"])
     assert all(row["mean_program_evaluations_per_task"] >= 0
                for row in redundant["policies"].values())
+    fixed_queries = redundant["policies"]["fixed"]["mean_oracle_queries"]
+    for row in redundant["policies"].values():
+        expected = ((fixed_queries - row["mean_oracle_queries"]) / fixed_queries
+                    if fixed_queries else 0.0)
+        assert row["query_reduction_vs_program_uniform"] == expected
