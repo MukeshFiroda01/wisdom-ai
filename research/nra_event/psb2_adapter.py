@@ -1,0 +1,166 @@
+"""Leakage-safe, bounded-memory loader for the public PSB2 synthesis suite.
+
+This adapter intentionally does not import psb2-python: its fetch_examples()
+uses the process-global random generator and independently samples train/test
+from the same random pool, so overlap is possible. Here a single reservoir
+sample creates disjoint train and test pools with a local seeded RNG.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import tempfile
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable
+
+PSB2_PROBLEMS = (
+    "basement", "bouncing-balls", "bowling", "camel-case", "coin-sums",
+    "cut-vector", "dice-game", "find-pair", "fizz-buzz", "fuel-cost",
+    "gcd", "indices-of-substring", "leaders", "luhn", "mastermind",
+    "middle-character", "paired-digits", "shopping-list", "snow-day",
+    "solve-boolean", "spin-words", "square-digits", "substitution-cipher",
+    "twitter", "vector-distance",
+)
+_BASE_URL = "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets"
+
+
+@dataclass(frozen=True)
+class PSB2Split:
+    problem: str
+    train: tuple[dict[str, Any], ...]
+    test: tuple[dict[str, Any], ...]
+    edge_count: int
+    random_count: int
+    edge_sha256: str
+    random_sha256: str
+    seed: int
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _download(url: str, destination: Path, timeout: float = 60.0) -> None:
+    """Download atomically; never leave a partial file looking like a cache hit."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=destination.name + ".", suffix=".part", dir=destination.parent
+    )
+    os.close(fd)
+    temporary = Path(temporary_name)
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "wisdom-ai-nra-research/1.0"})
+        with urllib.request.urlopen(request, timeout=timeout) as response, temporary.open("wb") as output:
+            status = getattr(response, "status", 200)
+            if status != 200:
+                raise OSError(f"unexpected HTTP status {status} for {url}")
+            while chunk := response.read(1024 * 1024):
+                output.write(chunk)
+        if temporary.stat().st_size == 0:
+            raise OSError(f"empty dataset download: {url}")
+        temporary.replace(destination)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def _ensure_dataset(cache_dir: Path, problem: str, kind: str) -> Path:
+    path = cache_dir / "datasets" / problem / f"{problem}-{kind}.json"
+    if not path.is_file() or path.stat().st_size == 0:
+        url = f"{_BASE_URL}/{problem}/{problem}-{kind}.json"
+        _download(url, path)
+    return path
+
+
+def _read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
+    with path.open("r", encoding="utf-8") as stream:
+        for line_number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"invalid JSONL at {path}:{line_number}") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"expected JSON object at {path}:{line_number}")
+            yield row
+
+
+def _reservoir_sample(stream: Iterable[dict[str, Any]], size: int,
+                      rng: random.Random) -> tuple[list[dict[str, Any]], int]:
+    """Uniform reservoir sample using O(size) memory."""
+    reservoir: list[dict[str, Any]] = []
+    count = 0
+    for count, item in enumerate(stream, 1):
+        if len(reservoir) < size:
+            reservoir.append(item)
+        elif size:
+            index = rng.randrange(count)
+            if index < size:
+                reservoir[index] = item
+    return reservoir, count
+
+
+def load_psb2_split(
+    problem: str,
+    cache_dir: str | Path,
+    *,
+    n_train: int = 200,
+    n_test: int = 2000,
+    seed: int = 0,
+) -> PSB2Split:
+    """Load one PSB2 task with edge cases in train and disjoint random samples.
+
+    All edge examples are included in training when they fit within n_train.
+    Remaining training examples and test examples are sampled without
+    replacement from the random pool using one local RNG. The random pool is
+    streamed once; memory use is O(n_train+n_test), not O(dataset size).
+    """
+    if problem not in PSB2_PROBLEMS:
+        raise ValueError(f"unknown PSB2 problem: {problem!r}")
+    if n_train < 1 or n_test < 1 or seed < 0:
+        raise ValueError("n_train and n_test must be positive; seed must be non-negative")
+
+    cache = Path(cache_dir)
+    edge_path = _ensure_dataset(cache, problem, "edge")
+    random_path = _ensure_dataset(cache, problem, "random")
+    edge_rows = list(_read_jsonl(edge_path))
+    rng = random.Random(seed)
+
+    if len(edge_rows) > n_train:
+        edge_train = rng.sample(edge_rows, n_train)
+        random_train_count = 0
+    else:
+        edge_train = edge_rows
+        random_train_count = n_train - len(edge_rows)
+
+    sampled, random_count = _reservoir_sample(
+        _read_jsonl(random_path), random_train_count + n_test, rng
+    )
+    required = random_train_count + n_test
+    if len(sampled) < required:
+        raise ValueError(
+            f"PSB2 random pool for {problem} has {random_count} rows; "
+            f"{required} required for a disjoint split"
+        )
+    train_random = sampled[:random_train_count]
+    test_rows = sampled[random_train_count:]
+    return PSB2Split(
+        problem=problem,
+        train=tuple(edge_train + train_random),
+        test=tuple(test_rows),
+        edge_count=len(edge_rows),
+        random_count=random_count,
+        edge_sha256=_sha256(edge_path),
+        random_sha256=_sha256(random_path),
+        seed=seed,
+    )
