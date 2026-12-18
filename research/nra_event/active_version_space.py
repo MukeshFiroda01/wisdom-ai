@@ -49,6 +49,14 @@ def _enumerate_version_space(
     return candidates, examined
 
 
+def _description_length(program: Program) -> int:
+    """Finite grammar code length: Elias-gamma depth plus fixed-width operator IDs."""
+    depth = len(program)
+    depth_code_bits = 2 * ((depth + 1).bit_length() - 1) + 1
+    operator_bits = max(1, (len(OPERATORS) - 1).bit_length())
+    return depth_code_bits + depth * operator_bits
+
+
 def _partition_score(candidates: Sequence[Program], x: tuple[int, ...]) -> int:
     """Sum of squared bucket sizes; lower means a more balanced split."""
     counts: dict[tuple[int, ...], int] = {}
@@ -68,7 +76,7 @@ def synthesize_by_version_space_queries(
     strategy: Literal["active", "fixed", "behavior_uniform", "mdl_behavior"] = "active",
     signature_inputs: Sequence[Sequence[int]] | None = None,
 ) -> ActiveVersionSpaceResult:
-    """Filter exact-fit programs using active, fixed, or behavior-normalized queries.
+    """Filter exact-fit programs using active, fixed, or behavior-normalized queries. MDL uses a declared finite-grammar code length.
 
     A successful result means only that the chosen program is behaviorally
     indistinguishable from remaining candidates on the supplied finite query
@@ -109,7 +117,7 @@ def synthesize_by_version_space_queries(
         for signature, programs in signatures.items():
             class_weights[signature] = (
                 1.0 if strategy == "behavior_uniform"
-                else sum(2.0 ** (-len(p)) for p in programs)
+                else sum(2.0 ** (-_description_length(p)) for p in programs)
             )
 
     while candidates and remaining and len(queried) < max_queries:
@@ -131,7 +139,7 @@ def synthesize_by_version_space_queries(
                     surviving = [p for p in members if p in candidates]
                     if not surviving:
                         continue
-                    raw = [2.0 ** (-len(p)) if strategy == "mdl_behavior" else 1.0
+                    raw = [2.0 ** (-_description_length(p)) if strategy == "mdl_behavior" else 1.0
                            for p in surviving]
                     total = sum(raw)
                     for program, prior in zip(surviving, raw):
@@ -157,7 +165,7 @@ def synthesize_by_version_space_queries(
             class_weights = {
                 signature: (
                     1.0 if strategy == "behavior_uniform"
-                    else sum(2.0 ** (-len(program)) for program in members)
+                    else sum(2.0 ** (-_description_length(program)) for program in members)
                 )
                 for signature, members in signatures.items()
             }
