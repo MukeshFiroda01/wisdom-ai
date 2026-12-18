@@ -27,7 +27,7 @@ def test_injected_redundant_operator_aliases_are_kept_in_same_behavior_class():
 
 def test_injected_library_controls_mdl_code_width():
     library = {**OPERATORS, "reverse_alias": OPERATORS["reverse"]}
-    examples = [([1, 2], [2, 1])]
+    examples = [([1, 2, 3], [3, 2, 1])]
     result = synthesize_by_version_space_queries(
         examples,
         [[2, 3, 1]],
