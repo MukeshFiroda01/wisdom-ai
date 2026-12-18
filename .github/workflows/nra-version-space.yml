@@ -12,14 +12,14 @@ on:
       - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
       - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
-      - "research/nra_event/benchmark_prefix_sharing.py"
-      - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
       - ".github/workflows/nra-version-space.yml"
   pull_request:
     paths:
       - "research/nra_event/active_version_space.py"
       - "research/nra_event/benchmark_active_version_space.py"
       - "research/nra_event/aggregate_version_space_runs.py"
+      - "research/nra_event/benchmark_prefix_sharing.py"
+      - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
       - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
       - ".github/workflows/nra-version-space.yml"
