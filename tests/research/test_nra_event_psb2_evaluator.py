@@ -65,3 +65,13 @@ def test_evaluator_rejects_rows_outside_official_task_ranges() -> None:
     rows = [{"input1": 0, "input2": 3, "output1": 3}]
     with pytest.raises(ValueError, match="input type/range"):
         evaluate_psb2_candidate("gcd", lambda a, b: a + b, rows)
+
+
+def test_wrong_answer_is_failure_but_not_missing_coverage() -> None:
+    rows = [{"input1": 8, "input2": 4, "output1": 2}]
+    result = evaluate_psb2_candidate("gcd", lambda _a, _b: 999, rows)
+    assert result.correct == 0
+    assert result.failed == 1
+    assert result.exceptions == 0
+    assert result.accuracy == 0.0
+    assert result.coverage == 1.0
