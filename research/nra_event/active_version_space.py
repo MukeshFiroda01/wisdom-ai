@@ -166,7 +166,7 @@ def synthesize_by_version_space_queries(
             def weighted_score(x: tuple[int, ...]) -> float:
                 buckets: dict[tuple[int, ...], float] = {}
                 for signature, members in signatures.items():
-                    raw = [2.0 ** (-_description_length(p)) if strategy == "mdl_behavior" else 1.0
+                    raw = [2.0 ** (-_description_length(p, library)) if strategy == "mdl_behavior" else 1.0
                            for p in members]
                     total = sum(raw)
                     for program, prior in zip(members, raw):
