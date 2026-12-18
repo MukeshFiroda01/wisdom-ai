@@ -29,6 +29,7 @@ class ActiveVersionSpaceResult:
     resolved_on_query_pool: bool
     programs_examined: int
     elapsed_ms: float
+    signature_evaluations: int = 0
 
 
 def _enumerate_version_space(
@@ -64,7 +65,8 @@ def synthesize_by_version_space_queries(
     *,
     max_depth: int = 3,
     max_queries: int = 32,
-    strategy: Literal["active", "fixed"] = "active",
+    strategy: Literal["active", "fixed", "behavior_uniform", "mdl_behavior"] = "active",
+    signature_inputs: Sequence[Sequence[int]] | None = None,
 ) -> ActiveVersionSpaceResult:
     """Filter all exact-fit programs using active or fixed-order oracle queries.
 
@@ -93,6 +95,20 @@ def synthesize_by_version_space_queries(
     queried: list[tuple[int, ...]] = []
     history = [len(candidates)]
     remaining = list(pool)
+    signature_evaluations = 0
+    probes = tuple(tuple(x) for x in (signature_inputs or ()))
+    signatures: dict[tuple[tuple[int, ...], ...], list[Program]] = {}
+    class_weights: dict[tuple[tuple[int, ...], ...], float] = {}
+    if strategy in ("behavior_uniform", "mdl_behavior"):
+        for program in candidates:
+            signature = tuple(execute(program, x) for x in probes)
+            signature_evaluations += len(probes)
+            signatures.setdefault(signature, []).append(program)
+        for signature, programs in signatures.items():
+            class_weights[signature] = (
+                1.0 if strategy == "behavior_uniform"
+                else sum(2.0 ** (-len(p)) for p in programs)
+            )
 
     while candidates and remaining and len(queried) < max_queries:
         discriminating = [
@@ -101,16 +117,33 @@ def synthesize_by_version_space_queries(
         ]
         if not discriminating:
             break
-        if strategy == "active":
-            selected = min(discriminating, key=lambda x: (_partition_score(candidates, x), remaining.index(x)))
+        if strategy in ("active", "fixed"):
+            if strategy == "active":
+                selected = min(discriminating, key=lambda x: (_partition_score(candidates, x), remaining.index(x)))
+            else:
+                selected = discriminating[0]
         else:
-            selected = discriminating[0]
+            def weighted_score(x: tuple[int, ...]) -> float:
+                buckets: dict[tuple[int, ...], float] = {}
+                for signature, weight in class_weights.items():
+                    representative = signatures[signature][0]
+                    output = execute(representative, x)
+                    buckets[output] = buckets.get(output, 0.0) + weight
+                return sum(weight * weight for weight in buckets.values())
+
+            selected = min(discriminating, key=lambda x: (weighted_score(x), remaining.index(x)))
 
         expected = tuple(oracle(selected))
         queried.append(selected)
         remaining.remove(selected)
         candidates = [p for p in candidates if execute(p, selected) == expected]
         history.append(len(candidates))
+        if strategy in ("behavior_uniform", "mdl_behavior"):
+            surviving = {
+                tuple(execute(p, probe) for probe in probes) for p in candidates
+            }
+            signatures = {s: ps for s, ps in signatures.items() if s in surviving}
+            class_weights = {s: w for s, w in class_weights.items() if s in surviving}
 
     resolved = bool(candidates) and all(
         len({execute(program, x) for program in candidates}) <= 1 for x in pool
@@ -126,4 +159,5 @@ def synthesize_by_version_space_queries(
         resolved_on_query_pool=resolved,
         programs_examined=examined,
         elapsed_ms=(perf_counter() - started) * 1000,
+        signature_evaluations=signature_evaluations,
     )
