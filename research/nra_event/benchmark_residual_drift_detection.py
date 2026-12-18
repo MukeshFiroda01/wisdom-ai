@@ -1,0 +1,144 @@
+"""Evaluate residual-based detection of target-mechanism drift.
+
+A model is fit only on training data. A separate labelled calibration batch is
+then used to test whether its residual error has changed. The calibration batch
+is not used to refit the model. This is a simple statistical control, not an
+NRA-specific algorithm or proof of general drift detection.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from math import sqrt
+from statistics import mean
+
+import numpy as np
+
+from research.nra_event.benchmark_sparse_affine_distribution_shift import (
+    _features,
+    _target,
+)
+from research.nra_event.noisy_sparse_affine_discovery import (
+    discover_noisy_sparse_affine_map,
+)
+
+
+def _wilson(successes: int, total: int) -> list[float] | None:
+    if total == 0:
+        return None
+    z = 1.959963984540054
+    p = successes / total
+    den = 1.0 + z * z / total
+    center = (p + z * z / (2.0 * total)) / den
+    radius = z * sqrt(p * (1.0 - p) / total + z * z / (4.0 * total * total)) / den
+    return [max(0.0, center - radius), min(1.0, center + radius)]
+
+
+def run(
+    seeds: list[int],
+    tasks_per_seed: int = 30,
+    train_examples: int = 180,
+    calibration_sizes: list[int] | None = None,
+    noise: float = 0.2,
+    z_threshold: float = 1.645,
+) -> dict:
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("seeds must be nonempty and unique")
+    if tasks_per_seed < 1 or train_examples < 10 or noise <= 0:
+        raise ValueError("invalid task count, training size, or noise")
+    sizes = calibration_sizes or [10, 20, 50, 100]
+    if any(n < 2 for n in sizes):
+        raise ValueError("calibration sizes must be at least 2")
+
+    conditions = (
+        ("stable", 0.0, False),
+        ("covariate_shift_only", -0.99, False),
+        ("target_mechanism_drift", 0.0, True),
+    )
+    rows = []
+    for n_cal in sizes:
+        for condition, calibration_corr, target_drift in conditions:
+            detected = false_alarms = misses = accepted = 0
+            calibration_mses = []
+            for seed in seeds:
+                rng = np.random.default_rng(seed)
+                for _ in range(tasks_per_seed):
+                    train_x = _features(rng, train_examples, 0.0)
+                    train_y = _target(train_x, noise, rng)
+                    examples = [(x, (float(y),)) for x, y in zip(train_x, train_y)]
+                    model = discover_noisy_sparse_affine_map(
+                        examples, max_features=2, ambiguity_delta_bic=2.0
+                    )
+                    if model is None:
+                        continue
+                    train_pred = np.asarray([model.apply(x)[0] for x in train_x])
+                    train_mse = float(np.mean((train_pred - train_y) ** 2))
+                    # Account approximately for uncertainty in both variance
+                    # estimates; threshold is fixed before calibration labels.
+                    p = len(model.outputs[0].features) + 1
+                    relative_se = sqrt(2.0 / n_cal + 2.0 / max(1, train_examples - p))
+                    threshold = train_mse * (1.0 + z_threshold * relative_se)
+
+                    cal_x = _features(rng, n_cal, calibration_corr)
+                    if target_drift:
+                        cal_y = 0.8 - 1.2 * cal_x[:, 2] + 0.9 * cal_x[:, 5] + rng.normal(
+                            scale=noise, size=n_cal
+                        )
+                    else:
+                        cal_y = _target(cal_x, noise, rng)
+                    cal_pred = np.asarray([model.apply(x)[0] for x in cal_x])
+                    cal_mse = float(np.mean((cal_pred - cal_y) ** 2))
+                    alarm = cal_mse > threshold
+                    accepted += 1
+                    detected += int(alarm)
+                    calibration_mses.append(cal_mse)
+                    if condition == "stable":
+                        false_alarms += int(alarm)
+                    elif target_drift:
+                        misses += int(not alarm)
+
+            rows.append({
+                "condition": condition,
+                "calibration_size": n_cal,
+                "tasks": accepted,
+                "alarms": detected,
+                "alarm_rate": detected / accepted if accepted else None,
+                "wilson_95": _wilson(detected, accepted),
+                "false_alarms": false_alarms,
+                "misses": misses,
+                "mean_calibration_mse": mean(calibration_mses) if calibration_mses else None,
+                "threshold_z": z_threshold,
+            })
+    return {
+        "seeds": seeds,
+        "tasks_per_seed": tasks_per_seed,
+        "train_examples": train_examples,
+        "noise_std": noise,
+        "calibration_sizes": sizes,
+        "method": "One-sided residual-MSE alarm using training residual variance and a Gaussian variance approximation.",
+        "results": rows,
+        "limitations": [
+            "Synthetic linear mechanisms only.",
+            "Uses labelled post-training calibration examples; no zero-shot drift detection.",
+            "Gaussian variance approximation; finite-sample false-alarm calibration needs validation.",
+            "Does not adapt or repair the model after detecting drift.",
+            "Conventional residual monitoring, not a novel NRA method.",
+        ],
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seeds", type=int, nargs="+", required=True)
+    parser.add_argument("--tasks", type=int, default=30)
+    parser.add_argument("--train-examples", type=int, default=180)
+    parser.add_argument("--calibration-sizes", type=int, nargs="+", default=[10, 20, 50, 100])
+    parser.add_argument("--noise", type=float, default=0.2)
+    parser.add_argument("--output")
+    args = parser.parse_args()
+    result = run(args.seeds, args.tasks, args.train_examples, args.calibration_sizes, args.noise)
+    rendered = json.dumps(result, indent=2)
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as handle:
+            handle.write(rendered + "\\n")
+    print(rendered)
