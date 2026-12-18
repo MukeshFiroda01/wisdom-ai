@@ -88,4 +88,4 @@ def test_redundant_grammar_benchmark_keeps_target_semantics_fixed():
     for row in redundant["policies"].values():
         expected = ((fixed_queries - row["mean_oracle_queries"]) / fixed_queries
                     if fixed_queries else 0.0)
-        assert row["query_reduction_vs_program_uniform"] == expected
+        assert row["query_reduction_vs_fixed_order"] == expected
