@@ -51,12 +51,9 @@ def test_active_version_space_uses_discriminating_queries_and_resolves_finite_po
     assert active.resolved_on_query_pool
     assert active.remaining_candidates > 0
     assert active.oracle_queries <= fixed.oracle_queries
-    assert all(
-        __import__("research.nra_event.program_induction", fromlist=["execute"]).execute(
-            active.program, x
-        ) == oracle(x)
-        for x in pool
-    )
+    from research.nra_event.program_induction import execute
+
+    assert all(execute(active.program, x) == oracle(x) for x in pool)
 
 
 def test_active_version_space_reports_grammar_mismatch_without_claiming_success():
@@ -80,3 +77,25 @@ def test_active_version_space_validates_query_pool_and_limits():
         synthesize_by_version_space_queries([([1], [1])], [], lambda x: x)
     with pytest.raises(ValueError):
         synthesize_by_version_space_queries([([1], [1])], [[2]], lambda x: x, max_queries=-1)
+
+
+
+def test_active_query_can_resolve_a_version_space_with_fewer_oracle_calls():
+    from research.nra_event.active_version_space import synthesize_by_version_space_queries
+
+    examples = [([1, 2], [1, 2])]
+    pool = [
+        [3, 4, -3], [-1, 1], [2, -4, 2, 2, -2], [5, 1, 2],
+        [-3, 4, 1, -1], [-1, 0], [0, 5, -3, -2], [2, -2],
+        [-3, 5, 5], [2, -1, 2, 3, 4], [0, 2, 0], [5, 1],
+    ]
+    oracle = lambda x: tuple(dict.fromkeys(x))
+    active = synthesize_by_version_space_queries(
+        examples, pool, oracle, max_depth=1, strategy="active"
+    )
+    fixed = synthesize_by_version_space_queries(
+        examples, pool, oracle, max_depth=1, strategy="fixed"
+    )
+    assert active.program == ("unique",)
+    assert active.resolved_on_query_pool
+    assert active.oracle_queries < fixed.oracle_queries
