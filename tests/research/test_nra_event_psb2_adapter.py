@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from research.nra_event.psb2_adapter import (
+    _read_jsonl,
+    _reservoir_sample,
+    load_psb2_split,
+)
+import random
+
+
+def _write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def test_reservoir_sample_is_deterministic_and_bounded() -> None:
+    rows = ({"id": index} for index in range(1000))
+    first, count = _reservoir_sample(rows, 25, random.Random(42))
+    second, count_again = _reservoir_sample(
+        ({"id": index} for index in range(1000)), 25, random.Random(42)
+    )
+    assert count == count_again == 1000
+    assert first == second
+    assert len({row["id"] for row in first}) == 25
+    assert all(0 <= row["id"] < 1000 for row in first)
+
+
+def test_psb2_split_keeps_edge_cases_and_disjoins_random_samples(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    edge_rows = [{"id": f"edge-{i}"} for i in range(3)]
+    random_rows = [{"id": f"random-{i}"} for i in range(100)]
+    _write_jsonl(edge_path, edge_rows)
+    _write_jsonl(random_path, random_rows)
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        first = load_psb2_split("fizz-buzz", tmp_path, n_train=10, n_test=20, seed=7)
+        second = load_psb2_split("fizz-buzz", tmp_path, n_train=10, n_test=20, seed=7)
+
+    train_ids = {row["id"] for row in first.train}
+    test_ids = {row["id"] for row in first.test}
+    assert train_ids == {row["id"] for row in second.train}
+    assert test_ids == {row["id"] for row in second.test}
+    assert {row["id"] for row in edge_rows}.issubset(train_ids)
+    assert len(first.train) == 10
+    assert len(first.test) == 20
+    assert train_ids.isdisjoint(test_ids)
+    assert first.random_count == 100
+    assert len(first.edge_sha256) == len(first.random_sha256) == 64
+
+
+def test_psb2_split_rejects_too_small_random_pool(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    _write_jsonl(edge_path, [{"id": "edge-1"}])
+    _write_jsonl(random_path, [{"id": "random-1"}, {"id": "random-2"}])
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        with pytest.raises(ValueError, match="disjoint split"):
+            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=2, seed=0)
+
+
+def test_jsonl_reader_reports_corrupt_line(tmp_path: Path) -> None:
+    path = tmp_path / "broken.json"
+    path.write_text('{"id": 1}\nnot-json\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="broken.json:2"):
+        list(_read_jsonl(path))
