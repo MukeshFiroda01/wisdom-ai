@@ -1,0 +1,55 @@
+name: NRA behavior-normalized version-space benchmark
+
+on:
+  push:
+    branches:
+      - research/nra-library-generalization-controls
+    paths:
+      - "research/nra_event/active_version_space.py"
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "tests/research/test_nra_event_counterexample_guided.py"
+      - ".github/workflows/nra-version-space.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/active_version_space.py"
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "tests/research/test_nra_event_counterexample_guided.py"
+      - ".github/workflows/nra-version-space.yml"
+
+jobs:
+  version-space:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run focused version-space tests
+        run: python -m pytest -q tests/research/test_nra_event_counterexample_guided.py
+      - name: Run ten-seed depth-two composition benchmark
+        shell: bash
+        run: |
+          mkdir -p /tmp/nra-version-space
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 30 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 3 --target-depth 2 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth2-$seed.json"
+          done
+      - name: Run ten-seed depth-three composition benchmark
+        shell: bash
+        run: |
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 30 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 3 --target-depth 3 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth3-$seed.json"
+          done
+      - name: Upload multi-seed composition results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-version-space-multiseed-compositions
+          path: /tmp/nra-version-space/*.json
+          if-no-files-found: error
