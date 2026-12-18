@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import pytest
+import math\n\nimport pytest
 
 from research.nra_event.psb2_evaluator import evaluate_psb2_candidate
 
@@ -10,10 +10,10 @@ def test_evaluator_handles_ordered_inputs_and_exact_scalar_outputs() -> None:
         {"input2": 3, "input1": 2, "output1": 5},
         {"input1": 10, "input2": 4, "output1": 14},
     ]
-    result = evaluate_psb2_candidate("gcd", lambda a, b: a + b, rows)
+    result = evaluate_psb2_candidate("gcd", math.gcd, rows)
     assert result.total == 2
     assert result.correct == 2
-    assert result.failed == 0
+    assert result.incorrect == 0\n    assert result.exceptions == 0
     assert result.accuracy == 1.0
     assert result.coverage == 1.0
     assert result.p95_case_ms >= 0
@@ -50,7 +50,7 @@ def test_evaluator_counts_exceptions_as_failures_and_lost_coverage() -> None:
 
     result = evaluate_psb2_candidate("gcd", partial, rows)
     assert result.correct == 1
-    assert result.failed == 1
+    assert result.incorrect == 1\n    assert result.exceptions == 1
     assert result.accuracy == 0.5
     assert result.coverage == 0.5
 
@@ -63,7 +63,7 @@ def test_evaluator_rejects_non_contiguous_fields() -> None:
 
 def test_evaluator_rejects_rows_outside_official_task_ranges() -> None:
     rows = [{"input1": 0, "input2": 3, "output1": 3}]
-    with pytest.raises(ValueError, match="input type/range"):
+    with pytest.raises(ValueError, match="input type"):
         evaluate_psb2_candidate("gcd", lambda a, b: a + b, rows)
 
 
