@@ -73,32 +73,42 @@ def _enumerate_version_space_prefix_shared(
 ) -> tuple[list[Program], int, int, int]:
     """Enumerate the same grammar with lazy per-example prefix-state reuse.
 
-    A prefix/example state is computed only when a complete candidate reaches
-    that example during the reference algorithm's ordered exact-fit check.
-    Failed prefixes are never pruned: their states remain available to longer
-    programs. Returns candidates, programs examined, legacy candidate-example
-    checks, and newly executed operator applications.
+    Prefixes are encoded as mixed-radix integer IDs. This avoids allocating a
+    tuple key for every cached prefix/example pair while preserving lazy state
+    evaluation and the reference algorithm's candidate order. State values
+    remain ordinary Python tuples, so arbitrary-size integers are supported.
     """
     if max_depth < 0:
         raise ValueError("max_depth must be non-negative")
     names = tuple(library)
+    name_ids = {name: index for index, name in enumerate(names)}
+    example_count = len(examples)
+    base = len(names)
+    depth_offsets = [0]
+    level_size = 1
+    for _ in range(max_depth):
+        depth_offsets.append(depth_offsets[-1] + level_size * example_count)
+        level_size *= base
+
     candidates: list[Program] = []
     examined = 0
     candidate_checks = 0
     operator_applications = 0
-    cache: dict[tuple[Program, int], tuple[int, ...]] = {}
+    cache: dict[int, tuple[int, ...]] = {}
 
     def state_for(prefix: Program, example_index: int) -> tuple[int, ...]:
         nonlocal operator_applications
-        key = (prefix, example_index)
+        code = 0
+        for name in prefix:
+            code = code * base + name_ids[name]
+        key = depth_offsets[len(prefix)] + code * example_count + example_index
         if key in cache:
             return cache[key]
         if not prefix:
-            state = examples[example_index][0]
+            state = tuple(examples[example_index][0])
         else:
             parent = prefix[:-1]
-            state = library[prefix[-1]](state_for(parent, example_index))
-            state = tuple(state)
+            state = tuple(library[prefix[-1]](state_for(parent, example_index)))
             operator_applications += 1
         cache[key] = state
         return state
