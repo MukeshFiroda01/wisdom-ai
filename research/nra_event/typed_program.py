@@ -27,6 +27,12 @@ class Assign:
 
 
 @dataclass(frozen=True)
+class AssignMany:
+    names: tuple[str, ...]
+    values: tuple[Expr, ...]
+
+
+@dataclass(frozen=True)
 class If:
     condition: Expr
     then_body: tuple[Statement, ...]
@@ -44,7 +50,7 @@ class Return:
     value: Expr
 
 
-Statement: TypeAlias = Assign | If | While | Return
+Statement: TypeAlias = Assign | AssignMany | If | While | Return
 
 
 class StepLimitExceeded(RuntimeError):
@@ -148,6 +154,11 @@ def execute(
                 raise StepLimitExceeded("program exceeded interpreter step budget")
             if isinstance(statement, Assign):
                 env[statement.name] = evaluate(statement.value, env)
+            elif isinstance(statement, AssignMany):
+                if len(statement.names) != len(statement.values) or len(set(statement.names)) != len(statement.names):
+                    raise ValueError("parallel assignment requires unique names and matching values")
+                computed = [evaluate(value, env) for value in statement.values]
+                env.update(zip(statement.names, computed))
             elif isinstance(statement, If):
                 chosen = statement.then_body if _as_bool(evaluate(statement.condition, env)) else statement.else_body
                 result = run_block(chosen)
