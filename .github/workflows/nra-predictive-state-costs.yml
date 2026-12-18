@@ -1,0 +1,46 @@
+name: NRA predictive-state full-cost benchmark
+
+on:
+  push:
+    branches:
+      - research/nra-library-generalization-controls
+    paths:
+      - "research/nra_event/predictive_state_updates.py"
+      - "research/nra_event/benchmark_predictive_state_updates.py"
+      - "research/nra_event/benchmark_predictive_state_costs.py"
+      - "tests/research/test_nra_event_predictive_state_costs.py"
+      - ".github/workflows/nra-predictive-state-costs.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/predictive_state_updates.py"
+      - "research/nra_event/benchmark_predictive_state_updates.py"
+      - "research/nra_event/benchmark_predictive_state_costs.py"
+      - "tests/research/test_nra_event_predictive_state_costs.py"
+      - ".github/workflows/nra-predictive-state-costs.yml"
+
+concurrency:
+  group: nra-predictive-state-costs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  predictive-state-costs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: python -m pip install numpy pytest
+      - name: Run predictive-state cost smoke test
+        run: python -m pytest -q tests/research/test_nra_event_predictive_state_costs.py
+      - name: Run ten-seed isolated full-cost benchmark
+        run: |
+          mkdir -p /tmp/nra-predictive-costs
+          python -m research.nra_event.benchmark_predictive_state_costs             --seeds 10 --dimensions 8 --train-steps 160             --test-steps 120 --repeats 5             > /tmp/nra-predictive-costs/predictive-state-costs.json
+      - name: Upload predictive-state cost results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-predictive-state-full-costs
+          path: /tmp/nra-predictive-costs/predictive-state-costs.json
+          if-no-files-found: error
