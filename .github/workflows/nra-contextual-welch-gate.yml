@@ -21,7 +21,7 @@ on:
       - ".github/workflows/nra-contextual-welch-gate.yml"
 
 concurrency:
-  group: nra-contextual-welch-gate-${{ github.ref }}
+  group: nra-contextual-welch-gate-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
