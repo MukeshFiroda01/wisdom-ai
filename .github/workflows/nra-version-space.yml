@@ -12,7 +12,7 @@ on:
       - "research/nra_event/active_version_space.py"
       - "research/nra_event/benchmark_active_version_space.py"
       - "research/nra_event/aggregate_version_space_runs.py"
-      - "research/nra_event/benchmark_prefix_sharing.py"
+      - "research/nra_event/benchmark_prefix_sharing.py"\n      - "research/nra_event/benchmark_prefix_cache_keys.py"
       - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
       - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
@@ -45,6 +45,10 @@ jobs:
           mkdir -p /tmp/nra-version-space
           python -m pytest -q tests/research/test_nra_event_active_version_space_prefix_sharing.py
           python -m research.nra_event.benchmark_prefix_sharing --output /tmp/nra-version-space/prefix-sharing.json
+      - name: Compare tuple-key and integer-key prefix caches
+        run: |
+          mkdir -p /tmp/nra-version-space
+          python -m research.nra_event.benchmark_prefix_cache_keys --output /tmp/nra-version-space/prefix-cache-keys.json
       - name: Run ten-seed depth-two composition benchmark
         shell: bash
         run: |
