@@ -1,0 +1,48 @@
+name: NRA contextual Welch verification gate
+
+on:
+  push:
+    branches:
+      - research/nra-library-generalization-controls
+    paths:
+      - "research/nra_event/contextual_mean_verification.py"
+      - "research/nra_event/benchmark_contextual_validation.py"
+      - "research/nra_event/benchmark_contextual_welch_gate.py"
+      - "tests/research/test_nra_event_contextual_mean_verification.py"
+      - "tests/research/test_nra_event_contextual_welch_gate.py"
+      - ".github/workflows/nra-contextual-welch-gate.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/contextual_mean_verification.py"
+      - "research/nra_event/benchmark_contextual_validation.py"
+      - "research/nra_event/benchmark_contextual_welch_gate.py"
+      - "tests/research/test_nra_event_contextual_mean_verification.py"
+      - "tests/research/test_nra_event_contextual_welch_gate.py"
+      - ".github/workflows/nra-contextual-welch-gate.yml"
+
+concurrency:
+  group: nra-contextual-welch-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contextual-welch-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: python -m pip install numpy pytest
+      - name: Run Welch verifier and calibration tests
+        run: python -m pytest -q tests/research/test_nra_event_contextual_mean_verification.py tests/research/test_nra_event_contextual_welch_gate.py
+      - name: Run five-seed contextual validation comparison
+        run: |
+          mkdir -p /tmp/nra-contextual-welch
+          python -m research.nra_event.benchmark_contextual_welch_gate             --tasks-per-family 100 --seeds 5 --train-size 350             --validation-size 1000 --test-size 1000             > /tmp/nra-contextual-welch/contextual-welch-gate.json
+      - name: Upload contextual validation comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-contextual-welch-gate
+          path: /tmp/nra-contextual-welch/contextual-welch-gate.json
+          if-no-files-found: error
