@@ -105,6 +105,15 @@ class TypedScalarSynthesisTests(unittest.TestCase):
             ])
 
 
+    def test_loop_synthesis_rejects_mismatched_condition_and_transition_state(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_loop_program
+        with self.assertRaises(ValueError):
+            synthesize_loop_program(
+                [({"a": 1}, True)],
+                [({"b": 1}, {"b": 0})],
+                return_variable="b",
+            )
+
     def test_discovers_one_loop_program_from_guard_and_transition_demonstrations(self):
         import math
         from research.nra_event.typed_scalar_synthesis import (
