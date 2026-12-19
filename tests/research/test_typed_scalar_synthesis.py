@@ -55,5 +55,13 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         self.assertEqual(result.steps, 3)
 
 
+
+    def test_discovers_nonzero_condition(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_boolean, evaluate_bool
+        examples = [({"x": x}, x != 0) for x in (-5, -1, 0, 2, 9)]
+        result = synthesize_boolean(examples, max_int_cost=1)
+        self.assertIsNotNone(result.condition)
+        self.assertEqual([evaluate_bool(result.condition, env) for env, _ in examples], [target for _, target in examples])
+
 if __name__ == "__main__":
     unittest.main()
