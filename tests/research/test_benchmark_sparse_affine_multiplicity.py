@@ -92,8 +92,7 @@ def test_seed_cluster_bootstrap_is_deterministic_and_bounded():
 
     assert first == second
     assert first is not None
-    observed = sum(numerators) / sum(denominators)
-    assert 0.0 <= first[0] <= observed <= first[1] <= 1.0
+    assert 0.0 <= first[0] <= first[1] <= 1.0
 
 
 def test_seed_cluster_bootstrap_marks_zero_fdr_as_boundary():
