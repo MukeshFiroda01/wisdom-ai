@@ -16,7 +16,10 @@ from research.nra_event.behavioral_polynomial_discovery import (
     _observations,
     _solve_square,
 )
-from research.nra_event.robust_polynomial_discovery import RobustDiscoveryResult
+from research.nra_event.robust_polynomial_discovery import (
+    DiscoveryAbstentionError,
+    RobustDiscoveryResult,
+)
 
 
 def discover_sampled_polynomial_primitive(
@@ -86,11 +89,11 @@ def discover_sampled_polynomial_primitive(
             )
 
     if not candidates:
-        raise ValueError("no sampled candidate reaches the required consensus")
+        raise DiscoveryAbstentionError("no sampled candidate reaches the required consensus")
     best_score = max(score[0] for score in candidates.values())
     best = [coeffs for coeffs, score in candidates.items() if score[0] == best_score]
     if len(best) != 1:
-        raise ValueError("ambiguous sampled maximum-consensus candidates; abstaining")
+        raise DiscoveryAbstentionError("ambiguous sampled maximum-consensus candidates; abstaining")
     coefficients = best[0]
     inliers, max_residual = candidates[coefficients]
     return RobustDiscoveryResult(
