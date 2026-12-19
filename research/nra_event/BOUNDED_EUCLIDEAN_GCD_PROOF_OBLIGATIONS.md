@@ -12,7 +12,7 @@ might return, and it does not establish any of the seven NRA gates by itself.
 For integer inputs \(x,y\), the intended candidate has these exact components:
 
 1. Initialisation: \(a\leftarrow |x|\), \(b\leftarrow |y|\).
-2. Guard: \(a\ne 0\).
+2. Guard: \(a\ne 0\), represented either by an explicit inequality or by the DSL's integer-truthiness guard. Since the state is integer-valued, both evaluate to true exactly when \(a\ne0\).
 3. Simultaneous transition: \((a,b)\leftarrow (b\bmod a,a)\).
 4. Return: \(|b|\).
 
@@ -84,13 +84,17 @@ Euclidean iterations than that cap. Therefore claims must distinguish:
   the configured step budget.
 - **Synthesis identification:** not established universally by a finite set of demonstrations.
 
-## What remains to be verified before claiming a certified synthesis result
+## Structural certificate and remaining limitations
 
-A proof-carrying result would need a structural checker that confirms the synthesised AST
-is exactly equivalent to the four candidate components above, including simultaneous update
-semantics and the return expression. It must reject structurally different programs unless
-they have their own proof rule. The current demonstration-based tests and benchmarks are
-empirical evidence, not such a checker.
+The repository now contains `euclidean_gcd_certificate.py`, a structural checker for this
+canonical schema. It accepts the explicit \(a\ne0\) guard and the equivalent integer-truthiness
+form, and checks absolute-value initialisation, the exact simultaneous Euclidean transition,
+and the absolute-value return expression. The test suite includes positive canonical-AST and
+actual-synthesis checks, plus negative checks for altered guards, initialisation, transition,
+return expressions, and extra updates.
 
-Until that checker exists and is independently tested, report this as a proof of the
-canonical Euclidean candidate, not a proof that every synthesised result is correct.
+A successful certificate establishes that the returned AST matches this proof rule, subject
+to the stated DSL semantics. It does not independently verify the interpreter implementation,
+prove that the synthesiser always finds a correct program, certify arbitrary semantically
+equivalent ASTs, or remove the finite execution-budget limitation. Those claims require
+separate evidence.
