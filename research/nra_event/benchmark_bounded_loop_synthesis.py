@@ -23,6 +23,21 @@ def _pairs(seed: int, count: int, *, low: int, high: int) -> list[tuple[int, int
     return pairs
 
 
+def _boundary_pairs(seed: int, count: int) -> list[tuple[int, int]]:
+    """Signed and zero-containing inputs, deliberately outside training support."""
+    rng = random.Random(seed)
+    fixed = [
+        (0, 0), (0, 1), (1, 0), (0, 1_000_000), (1_000_000, 0),
+        (-1, 0), (0, -1), (-1, -1), (-48, 18), (48, -18),
+        (-48, -18), (999_983, 999_979),
+    ]
+    random_cases = [
+        (rng.randint(-1_000_000, 1_000_000), rng.randint(-1_000_000, 1_000_000))
+        for _ in range(count)
+    ]
+    return fixed + random_cases
+
+
 def _wilson(successes: int, total: int, z: float = 1.959963984540054) -> list[float]:
     rate = successes / total
     denominator = 1.0 + z * z / total
@@ -57,8 +72,22 @@ def run(*, seeds: list[int], train_size: int, test_size: int, max_steps: int) ->
                     correct += result.apply(a, b, max_steps=max_steps) == math.gcd(a, b)
                 except (ArithmeticError, RuntimeError, TypeError, ValueError):
                     errors += 1
+        boundary_pairs = _boundary_pairs(seed * 2 + 3, 1_000)
+        boundary_correct = 0
+        boundary_errors = 0
+        if result.program is not None:
+            for a, b in boundary_pairs:
+                try:
+                    boundary_correct += result.apply(a, b, max_steps=max_steps) == math.gcd(a, b)
+                except (ArithmeticError, RuntimeError, TypeError, ValueError):
+                    boundary_errors += 1
         rows.append({
             "seed": seed,
+            "boundary_examples": len(boundary_pairs),
+            "boundary_correct": boundary_correct,
+            "boundary_errors": boundary_errors,
+            "boundary_accuracy": boundary_correct / len(boundary_pairs),
+            "boundary_exact_success": boundary_correct == len(boundary_pairs) and boundary_errors == 0,
             "train_examples": train_size,
             "heldout_examples": test_size,
             "synthesized": result.program is not None,
@@ -90,6 +119,11 @@ def run(*, seeds: list[int], train_size: int, test_size: int, max_steps: int) ->
         ),
         "exact_seed_success_rate": successes / len(rows),
         "exact_seed_success_wilson_95": _wilson(successes, len(rows)),
+        "aggregate_boundary_examples": sum(row["boundary_examples"] for row in rows),
+        "aggregate_boundary_correct": sum(row["boundary_correct"] for row in rows),
+        "aggregate_boundary_errors": sum(row["boundary_errors"] for row in rows),
+        "aggregate_boundary_accuracy": sum(row["boundary_correct"] for row in rows) / sum(row["boundary_examples"] for row in rows),
+        "boundary_exact_seed_successes": sum(row["boundary_exact_success"] for row in rows),
         "median_programs_examined": statistics.median(row["programs_examined"] for row in rows),
         "median_synthesis_wall_ms": statistics.median(row["synthesis_wall_ms"] for row in rows),
         "median_synthesis_cpu_ms": statistics.median(row["synthesis_cpu_ms"] for row in rows),
