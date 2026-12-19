@@ -1,6 +1,7 @@
 import pytest
 
 from research.nra_event.benchmark_sampled_polynomial_discovery import (
+    _seed_cluster_t_interval,
     _wilson_interval,
     run_comparison,
 )
@@ -57,3 +58,15 @@ def test_benchmark_accepts_negative_seed_without_false_sampled_abstention():
     )
 
     assert result["results"][0]["sampled"]["abstentions"] == 0
+
+
+def test_seed_cluster_interval_uses_seed_level_variation():
+    interval = _seed_cluster_t_interval([10, 8, 9, 7], 10)
+
+    assert interval is not None
+    assert interval[0] <= 0.85 <= interval[1]
+    assert interval[0] > 0.0
+
+
+def test_seed_cluster_interval_is_unavailable_with_one_seed():
+    assert _seed_cluster_t_interval([10], 10) is None
