@@ -113,10 +113,13 @@ def evaluate(expr: Expr, env: Env) -> Scalar:
         if divisor == 0:
             raise ZeroDivisionError("modulo by zero")
         return _as_int(left) % divisor
-    if expr.op == "eq":
-        return left == right
-    if expr.op == "ne":
-        return left != right
+    if expr.op in {"eq", "ne"}:
+        if type(left) is not type(right):
+            raise TypeError(
+                "equality operands must have the same scalar type, "
+                f"got {type(left).__name__} and {type(right).__name__}"
+            )
+        return left == right if expr.op == "eq" else left != right
     if expr.op == "lt":
         return _as_int(left) < _as_int(right)
     if expr.op == "le":
