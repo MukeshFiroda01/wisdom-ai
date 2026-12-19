@@ -92,10 +92,10 @@ def run_benchmark(
 
             # Near-boundary null: a quartic with the smallest possible nonzero
             # leading integer coefficient and small lower-order coefficients.
-            # Six consecutive observations prevent a cubic from matching the
-            # complete dataset, even if the first four define an interpolant.
+            # Random distinct inputs prevent a fixed-design benchmark artifact.
+            # Six observations still overdetermine the degree-three candidate.
             near_coefficients = [rng.randint(-1, 1) for _ in range(4)] + [rng.choice((-1, 1))]
-            near_x = tuple(range(-2, 4))
+            near_x = _sample_inputs(rng, 6, set())
             near_rows = tuple(
                 (x, sum(c * x**power for power, c in enumerate(near_coefficients)))
                 for x in near_x
