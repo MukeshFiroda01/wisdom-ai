@@ -3,14 +3,92 @@
 The candidate feature and threshold must be selected before this function is
 called. This verifier uses untouched observations and tests whether residual
 location from a global affine baseline differs across the proposed regions.
-It is deliberately separate from predictive-loss and variance diagnostics.
+It uses a Welch-Satterthwaite degrees-of-freedom correction, avoiding the
+normal-reference approximation used by the earlier verifier.
 """
 from __future__ import annotations
 
-from math import erfc, sqrt
+from math import exp, erfc, isfinite, lgamma, log, log1p, sqrt
 from typing import Sequence
 
 import numpy as np
+
+
+def _beta_continued_fraction(a: float, b: float, x: float) -> float:
+    """Evaluate the incomplete-beta continued fraction (Numerical Recipes)."""
+    max_iterations = 200
+    epsilon = 3.0e-14
+    floor = 1.0e-300
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < floor:
+        d = floor
+    d = 1.0 / d
+    result = d
+    for iteration in range(1, max_iterations + 1):
+        twice = 2 * iteration
+        coefficient = (
+            iteration * (b - iteration) * x
+            / ((qam + twice) * (a + twice))
+        )
+        d = 1.0 + coefficient * d
+        if abs(d) < floor:
+            d = floor
+        c = 1.0 + coefficient / c
+        if abs(c) < floor:
+            c = floor
+        d = 1.0 / d
+        result *= d * c
+
+        coefficient = (
+            -(a + iteration) * (qab + iteration) * x
+            / ((a + twice) * (qap + twice))
+        )
+        d = 1.0 + coefficient * d
+        if abs(d) < floor:
+            d = floor
+        c = 1.0 + coefficient / c
+        if abs(c) < floor:
+            c = floor
+        d = 1.0 / d
+        delta = d * c
+        result *= delta
+        if abs(delta - 1.0) < epsilon:
+            return result
+    raise ArithmeticError("incomplete-beta continued fraction did not converge")
+
+
+def _regularized_incomplete_beta(a: float, b: float, x: float) -> float:
+    if a <= 0.0 or b <= 0.0 or not 0.0 <= x <= 1.0:
+        raise ValueError("invalid incomplete-beta arguments")
+    if x == 0.0:
+        return 0.0
+    if x == 1.0:
+        return 1.0
+    log_beta_factor = (
+        lgamma(a + b) - lgamma(a) - lgamma(b)
+        + a * log(x) + b * log1p(-x)
+    )
+    beta_factor = exp(log_beta_factor)
+    if x < (a + 1.0) / (a + b + 2.0):
+        return beta_factor * _beta_continued_fraction(a, b, x) / a
+    return 1.0 - beta_factor * _beta_continued_fraction(b, a, 1.0 - x) / b
+
+
+def _student_t_two_sided_p(statistic: float, degrees_of_freedom: float) -> float:
+    if degrees_of_freedom <= 0.0 or not isfinite(degrees_of_freedom):
+        raise ValueError("degrees of freedom must be finite and positive")
+    if statistic == 0.0:
+        return 1.0
+    if not isfinite(statistic):
+        return 0.0
+    x = degrees_of_freedom / (degrees_of_freedom + statistic * statistic)
+    return min(1.0, max(0.0, _regularized_incomplete_beta(
+        degrees_of_freedom / 2.0, 0.5, x
+    )))
 
 
 def verify_contextual_mean_change(
@@ -21,12 +99,14 @@ def verify_contextual_mean_change(
     *,
     alpha: float = 0.05,
     minimum_region_samples: int = 20,
-) -> dict[str, float | int | bool | None]:
+) -> dict[str, float | int | bool | str | None]:
     """Test held-out residual-mean difference across a preselected context split.
 
-    Uses a two-sided Welch-style standard error, which does not pool the
-    region variances. The normal-reference p-value is an approximation; this
-    is a diagnostic verifier, not a distribution-free guarantee.
+    The candidate feature and threshold must be fixed using training data only.
+    Validation residuals are tested with a two-sided Welch t statistic and
+    Welch-Satterthwaite degrees of freedom. This is still a model-based test,
+    not a distribution-free guarantee or a correction for testing multiple
+    validation candidates.
     """
     if not 0.0 < alpha < 1.0 or minimum_region_samples < 2:
         raise ValueError("alpha must be in (0, 1) and minimum_region_samples >= 2")
@@ -62,13 +142,24 @@ def verify_contextual_mean_change(
     mean_difference = float(np.mean(lower) - np.mean(upper))
     var_lower = float(np.var(lower, ddof=1))
     var_upper = float(np.var(upper, ddof=1))
-    standard_error = sqrt(var_lower / n_lower + var_upper / n_upper)
+    lower_component = var_lower / n_lower
+    upper_component = var_upper / n_upper
+    standard_error = sqrt(lower_component + upper_component)
+    denominator = (
+        lower_component * lower_component / (n_lower - 1)
+        + upper_component * upper_component / (n_upper - 1)
+    )
     if standard_error == 0.0:
-        p_value = 0.0 if mean_difference != 0.0 else 1.0
         statistic = float("inf") if mean_difference != 0.0 else 0.0
+        degrees_of_freedom = float(n_lower + n_upper - 2)
+        p_value = 0.0 if mean_difference != 0.0 else 1.0
     else:
         statistic = mean_difference / standard_error
-        p_value = erfc(abs(statistic) / sqrt(2.0))
+        degrees_of_freedom = (
+            (lower_component + upper_component) ** 2 / denominator
+            if denominator > 0.0 else float(n_lower + n_upper - 2)
+        )
+        p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
     variance_ratio = (
         max(var_lower, var_upper) / min(var_lower, var_upper)
         if min(var_lower, var_upper) > 0.0 else float("inf")
@@ -77,6 +168,7 @@ def verify_contextual_mean_change(
         "accepted": bool(p_value < alpha),
         "p_value": float(p_value),
         "statistic": float(statistic),
+        "degrees_of_freedom": float(degrees_of_freedom),
         "mean_residual_difference": mean_difference,
         "standard_error": float(standard_error),
         "lower_residual_variance": var_lower,
@@ -85,5 +177,6 @@ def verify_contextual_mean_change(
         "n_lower": n_lower,
         "n_upper": n_upper,
         "alpha": float(alpha),
+        "p_value_method": "two-sided Welch t with Welch-Satterthwaite degrees of freedom",
         "reason": "mean_difference_detected" if p_value < alpha else "no_mean_difference_detected",
     }

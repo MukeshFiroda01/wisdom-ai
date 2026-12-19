@@ -1,0 +1,141 @@
+name: NRA behavior-normalized version-space benchmark
+
+concurrency:
+  group: nra-version-space-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - research/nra-library-generalization-controls
+    paths:
+      - "research/nra_event/active_version_space.py"
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/aggregate_version_space_runs.py"
+      - "research/nra_event/benchmark_prefix_sharing.py"
+      - "research/nra_event/benchmark_prefix_cache_keys.py"
+      - "research/nra_event/benchmark_bounded_prefix_cache.py"
+      - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
+      - "tests/research/test_nra_event_counterexample_guided.py"
+      - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
+      - ".github/workflows/nra-version-space.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_prefix_cache_keys.py"
+      - "research/nra_event/active_version_space.py"
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/aggregate_version_space_runs.py"
+      - "research/nra_event/benchmark_prefix_sharing.py"
+      - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
+      - "tests/research/test_nra_event_counterexample_guided.py"
+      - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
+      - ".github/workflows/nra-version-space.yml"
+
+jobs:
+  version-space:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install focused test dependency
+        run: python -m pip install pytest
+      - name: Run focused version-space tests
+        run: python -m pytest -q tests/research/test_nra_event_counterexample_guided.py tests/research/test_nra_event_active_version_space_redundant_grammar.py
+      - name: Run prefix-sharing equivalence and resource benchmark
+        run: |
+          mkdir -p /tmp/nra-version-space
+          python -m pytest -q tests/research/test_nra_event_active_version_space_prefix_sharing.py
+          python -m research.nra_event.benchmark_prefix_sharing --output /tmp/nra-version-space/prefix-sharing.json
+      - name: Compare tuple-only, integer-only, and depth-adaptive prefix caches
+        run: |
+          mkdir -p /tmp/nra-version-space
+          python -m research.nra_event.benchmark_prefix_cache_keys --output /tmp/nra-version-space/prefix-cache-keys.json
+      - name: Benchmark bounded prefix-cache budgets
+        run: |
+          python -m research.nra_event.benchmark_bounded_prefix_cache \
+            --output /tmp/nra-version-space/bounded-prefix-cache.json
+      - name: Run ten-seed depth-two composition benchmark
+        shell: bash
+        run: |
+          mkdir -p /tmp/nra-version-space
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 30 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 3 --target-depth 2 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth2-$seed.json"
+          done
+      - name: Run ten-seed depth-three composition benchmark
+        shell: bash
+        run: |
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 30 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 3 --target-depth 3 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth3-$seed.json"
+          done
+      - name: Aggregate depth-two seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth2-*.json \
+            --output /tmp/nra-version-space/aggregate-depth2.json
+      - name: Aggregate depth-three seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth3-*.json \
+            --output /tmp/nra-version-space/aggregate-depth3.json
+      - name: Run ten-seed depth-four composition benchmark
+        shell: bash
+        run: |
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 20 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 5 --target-depth 4 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth4-$seed.json"
+          done
+      - name: Run ten-seed depth-five composition benchmark
+        shell: bash
+        run: |
+          for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+            python -m research.nra_event.benchmark_active_version_space \
+              --seed "$seed" --tasks 20 --train-examples 4 \
+              --query-pool-size 40 --heldout-size 100 \
+              --max-depth 5 --target-depth 5 --signature-probe-size 16 \
+              --output "/tmp/nra-version-space/depth5-$seed.json"
+          done
+      - name: Aggregate depth-four seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth4-*.json \
+            --output /tmp/nra-version-space/aggregate-depth4.json
+      - name: Aggregate depth-five seed results with confidence intervals
+        run: |
+          python -m research.nra_event.aggregate_version_space_runs \
+            /tmp/nra-version-space/depth5-*.json \
+            --output /tmp/nra-version-space/aggregate-depth5.json
+      - name: Run ten-seed redundant-grammar controls
+        shell: bash
+        run: |
+          for aliases in 0 3 9; do
+            for seed in 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227; do
+              python -m research.nra_event.benchmark_active_version_space \
+                --seed "$seed" --tasks 10 --train-examples 4 \
+                --query-pool-size 25 --heldout-size 50 \
+                --max-depth 2 --target-depth 2 --signature-probe-size 16 \
+                --redundant-aliases "$aliases" \
+                --output "/tmp/nra-version-space/aliases-$aliases-$seed.json"
+            done
+            python -m research.nra_event.aggregate_version_space_runs \
+              /tmp/nra-version-space/aliases-$aliases-*.json \
+              --output "/tmp/nra-version-space/aggregate-aliases-$aliases.json"
+          done
+      - name: Upload multi-seed composition results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-version-space-multiseed-compositions
+          path: /tmp/nra-version-space/*.json
+          if-no-files-found: error
