@@ -55,3 +55,11 @@ def test_discovers_signed_gcd_with_task_neutral_absolute_value() -> None:
         (-1_000_000, 0, 1_000_000),
     ]
     assert all(result.apply(a, b) == expected for a, b, expected in unseen)
+
+
+
+def test_rejects_boolean_step_budget() -> None:
+    import pytest
+
+    with pytest.raises(TypeError, match="max_steps must be an integer"):
+        synthesize_single_loop_integer([(1, 1, 1)], max_steps=True)
