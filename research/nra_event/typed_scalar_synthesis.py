@@ -98,3 +98,78 @@ def synthesize_scalar(
             except (KeyError, ZeroDivisionError):
                 continue
     return ScalarSynthesisResult(None, examined, (perf_counter() - started) * 1000, False)
+
+
+@dataclass(frozen=True)
+class BoolExpr:
+    op: str
+    left: Expr
+    right: Expr | None = None
+
+
+def evaluate_bool(expr: BoolExpr, env: dict[str, int]) -> bool:
+    left = evaluate(expr.left, env)
+    if expr.op == "truthy":
+        return left != 0
+    if expr.right is None:
+        raise ValueError(f"operator {expr.op} requires two operands")
+    right = evaluate(expr.right, env)
+    operations = {
+        "eq": lambda: left == right,
+        "ne": lambda: left != right,
+        "lt": lambda: left < right,
+        "le": lambda: left <= right,
+        "gt": lambda: left > right,
+        "ge": lambda: left >= right,
+    }
+    try:
+        return operations[expr.op]()
+    except KeyError as exc:
+        raise ValueError(f"unknown boolean operator: {expr.op}") from exc
+
+
+@dataclass(frozen=True)
+class Assign:
+    # All right-hand sides are evaluated against the pre-assignment state.
+    updates: tuple[tuple[str, Expr], ...]
+
+
+@dataclass(frozen=True)
+class While:
+    condition: BoolExpr
+    body: Assign
+
+
+@dataclass(frozen=True)
+class ScalarProgram:
+    loop: While
+    return_variable: str
+
+
+@dataclass(frozen=True)
+class ExecutionResult:
+    value: int
+    steps: int
+    terminated: bool
+
+
+def execute_program(
+    program: ScalarProgram,
+    inputs: dict[str, int],
+    *,
+    max_steps: int = 10_000,
+) -> ExecutionResult:
+    """Execute a typed one-loop program with simultaneous assignment semantics."""
+    if max_steps < 0:
+        raise ValueError("max_steps must be non-negative")
+    state = dict(inputs)
+    steps = 0
+    while evaluate_bool(program.loop.condition, state):
+        if steps >= max_steps:
+            return ExecutionResult(state.get(program.return_variable, 0), steps, False)
+        updates = {name: evaluate(expr, state) for name, expr in program.loop.body.updates}
+        state.update(updates)
+        steps += 1
+    if program.return_variable not in state:
+        raise KeyError(program.return_variable)
+    return ExecutionResult(state[program.return_variable], steps, True)
