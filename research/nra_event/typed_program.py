@@ -66,7 +66,7 @@ def const(value: Scalar) -> Expr:
 
 
 def unary(op: str, value: Expr) -> Expr:
-    if op not in {"not", "neg"}:
+    if op not in {"not", "neg", "abs"}:
         raise ValueError(f"unsupported unary operator: {op}")
     return Expr(op, (value,))
 
