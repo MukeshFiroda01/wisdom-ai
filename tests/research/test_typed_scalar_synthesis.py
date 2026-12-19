@@ -29,5 +29,31 @@ class TypedScalarSynthesisTests(unittest.TestCase):
             synthesize_scalar([({"x": 1}, 1), ({"y": 1}, 1)])
 
 
+
+    def test_boolean_comparisons(self):
+        from research.nra_event.typed_scalar_synthesis import BoolExpr, evaluate_bool, Expr
+        self.assertTrue(evaluate_bool(BoolExpr("ne", Expr("var", ("x",)), Expr("const", (0,))), {"x": -3}))
+        self.assertFalse(evaluate_bool(BoolExpr("lt", Expr("var", ("x",)), Expr("const", (0,))), {"x": 4}))
+
+    def test_simultaneous_assignment_and_loop_execution(self):
+        from research.nra_event.typed_scalar_synthesis import Assign, BoolExpr, Expr, ScalarProgram, While, execute_program
+        a, b = Expr("var", ("a",)), Expr("var", ("b",))
+        zero = Expr("const", (0,))
+        program = ScalarProgram(While(BoolExpr("ne", a, zero), Assign((("a", Expr("mod", (b, a))), ("b", a)))), "b")
+        import math
+        for x, y in ((48, 18), (0, 7), (7, 0), (270, 192), (35, 64)):
+            result = execute_program(program, {"a": x, "b": y})
+            self.assertTrue(result.terminated)
+            self.assertEqual(result.value, math.gcd(x, y))
+
+    def test_loop_execution_budget(self):
+        from research.nra_event.typed_scalar_synthesis import Assign, BoolExpr, Expr, ScalarProgram, While, execute_program
+        x = Expr("var", ("x",))
+        program = ScalarProgram(While(BoolExpr("truthy", x), Assign((("x", x),))), "x")
+        result = execute_program(program, {"x": 1}, max_steps=3)
+        self.assertFalse(result.terminated)
+        self.assertEqual(result.steps, 3)
+
+
 if __name__ == "__main__":
     unittest.main()
