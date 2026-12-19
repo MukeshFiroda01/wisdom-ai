@@ -27,6 +27,46 @@ def _wilson(successes: int, total: int) -> list[float] | None:
     return [max(0.0, center - radius), min(1.0, center + radius)]
 
 
+
+def _seed_cluster_bootstrap_ratio(
+    numerators: list[int],
+    denominators: list[int],
+    *,
+    seed: int = 20261219,
+    resamples: int = 10_000,
+) -> list[float] | None:
+    """Percentile interval from paired seed-cluster resampling.
+
+    Resamples whole seeds, never individual tasks. Boundary rates are reported
+    without a bootstrap interval because the empirical bootstrap is degenerate.
+    """
+    if (
+        not numerators
+        or len(numerators) != len(denominators)
+        or any(type(value) is not int or value < 0 for value in numerators + denominators)
+        or any(numerator > denominator for numerator, denominator in zip(numerators, denominators))
+        or type(seed) is not int
+        or type(resamples) is not int
+        or resamples < 1_000
+    ):
+        raise ValueError("invalid seed-cluster bootstrap inputs")
+    total_denominator = sum(denominators)
+    total_numerator = sum(numerators)
+    if total_denominator == 0 or total_numerator == 0 or total_numerator == total_denominator:
+        return None
+
+    rng = np.random.default_rng(seed)
+    clusters = len(numerators)
+    sampled = rng.integers(0, clusters, size=(resamples, clusters))
+    numerator_values = np.asarray(numerators, dtype=float)[sampled].sum(axis=1)
+    denominator_values = np.asarray(denominators, dtype=float)[sampled].sum(axis=1)
+    valid = denominator_values > 0
+    if not np.any(valid):
+        return None
+    ratios = numerator_values[valid] / denominator_values[valid]
+    lower, upper = np.quantile(ratios, [0.025, 0.975])
+    return [float(lower), float(upper)]
+
 def _candidate_bics(x: np.ndarray, y: np.ndarray, max_features: int = 2):
     n, dimensions = x.shape
     candidates = []
@@ -152,9 +192,10 @@ def run(
 
     results = []
     for support, distractors, fraction in conditions:
-        records = []
+        seed_records = []
         for seed in seeds:
             rng = np.random.default_rng(seed)
+            records = []
             for _ in range(tasks_per_seed):
                 x, y = _make_task(
                     rng,
@@ -166,11 +207,38 @@ def run(
                     noise=noise,
                 )
                 records.append((_candidate_bics(x, y), support))
+            seed_records.append((seed, records))
 
-        threshold_results = {
-            name: _score_tasks(records, threshold)
-            for name, threshold in thresholds.items()
-        }
+        threshold_results = {}
+        for name, threshold in thresholds.items():
+            per_seed = [
+                {"seed": seed, **_score_tasks(records, threshold)}
+                for seed, records in seed_records
+            ]
+            aggregate = _score_tasks(
+                [record for _, records in seed_records for record in records],
+                threshold,
+            )
+            aggregate["seed_cluster_bootstrap_95"] = {
+                "coverage": _seed_cluster_bootstrap_ratio(
+                    [row["correct"] + row["wrong_accepted"] for row in per_seed],
+                    [row["tasks"] for row in per_seed],
+                    seed=20261219,
+                ),
+                "exact_correctness_all_tasks": _seed_cluster_bootstrap_ratio(
+                    [row["correct"] for row in per_seed],
+                    [row["tasks"] for row in per_seed],
+                    seed=20261220,
+                ),
+                "false_discovery_fraction_among_acceptances": _seed_cluster_bootstrap_ratio(
+                    [row["wrong_accepted"] for row in per_seed],
+                    [row["correct"] + row["wrong_accepted"] for row in per_seed],
+                    seed=20261221,
+                ),
+            }
+            aggregate["per_seed"] = per_seed
+            threshold_results[name] = aggregate
+
         results.append({
             "true_support": list(support),
             "support_size": len(support),
