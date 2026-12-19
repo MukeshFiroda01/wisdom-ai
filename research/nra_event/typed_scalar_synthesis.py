@@ -1,8 +1,9 @@
-"""Typed scalar-integer expression synthesis (no task-specific solver).
+"""Typed scalar and one-loop program synthesis from demonstrations.
 
-This first vertical slice deliberately handles expressions only. It provides
-an explicit integer AST, a small typed grammar, bounded enumeration and an
-exact-fit check over demonstrations. Control flow/loops are a later extension.
+Provides an explicit integer/Boolean AST, bounded expression enumeration,
+simultaneous state updates, a one-loop interpreter, and composition of
+demonstration-inferred guards and state transitions. It is not a general
+program synthesiser and does not prove termination or semantic correctness.
 """
 from __future__ import annotations
 
