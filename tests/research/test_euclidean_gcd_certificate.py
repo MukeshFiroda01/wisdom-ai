@@ -62,3 +62,35 @@ def test_rejects_extra_state_updates() -> None:
     bad_loop = While(program.loop.condition, bad_body)
     bad = ScalarProgram(bad_loop, program.return_variable, program.initial_assign, program.return_expression)
     assert certify_euclidean_gcd_program(bad, input_a="x", input_b="y") is None
+
+
+def test_certifies_actual_signed_gcd_program_synthesized_from_demonstrations() -> None:
+    from research.nra_event.typed_scalar_synthesis import synthesize_loop_program
+
+    initialization = [
+        ({"a": a, "b": b}, {"a": abs(a), "b": abs(b)})
+        for a, b in ((-7, 3), (8, -5), (-12, -5), (0, -9), (14, 0), (6, 10))
+    ]
+    condition_examples = [
+        ({"a": a, "b": b}, a != 0)
+        for a, b in ((0, 7), (0, 0), (1, 9), (4, 7), (12, 5), (35, 64))
+    ]
+    transitions = [
+        ({"a": a, "b": b}, {"a": b % a, "b": a})
+        for a, b in ((1, 9), (4, 7), (12, 5), (35, 64), (48, 18), (270, 192))
+    ]
+    returns = [({"b": b}, abs(b)) for b in (-19, -4, 0, 3, 17)]
+
+    result = synthesize_loop_program(
+        condition_examples,
+        transitions,
+        return_variable="b",
+        max_condition_cost=1,
+        max_update_cost=3,
+        candidate_budget_per_search=10_000,
+        initialization_demonstrations=initialization,
+        return_demonstrations=returns,
+    )
+    assert result.program is not None
+    certificate = certify_euclidean_gcd_program(result.program)
+    assert certificate is not None
