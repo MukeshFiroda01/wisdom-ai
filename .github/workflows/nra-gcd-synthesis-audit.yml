@@ -7,6 +7,7 @@ on:
       - "research/nra_event/typed_program.py"
       - "research/nra_event/benchmark_bounded_loop_synthesis.py"
       - "tests/research/test_nra_event_bounded_loop_synthesis.py"
+      - "tests/research/test_nra_event_typed_program.py"
       - "research/nra_event/typed_scalar_synthesis.py"
       - "tests/research/test_typed_scalar_synthesis.py"
       - ".github/workflows/nra-gcd-synthesis-audit.yml"
@@ -18,6 +19,7 @@ on:
       - "research/nra_event/typed_program.py"
       - "research/nra_event/benchmark_bounded_loop_synthesis.py"
       - "tests/research/test_nra_event_bounded_loop_synthesis.py"
+      - "tests/research/test_nra_event_typed_program.py"
       - "research/nra_event/typed_scalar_synthesis.py"
       - "tests/research/test_typed_scalar_synthesis.py"
       - ".github/workflows/nra-gcd-synthesis-audit.yml"
@@ -38,6 +40,10 @@ jobs:
         run: >-
           python -m pytest -q
           tests/research/test_nra_event_bounded_loop_synthesis.py
+      - name: Test typed imperative interpreter semantics
+        run: >-
+          python -m pytest -q
+          tests/research/test_nra_event_typed_program.py
       - name: Test typed scalar and signed-loop synthesis
         run: >-
           python -m pytest -q
