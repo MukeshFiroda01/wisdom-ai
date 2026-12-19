@@ -170,6 +170,11 @@ class Assign:
     # All right-hand sides are evaluated against the pre-assignment state.
     updates: tuple[tuple[str, Expr], ...]
 
+    def __post_init__(self) -> None:
+        names = [name for name, _ in self.updates]
+        if len(names) != len(set(names)):
+            raise ValueError("assignment target names must be unique")
+
 
 @dataclass(frozen=True)
 class While:
@@ -214,7 +219,9 @@ def execute_program(
             if program.return_expression is not None:
                 value = evaluate(program.return_expression, state)
             elif program.return_variable is not None:
-                value = state.get(program.return_variable, 0)
+                if program.return_variable not in state:
+                    raise KeyError(program.return_variable)
+                value = state[program.return_variable]
             else:
                 raise ValueError("program requires a return variable or expression")
             return ExecutionResult(value, steps, False)
