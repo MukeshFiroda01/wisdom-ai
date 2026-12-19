@@ -43,6 +43,58 @@ def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -
     return [lower, upper]
 
 
+def _seed_cluster_ratio_bootstrap_interval(
+    numerators: list[int], denominators: list[int], *,
+    resamples: int = 5000, seed: int = 0,
+) -> list[float] | None:
+    """Approximate percentile CI for a pooled ratio by resampling whole seeds.
+
+    Returns None when the observed ratio is on a boundary (0 or 1), because
+    the ordinary percentile bootstrap is degenerate there and would imply
+    unjustified certainty. This is a small-cluster sensitivity estimate, not
+    an exact confidence interval.
+    """
+    if len(numerators) != len(denominators) or len(numerators) < 2:
+        raise ValueError("numerators and denominators must have equal length >= 2")
+    if any(
+        type(num) is not int or type(den) is not int
+        or num < 0 or den < 0 or num > den
+        for num, den in zip(numerators, denominators)
+    ):
+        raise ValueError("counts must be integers with 0 <= numerator <= denominator")
+    if type(resamples) is not int or resamples < 100:
+        raise ValueError("resamples must be an integer >= 100")
+    if type(seed) is not int:
+        raise ValueError("seed must be an integer")
+
+    total_num = sum(numerators)
+    total_den = sum(denominators)
+    if total_den == 0 or total_num == 0 or total_num == total_den:
+        return None
+
+    rng = random.Random(seed)
+    cluster_count = len(numerators)
+    ratios = []
+    for _ in range(resamples):
+        indices = [rng.randrange(cluster_count) for _ in range(cluster_count)]
+        denominator = sum(denominators[index] for index in indices)
+        if denominator:
+            numerator = sum(numerators[index] for index in indices)
+            ratios.append(numerator / denominator)
+    if len(ratios) < 100:
+        return None
+    ratios.sort()
+
+    def percentile(probability: float) -> float:
+        position = probability * (len(ratios) - 1)
+        lower = int(position)
+        upper = min(lower + 1, len(ratios) - 1)
+        fraction = position - lower
+        return ratios[lower] * (1.0 - fraction) + ratios[upper] * fraction
+
+    return [percentile(0.025), percentile(0.975)]
+
+
 _T_975 = (0.0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042)
 
 
@@ -158,6 +210,14 @@ def run_comparison(
                 "false_discovery_rate_among_acceptances": (
                     values["wrong"] / accepted if accepted else None
                 ),
+                "false_discovery_rate_seed_cluster_bootstrap_95_ci": (
+                    _seed_cluster_ratio_bootstrap_interval(
+                        values["seed_wrong"],
+                        [correct + wrong for correct, wrong in zip(
+                            values["seed_correct"], values["seed_wrong"]
+                        )],
+                    )
+                ),
                 "median_seconds": statistics.median(times),
                 "p95_seconds": times[max(0, (95 * len(times) + 99) // 100 - 1)],
             }
@@ -182,6 +242,7 @@ def run_comparison(
             "alternating order does not replace warm-up or repeated-process benchmarking",
             "Wilson intervals do not account for dependence among trials sharing a seed",
             "seed-cluster t intervals have few-cluster limitations and assume seeds are independent",
+            "FDR seed-cluster percentile bootstrap is approximate, assumes independent seeds, and is unavailable at zero/one boundary rates",
         ],
     }
 
