@@ -19,12 +19,29 @@ class Expr:
     args: tuple["Expr | int | str", ...]
 
 
+def _require_int(value: object, *, context: str) -> int:
+    if type(value) is not int:
+        raise TypeError(f"{context} must be an integer, got {type(value).__name__}")
+    return value
+
+
+def _validate_integer_environment(env: dict[str, int]) -> None:
+    if any(not isinstance(name, str) for name in env):
+        raise TypeError("variable names must be strings")
+    for name, value in env.items():
+        _require_int(value, context=f"variable {name!r}")
+
+
 def evaluate(expr: Expr, env: dict[str, int]) -> int:
+    _validate_integer_environment(env)
     op = expr.op
     if op == "var":
-        return env[str(expr.args[0])]
+        name = expr.args[0]
+        if not isinstance(name, str):
+            raise TypeError("variable expression name must be a string")
+        return env[name]
     if op == "const":
-        return int(expr.args[0])
+        return _require_int(expr.args[0], context="integer constant")
     values = [evaluate(arg, env) for arg in expr.args if isinstance(arg, Expr)]
     if op == "add":
         return values[0] + values[1]
@@ -116,6 +133,9 @@ def synthesize_scalar(
     """Find the first expression matching all examples within a hard budget."""
     if not examples:
         raise ValueError("at least one example is required")
+    for env, target in examples:
+        _validate_integer_environment(env)
+        _require_int(target, context="synthesis target")
     if max_cost < 1 or candidate_budget < 1:
         raise ValueError("max_cost and candidate_budget must be positive")
     names = tuple(sorted(examples[0][0]))
@@ -206,6 +226,7 @@ def execute_program(
     """Execute a typed one-loop program with simultaneous assignment semantics."""
     if max_steps < 0:
         raise ValueError("max_steps must be non-negative")
+    _validate_integer_environment(inputs)
     state = dict(inputs)
     if program.initial_assign is not None:
         initial_values = {
