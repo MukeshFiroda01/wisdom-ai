@@ -76,5 +76,33 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         self.assertEqual(result.candidates_examined, 8)
         self.assertTrue(result.budget_exhausted)
 
+
+    def test_discovers_simultaneous_state_transition_from_demonstrations(self):
+        from research.nra_event.typed_scalar_synthesis import (
+            Assign, evaluate, synthesize_transition,
+        )
+        pairs = ((48, 18), (18, 48), (7, 0), (35, 64), (-7, 3), (19, -5))
+        demonstrations = [
+            ({"a": a, "b": b}, {"a": b % a, "b": a})
+            for a, b in pairs
+        ]
+        result = synthesize_transition(
+            demonstrations, max_cost=3, candidate_budget_per_output=10_000
+        )
+        self.assertTrue(result.complete)
+        self.assertEqual({name for name, _ in result.updates}, {"a", "b"})
+        update = dict(result.updates)
+        for before, after in demonstrations:
+            self.assertEqual(evaluate(update["a"], before), after["a"])
+            self.assertEqual(evaluate(update["b"], before), after["b"])
+
+    def test_transition_synthesis_rejects_inconsistent_state_schema(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_transition
+        with self.assertRaises(ValueError):
+            synthesize_transition([
+                ({"x": 1}, {"y": 2}),
+                ({"z": 1}, {"y": 2}),
+            ])
+
 if __name__ == "__main__":
     unittest.main()
