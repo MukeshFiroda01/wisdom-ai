@@ -229,5 +229,24 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         self.assertGreater(heldout_count, 1600)
 
 
+    def test_assignment_rejects_duplicate_targets(self):
+        from research.nra_event.typed_scalar_synthesis import Assign, Expr
+        value = Expr("const", (1,))
+        with self.assertRaises(ValueError):
+            Assign((("x", value), ("x", value)))
+
+    def test_loop_budget_does_not_hide_missing_return_variable(self):
+        from research.nra_event.typed_scalar_synthesis import (
+            Assign, BoolExpr, Expr, ScalarProgram, While, execute_program,
+        )
+        x = Expr("var", ("x",))
+        program = ScalarProgram(
+            While(BoolExpr("truthy", x), Assign((("x", x),))),
+            "missing",
+        )
+        with self.assertRaises(KeyError):
+            execute_program(program, {"x": 1}, max_steps=0)
+
+
 if __name__ == "__main__":
     unittest.main()
