@@ -24,7 +24,9 @@ def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -
         z * ((proportion * (1.0 - proportion) / total + z2 / (4.0 * total * total)) ** 0.5)
         / denominator
     )
-    return [max(0.0, center - half_width), min(1.0, center + half_width)]
+    lower = 0.0 if successes == 0 else max(0.0, center - half_width)
+    upper = 1.0 if successes == total else min(1.0, center + half_width)
+    return [lower, upper]
 
 
 def run_comparison(
