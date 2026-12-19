@@ -330,3 +330,32 @@ The benchmark deliberately returns no bootstrap interval when the pooled numerat
 **Latest CI:** multiplicity workflow [50523111628](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111628) succeeded; main test workflow [50523111638](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111638) succeeded. Predictive-state full-cost [50523111594](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111594), robust polynomial [50523111639](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111639), version-space [50523111636](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111636), primitive-library controls [50523111642](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111642), and GCD audit [50523112307](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523112307) also succeeded. Contextual Welch [50523111659](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111659) and research primitive tests [50523111605](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111605) were still in progress at the time of this update. Workflow success is execution evidence, not a gate pass.
 
 **Decision unchanged:** G1 remains partial/not passed; the existing ΔBIC=2 learner threshold is not changed. G3 remains passed only within its fixed known-DSL scope. This benchmark is still one synthetic generator family and does not meet G1's independent-task-generator requirement.
+
+
+---
+
+## December 19 update — latest head verification and contextual-Welch re-audit
+
+**Verified branch head:** `5be2fa922cc475432ef193761a1a9789ac0bac43`.
+
+All nine workflows on this exact SHA completed successfully: main tests, NRA primitive tests, sparse-affine multiplicity, primitive-library generalization, bounded-loop GCD, predictive-state full-cost, robust polynomial recovery, behavior-normalized version-space, and contextual Welch. This is code/experiment execution evidence only; it does not change any gate decision.
+
+### Contextual-Welch artifact re-audit
+
+**Workflow:** [50532844856](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50532844856)  
+**Artifact:** `nra-contextual-welch-gate`, ID `17328783402`.
+
+The revised two-sided Welch residual-mean validation rule reduced variance-only false accepts from 309/424 (72.88%) under the old predictive-loss rule to **19/424 (4.48%)**. Its task-level Wilson 95% interval is **2.89%–6.89%**, still above G1's ≤1% false-discovery threshold. On true-switch tasks, it accepted 462/463 proposed candidates (**99.78%**; Wilson 95% interval **98.79%–99.96%**). Discovery abstained on 37/500 true-switch tasks and 76/500 variance-only tasks.
+
+The new rule is a substantial improvement over the previous validation rule but **does not pass G1**. It remains calibrated only on two synthetic families, five seeds, and one candidate split per task. The artifact explicitly does not validate multiple candidate tests on a shared validation set; Welch calibration is not distribution-free and may fail under dependence, extreme tails, or tiny regions. The reported Wilson intervals are task-level and do not establish external validity.
+
+**Decision:** retain the revised Welch rule as a candidate validation improvement, not a solved false-discovery control. Do not change the fixed G1 threshold or claim ≤1% FDR.
+
+### Version-space workflow completion
+
+**Workflow:** [50532844869](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50532844869), artifact ID `17328632025`.  
+The run completed successfully after previously appearing stalled. The artifact includes depth-2/3/4/5, alias-count, prefix-cache, and aggregate outputs. This completion resolves the CI status only; any numerical claims must be read from the artifact and scoped to the known synthetic DSL. It does not expand the existing G3 pass beyond the frozen nine-operator grammar.
+
+### Current gate decision
+
+No threshold or scope changes. **G3 remains the sole passed gate, and only within its tested known-DSL scope. G1, G2, G4, G5, G6, and G7 remain not passed.**
