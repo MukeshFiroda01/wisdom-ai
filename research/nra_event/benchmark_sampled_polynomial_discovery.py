@@ -12,15 +12,35 @@ from research.nra_event.robust_polynomial_discovery import discover_robust_polyn
 from research.nra_event.sampled_polynomial_discovery import discover_sampled_polynomial_primitive
 
 
+def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -> list[float]:
+    """Return a two-sided Wilson score interval for a binomial proportion."""
+    if total < 1 or not 0 <= successes <= total:
+        raise ValueError("require 0 <= successes <= total and total >= 1")
+    proportion = successes / total
+    z2 = z * z
+    denominator = 1.0 + z2 / total
+    center = (proportion + z2 / (2.0 * total)) / denominator
+    half_width = (
+        z * ((proportion * (1.0 - proportion) / total + z2 / (4.0 * total * total)) ** 0.5)
+        / denominator
+    )
+    return [max(0.0, center - half_width), min(1.0, center + half_width)]
+
+
 def run_comparison(
     seeds: list[int], *, trials_per_seed: int = 20,
     observation_counts: tuple[int, ...] = (7, 9, 11),
     degree: int = 3, outlier_count: int = 2, candidate_budget: int = 64,
 ) -> dict[str, Any]:
-    if not seeds or len(set(seeds)) != len(seeds):
-        raise ValueError("seeds must be non-empty and unique")
-    if trials_per_seed < 1 or degree < 1 or outlier_count < 1 or candidate_budget < 1:
-        raise ValueError("trial, degree, outlier, and candidate-budget values must be positive")
+    if not seeds or any(type(seed) is not int for seed in seeds) or len(set(seeds)) != len(seeds):
+        raise ValueError("seeds must be non-empty, unique integers")
+    positive_parameters = (trials_per_seed, degree, outlier_count, candidate_budget)
+    if any(type(value) is not int or value < 1 for value in positive_parameters):
+        raise ValueError("trial, degree, outlier, and candidate-budget values must be positive integers")
+    if not observation_counts or any(type(n) is not int for n in observation_counts):
+        raise ValueError("observation_counts must contain integers")
+    if len(set(observation_counts)) != len(observation_counts):
+        raise ValueError("observation_counts must be unique")
     if any(n <= degree + outlier_count for n in observation_counts):
         raise ValueError("each observation count must exceed degree + outlier count")
 
@@ -30,7 +50,7 @@ def run_comparison(
             "exhaustive": {"correct": 0, "abstentions": 0, "wrong": 0, "times": []},
             "sampled": {"correct": 0, "abstentions": 0, "wrong": 0, "times": []},
         }
-        for seed in seeds:
+        for seed_index, seed in enumerate(seeds):
             rng = random.Random((seed << 16) + n)
             for trial in range(trials_per_seed):
                 coefficients = [rng.randint(-3, 3) for _ in range(degree + 1)]
@@ -45,7 +65,11 @@ def run_comparison(
                     x, y = rows[index]
                     rows[index] = (x, y + rng.choice((-7, -5, 5, 7)))
                 expected = tuple(coefficients)
-                for method in ("exhaustive", "sampled"):
+                # Alternate call order to reduce systematic warm-cache/order bias.
+                methods = ("exhaustive", "sampled")
+                if (seed_index + trial) % 2:
+                    methods = tuple(reversed(methods))
+                for method in methods:
                     started = time.perf_counter()
                     try:
                         if method == "exhaustive":
@@ -74,11 +98,18 @@ def run_comparison(
         row: dict[str, Any] = {"observations": n, "trials": total}
         for method, values in stats.items():
             times = sorted(values["times"])
+            accepted = values["correct"] + values["wrong"]
             row[method] = {
                 "correct_recoveries": values["correct"],
                 "abstentions": values["abstentions"],
                 "wrong_acceptances": values["wrong"],
                 "recovery_rate": values["correct"] / total,
+                "recovery_rate_wilson_95_ci": _wilson_interval(values["correct"], total),
+                "wrong_acceptance_rate": values["wrong"] / total,
+                "wrong_acceptance_rate_wilson_95_ci": _wilson_interval(values["wrong"], total),
+                "false_discovery_rate_among_acceptances": (
+                    values["wrong"] / accepted if accepted else None
+                ),
                 "median_seconds": statistics.median(times),
                 "p95_seconds": times[max(0, (95 * len(times) + 99) // 100 - 1)],
             }
@@ -93,11 +124,14 @@ def run_comparison(
         "candidate_budget": candidate_budget,
         "seeds": seeds,
         "trials_per_seed": trials_per_seed,
+        "timing_order": "alternated per trial to reduce systematic order bias",
+        "confidence_intervals": "95% Wilson score intervals for binomial rates",
         "results": output,
         "limitations": [
             "bounded univariate polynomial family only",
             "sampled uniqueness is only among sampled hypotheses",
             "local Python wall time is not hardware-normalized",
+            "alternating order does not replace warm-up or repeated-process benchmarking",
         ],
     }
 
@@ -123,7 +157,7 @@ def main() -> None:
     rendered = json.dumps(result, indent=2, sort_keys=True)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as handle:
-            handle.write(rendered + "\n")
+            handle.write(rendered + "\\n")
     print(rendered)
 
 
