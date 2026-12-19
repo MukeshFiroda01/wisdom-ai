@@ -133,9 +133,11 @@ def evaluate(expr: Expr, env: Env) -> Scalar:
 
 
 def _as_scalar(value: object) -> Scalar:
-    if type(value) not in {int, bool}:
-        raise TypeError(f"expected integer or boolean scalar, got {type(value).__name__}")
-    return value
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value
+    raise TypeError(f"expected integer or boolean scalar, got {type(value).__name__}")
 
 
 def _as_int(value: Scalar) -> int:
