@@ -318,3 +318,64 @@ def synthesize_transition(
         tuple(updates), total_examined,
         (perf_counter() - started) * 1000, True, exhausted,
     )
+
+
+
+@dataclass(frozen=True)
+class LoopSynthesisResult:
+    program: ScalarProgram | None
+    candidates_examined: int
+    elapsed_ms: float
+    budget_exhausted: bool
+
+
+def synthesize_loop_program(
+    condition_examples: Sequence[tuple[dict[str, int], bool]],
+    transition_demonstrations: Sequence[tuple[dict[str, int], dict[str, int]]],
+    *,
+    return_variable: str,
+    max_condition_cost: int = 2,
+    max_update_cost: int = 5,
+    candidate_budget_per_search: int = 100_000,
+) -> LoopSynthesisResult:
+    """Infer a one-loop program by separately learning its guard and update.
+
+    This composes two demonstration-driven searches; it does not infer nested
+    control flow, prove termination, or establish correctness beyond validation.
+    """
+    started = perf_counter()
+    condition_result = synthesize_boolean(
+        condition_examples,
+        max_int_cost=max_condition_cost,
+        candidate_budget=candidate_budget_per_search,
+    )
+    if condition_result.condition is None:
+        return LoopSynthesisResult(
+            None, condition_result.candidates_examined,
+            (perf_counter() - started) * 1000,
+            condition_result.budget_exhausted,
+        )
+    transition_result = synthesize_transition(
+        transition_demonstrations,
+        max_cost=max_update_cost,
+        candidate_budget_per_output=candidate_budget_per_search,
+    )
+    examined = condition_result.candidates_examined + transition_result.candidates_examined
+    if not transition_result.complete:
+        return LoopSynthesisResult(
+            None, examined, (perf_counter() - started) * 1000,
+            condition_result.budget_exhausted or transition_result.budget_exhausted,
+        )
+    output_names = {name for name, _ in transition_result.updates}
+    if return_variable not in output_names and not any(
+        return_variable in before for before, _ in transition_demonstrations
+    ):
+        raise ValueError("return_variable is absent from the program state")
+    program = ScalarProgram(
+        While(condition_result.condition, Assign(transition_result.updates)),
+        return_variable,
+    )
+    return LoopSynthesisResult(
+        program, examined, (perf_counter() - started) * 1000,
+        condition_result.budget_exhausted or transition_result.budget_exhausted,
+    )
