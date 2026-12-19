@@ -1,6 +1,7 @@
 import pytest
 
 from research.nra_event.benchmark_sampled_polynomial_discovery import (
+    _seed_cluster_ratio_bootstrap_interval,
     _seed_cluster_t_interval,
     _wilson_interval,
     run_comparison,
@@ -120,3 +121,49 @@ def test_seed_cluster_interval_rejects_invalid_counts(rates, trials):
 def test_wilson_interval_rejects_invalid_inputs(successes, total, z):
     with pytest.raises(ValueError):
         _wilson_interval(successes, total, z)
+
+
+def test_fdr_cluster_bootstrap_is_deterministic_and_bounded():
+    numerators = [1, 0, 2, 0, 1, 0]
+    denominators = [10, 8, 9, 7, 10, 6]
+
+    first = _seed_cluster_ratio_bootstrap_interval(numerators, denominators, seed=17)
+    second = _seed_cluster_ratio_bootstrap_interval(numerators, denominators, seed=17)
+
+    assert first == second
+    assert first is not None
+    observed = sum(numerators) / sum(denominators)
+    assert 0.0 <= first[0] <= observed <= first[1] <= 1.0
+
+
+@pytest.mark.parametrize(
+    "numerators,denominators",
+    [
+        ([0], [0]),
+        ([0, 0], [10, 10]),
+        ([10, 10], [10, 10]),
+    ],
+)
+def test_fdr_cluster_bootstrap_is_unavailable_at_boundary_rates(numerators, denominators):
+    assert _seed_cluster_ratio_bootstrap_interval(numerators, denominators) is None
+
+
+@pytest.mark.parametrize(
+    "numerators,denominators",
+    [
+        ([0, 1], [1]),
+        ([True, 1], [2, 2]),
+        ([3, 1], [2, 2]),
+        ([-1, 0], [2, 2]),
+    ],
+)
+def test_fdr_cluster_bootstrap_rejects_invalid_counts(numerators, denominators):
+    with pytest.raises(ValueError):
+        _seed_cluster_ratio_bootstrap_interval(numerators, denominators)
+
+
+def test_fdr_cluster_bootstrap_rejects_invalid_resample_configuration():
+    with pytest.raises(ValueError):
+        _seed_cluster_ratio_bootstrap_interval([1, 0], [2, 2], resamples=99)
+    with pytest.raises(ValueError):
+        _seed_cluster_ratio_bootstrap_interval([1, 0], [2, 2], seed=True)
