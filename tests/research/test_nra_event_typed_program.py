@@ -57,6 +57,18 @@ def test_boolean_not_is_type_checked() -> None:
         execute((If(unary("not", var("n")), (Return(const(1)),)),), {"n": 1})
 
 
+
+def test_boolean_and_short_circuits_false_left_operand() -> None:
+    expression = binary("and", const(False), binary("eq", binary("mod", const(1), const(0)), const(0)))
+    program = (If(expression, (Return(const(1)),), (Return(const(0)),)),)
+    assert execute(program, {}) == 0
+
+
+def test_boolean_or_short_circuits_true_left_operand() -> None:
+    expression = binary("or", const(True), binary("eq", binary("mod", const(1), const(0)), const(0)))
+    program = (If(expression, (Return(const(1)),), (Return(const(0)),)),)
+    assert execute(program, {}) == 1
+
 def test_parallel_assignment_reads_old_values() -> None:
     program = (
         AssignMany(("a", "b"), (var("b"), var("a"))),
