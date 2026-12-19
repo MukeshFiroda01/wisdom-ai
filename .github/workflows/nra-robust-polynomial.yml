@@ -20,6 +20,10 @@ on:
       - "research/nra_event/benchmark_robust_polynomial_discovery.py"
       - "tests/research/test_nra_event_robust_polynomial_discovery.py"
       - "tests/research/test_nra_event_robust_polynomial_benchmark.py"
+      - "research/nra_event/sampled_polynomial_discovery.py"
+      - "research/nra_event/benchmark_sampled_polynomial_discovery.py"
+      - "tests/research/test_nra_event_sampled_polynomial_discovery.py"
+      - "tests/research/test_nra_event_sampled_polynomial_benchmark.py"
       - ".github/workflows/nra-robust-polynomial.yml"
 
 jobs:
