@@ -103,7 +103,7 @@ def run_benchmark(
                     near_rows, max_degree=3, coefficient_bound=coefficient_bound * 100
                 )
             except ValueError:
-                near_boundary_rejected += 1\n
+                near_boundary_rejected += 1
             # Three observations cannot identify a degree-three polynomial.
             # The correct safe behaviour is abstention, not a guessed rule.
             try:
@@ -111,7 +111,7 @@ def run_benchmark(
                     train[:3], max_degree=3, coefficient_bound=coefficient_bound
                 )
             except ValueError:
-                ambiguous_abstained += 1\n
+                ambiguous_abstained += 1
             corrupted = list(train)
             index = rng.randrange(len(corrupted))
             x, y = corrupted[index]
