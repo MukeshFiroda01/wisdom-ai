@@ -36,11 +36,15 @@ def evaluate(expr: Expr, env: dict[str, int]) -> int:
     _validate_integer_environment(env)
     op = expr.op
     if op == "var":
+        if len(expr.args) != 1:
+            raise TypeError("var requires exactly one variable-name operand")
         name = expr.args[0]
         if not isinstance(name, str):
             raise TypeError("variable expression name must be a string")
         return env[name]
     if op == "const":
+        if len(expr.args) != 1:
+            raise TypeError("const requires exactly one integer operand")
         return _require_int(expr.args[0], context="integer constant")
     if op in {"add", "sub", "mul", "mod"} and (
         len(expr.args) != 2 or any(not isinstance(arg, Expr) for arg in expr.args)
@@ -50,6 +54,8 @@ def evaluate(expr: Expr, env: dict[str, int]) -> int:
         len(expr.args) != 1 or not isinstance(expr.args[0], Expr)
     ):
         raise TypeError(f"operator {op} requires exactly one expression operand")
+    if op not in {"add", "sub", "mul", "mod", "neg", "abs", "var", "const"}:
+        raise ValueError(f"unknown expression operator: {op}")
     values = [evaluate(arg, env) for arg in expr.args if isinstance(arg, Expr)]
     if op == "add":
         return values[0] + values[1]
@@ -144,6 +150,8 @@ def synthesize_scalar(
     for env, target in examples:
         _validate_integer_environment(env)
         _require_int(target, context="synthesis target")
+    if type(max_cost) is not int or type(candidate_budget) is not int:
+        raise TypeError("max_cost and candidate_budget must be integers")
     if max_cost < 1 or candidate_budget < 1:
         raise ValueError("max_cost and candidate_budget must be positive")
     names = tuple(sorted(examples[0][0]))
@@ -175,6 +183,8 @@ class BoolExpr:
 def evaluate_bool(expr: BoolExpr, env: dict[str, int]) -> bool:
     left = evaluate(expr.left, env)
     if expr.op == "truthy":
+        if expr.right is not None:
+            raise TypeError("truthy requires exactly one integer expression")
         return left != 0
     if expr.right is None:
         raise ValueError(f"operator {expr.op} requires two operands")
@@ -232,6 +242,8 @@ def execute_program(
     max_steps: int = 10_000,
 ) -> ExecutionResult:
     """Execute a typed one-loop program with simultaneous assignment semantics."""
+    if type(max_steps) is not int:
+        raise TypeError("max_steps must be an integer")
     if max_steps < 0:
         raise ValueError("max_steps must be non-negative")
     _validate_integer_environment(inputs)
@@ -285,6 +297,12 @@ def synthesize_boolean(
     """Enumerate typed comparisons lazily under a bounded memory/candidate budget."""
     if not examples:
         raise ValueError("at least one example is required")
+    for env, target in examples:
+        _validate_integer_environment(env)
+        if type(target) is not bool:
+            raise TypeError("Boolean synthesis targets must be booleans")
+    if type(max_int_cost) is not int or type(candidate_budget) is not int:
+        raise TypeError("max_int_cost and candidate_budget must be integers")
     if max_int_cost < 1 or candidate_budget < 1:
         raise ValueError("max_int_cost and candidate_budget must be positive")
     names = tuple(sorted(examples[0][0]))
