@@ -116,11 +116,15 @@ def run_benchmark(
                 ambiguous_abstained += 1
             # Distinct non-polynomial null families. Use a fixed symmetric
             # domain with enough points to expose local polynomial mimicry.
-            nonpoly_x = tuple(range(-6, 7))
+            nonpoly_x = tuple(sorted(rng.sample(range(-20, 21), 13)))
+            # Each trial gets fresh inputs and family parameters to avoid
+            # pseudo-replication of one fixed null dataset.
+            modulo_base = rng.randint(3, 9)
+            floor_divisor = rng.randint(2, 7)
             nonpoly_functions = {
                 "absolute_value": abs,
-                "modulo": lambda value: value % 5,
-                "floor_quadratic": lambda value: (value * value) // 3,
+                "modulo": lambda value: value % modulo_base,
+                "floor_quadratic": lambda value: (value * value) // floor_divisor,
             }
             for family, function in nonpoly_functions.items():
                 nonpoly_rows = tuple((value, function(value)) for value in nonpoly_x)
@@ -133,9 +137,19 @@ def run_benchmark(
 
             # Adversarial holdout corruption: the first four rows define a
             # valid cubic candidate; later rows must expose the deliberate lie.
-            adversarial_x = (-3, -2, -1, 0, 1, 2)
+            adversarial_x = _sample_inputs(rng, 6, set())
+            adversarial_coefficients = [
+                rng.randint(-5, 5) for _ in range(4)
+            ]
             adversarial_rows = [
-                (value, 2 * value**3 - value + 4) for value in adversarial_x
+                (
+                    value,
+                    sum(
+                        coefficient * value**power
+                        for power, coefficient in enumerate(adversarial_coefficients)
+                    ),
+                )
+                for value in adversarial_x
             ]
             adversarial_rows[-1] = (adversarial_rows[-1][0], adversarial_rows[-1][1] + 1)
             try:
