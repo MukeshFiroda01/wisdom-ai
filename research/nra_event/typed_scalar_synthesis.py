@@ -225,26 +225,31 @@ def synthesize_boolean(
     max_int_cost: int = 2,
     candidate_budget: int = 100_000,
 ) -> BoolSynthesisResult:
-    """Enumerate typed comparisons against labelled states under a hard budget."""
+    """Enumerate typed comparisons lazily under a bounded memory/candidate budget."""
     if not examples:
         raise ValueError("at least one example is required")
-    if candidate_budget < 1:
-        raise ValueError("candidate_budget must be positive")
+    if max_int_cost < 1 or candidate_budget < 1:
+        raise ValueError("max_int_cost and candidate_budget must be positive")
     names = tuple(sorted(examples[0][0]))
     if any(tuple(sorted(env)) != names for env, _ in examples):
         raise ValueError("all examples must provide the same variables")
     integer_buckets, truncated = _by_cost(names, max_int_cost, candidate_budget)
-    expressions = [expr for cost in range(1, max_int_cost + 1) for expr in integer_buckets.get(cost, [])]
-    candidates = [BoolExpr("truthy", expr) for expr in expressions]
-    candidates.extend(
-        BoolExpr(op, left, right)
-        for left in expressions
-        for right in expressions
-        for op in ("eq", "ne", "lt", "le", "gt", "ge")
-    )
+    expressions = [
+        expr for cost in range(1, max_int_cost + 1)
+        for expr in integer_buckets.get(cost, [])
+    ]
+
+    def conditions():
+        for expr in expressions:
+            yield BoolExpr("truthy", expr)
+        for left in expressions:
+            for right in expressions:
+                for op in ("eq", "ne", "lt", "le", "gt", "ge"):
+                    yield BoolExpr(op, left, right)
+
     started = perf_counter()
     examined = 0
-    for condition in candidates:
+    for condition in conditions():
         if examined >= candidate_budget:
             return BoolSynthesisResult(None, examined, (perf_counter() - started) * 1000, True)
         examined += 1
