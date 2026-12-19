@@ -24,6 +24,8 @@ def test_cross_task_utility_benchmark_reports_heldout_results():
     report = run(seeds=(20261247,))
     assert report["benchmark"] == "cross_task_utility_program_library"
     assert report["training_tasks_per_seed"] == 12
+    assert report["timing_repetitions"] == 7
+    assert "median of repeated" in report["timing_method"]
     assert report["heldout_compositions_per_seed"] == 6
     assert report["summary"]["direct_depth3"]["heldout_total"] == 6
     assert report["summary"]["cross_task_utility"]["heldout_total"] == 6
