@@ -157,6 +157,31 @@ class TypedScalarSynthesisTests(unittest.TestCase):
                 self.assertEqual(execution.value, math.gcd(a, b), (a, b))
 
 
+
+    def test_loop_synthesis_rejects_initialization_schema_change(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_loop_program
+        with self.assertRaises(ValueError):
+            synthesize_loop_program(
+                [({"x": 0}, False), ({"x": 1}, True)],
+                [({"x": 1}, {"x": 0})],
+                return_variable="x",
+                max_condition_cost=1,
+                max_update_cost=1,
+                initialization_demonstrations=[({"x": 1}, {"y": 1})],
+            )
+
+    def test_loop_synthesis_rejects_return_demo_unknown_variable(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_loop_program
+        with self.assertRaises(ValueError):
+            synthesize_loop_program(
+                [({"x": 0}, False), ({"x": 1}, True)],
+                [({"x": 1}, {"x": 0})],
+                return_variable="x",
+                max_condition_cost=1,
+                max_update_cost=1,
+                return_demonstrations=[({"not_in_state": 2}, 2)],
+            )
+
     def test_discovers_signed_gcd_with_learned_initialization_and_return(self):
         import math
         from research.nra_event.typed_scalar_synthesis import (
