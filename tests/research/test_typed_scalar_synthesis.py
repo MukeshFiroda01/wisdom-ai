@@ -19,7 +19,7 @@ class TypedScalarSynthesisTests(unittest.TestCase):
 
     def test_hard_candidate_budget(self):
         examples = [({"x": 1, "y": 2}, 99)]
-        result = synthesize_scalar(examples, max_cost=6, candidate_budget=2)
+        result = synthesize_scalar(examples, max_cost=3, candidate_budget=2)
         self.assertIsNone(result.expression)
         self.assertEqual(result.candidates_examined, 2)
         self.assertTrue(result.budget_exhausted)
