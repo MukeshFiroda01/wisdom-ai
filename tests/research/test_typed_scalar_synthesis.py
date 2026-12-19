@@ -24,6 +24,22 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         self.assertEqual(result.candidates_examined, 2)
         self.assertTrue(result.budget_exhausted)
 
+    def test_rejects_float_constants_instead_of_silently_truncating(self):
+        with self.assertRaises(TypeError):
+            evaluate(Expr("const", (1.9,)), {})
+
+    def test_rejects_boolean_values_in_integer_environment(self):
+        with self.assertRaises(TypeError):
+            evaluate(Expr("var", ("x",)), {"x": True})
+
+    def test_scalar_synthesis_rejects_non_integer_targets(self):
+        with self.assertRaises(TypeError):
+            synthesize_scalar([({"x": 1}, True)])
+
+    def test_scalar_synthesis_rejects_non_integer_inputs(self):
+        with self.assertRaises(TypeError):
+            synthesize_scalar([({"x": False}, 0)])
+
     def test_rejects_inconsistent_variable_schema(self):
         with self.assertRaises(ValueError):
             synthesize_scalar([({"x": 1}, 1), ({"y": 1}, 1)])
