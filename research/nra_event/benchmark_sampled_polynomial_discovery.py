@@ -67,7 +67,7 @@ def run_comparison(
     for n in observation_counts:
         stats = {
             "exhaustive": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": [], "seed_wrong": []},
-            "sampled": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": []},
+            "sampled": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": [], "seed_wrong": []},
         }
         for seed_index, seed in enumerate(seeds):
             seed_correct = {"exhaustive": 0, "sampled": 0}
