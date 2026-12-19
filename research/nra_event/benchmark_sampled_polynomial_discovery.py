@@ -127,13 +127,14 @@ def run_comparison(
         "seeds": seeds,
         "trials_per_seed": trials_per_seed,
         "timing_order": "alternated per trial to reduce systematic order bias",
-        "confidence_intervals": "95% Wilson score intervals for binomial rates",
+        "confidence_intervals": "nominal 95% Wilson score intervals; they treat trials as independent and are not cluster-adjusted by seed",
         "results": output,
         "limitations": [
             "bounded univariate polynomial family only",
             "sampled uniqueness is only among sampled hypotheses",
             "local Python wall time is not hardware-normalized",
             "alternating order does not replace warm-up or repeated-process benchmarking",
+            "Wilson intervals do not account for dependence among trials sharing a seed",
         ],
     }
 
