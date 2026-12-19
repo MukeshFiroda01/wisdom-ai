@@ -32,8 +32,8 @@ def discover_sampled_polynomial_primitive(
     """Sample at most candidate_budget subsets and return a unique best sample.
 
     Uniqueness is only among sampled hypotheses, not the full hypothesis space.
-    If the budget covers every subset, enumerate them directly to avoid the
-    coupon-collector delay of random sampling nearly all possible subsets.
+    Subsets are sampled without replacement using combinatorial ranks, avoiding
+    rejection-sampling slowdown even when the budget is close to the full space.
     """
     for name, value, minimum in (
         ("max_degree", max_degree, 0),
@@ -104,16 +104,38 @@ def discover_sampled_polynomial_primitive(
 def _sample_unique_subsets(
     population: int, width: int, target: int, seed: int
 ) -> Iterator[tuple[int, ...]]:
+    """Draw unique lexicographic combination ranks, then unrank each draw."""
+    total = _comb(population, width)
+    if not 0 <= target <= total:
+        raise ValueError("target must be between zero and the number of subsets")
     rng = random.Random(seed)
-    seen: set[tuple[int, ...]] = set()
-    while len(seen) < target:
-        indices = tuple(sorted(rng.sample(range(population), width)))
-        if indices not in seen:
-            seen.add(indices)
-            yield indices
+    for rank in rng.sample(range(total), target):
+        yield _unrank_combination(population, width, rank)
+
+
+def _unrank_combination(population: int, width: int, rank: int) -> tuple[int, ...]:
+    """Map a zero-based lexicographic rank to one combination without enumeration."""
+    total = _comb(population, width)
+    if not 0 <= width <= population or not 0 <= rank < total:
+        raise ValueError("combination rank or dimensions out of range")
+    result: list[int] = []
+    next_value = 0
+    for position in range(width):
+        remaining = width - position - 1
+        for candidate in range(next_value, population - remaining):
+            block = _comb(population - candidate - 1, remaining)
+            if rank < block:
+                result.append(candidate)
+                next_value = candidate + 1
+                break
+            rank -= block
+    return tuple(result)
 
 
 def _comb(n: int, k: int) -> int:
+    if k < 0 or k > n:
+        return 0
+    k = min(k, n - k)
     result = 1
     for value in range(1, k + 1):
         result = result * (n - value + 1) // value
