@@ -89,6 +89,9 @@ def test_bounded_prefix_cache_preserves_exact_candidate_set():
         ((3, 4), (8, 10)),
     )
     reference, examined, checks = _enumerate_version_space(examples, 3, library)
+    _, _, _, unlimited_applications = _enumerate_version_space_prefix_shared(
+        examples, 3, library
+    )
 
     for cache_limit in (0, 1, 4, 16):
         bounded, bounded_examined, bounded_checks, applications = (
@@ -99,7 +102,7 @@ def test_bounded_prefix_cache_preserves_exact_candidate_set():
         assert bounded == reference
         assert bounded_examined == examined
         assert bounded_checks == checks
-        assert applications >= 0
+        assert applications >= unlimited_applications
 
 
 def test_negative_cache_limit_is_rejected():
