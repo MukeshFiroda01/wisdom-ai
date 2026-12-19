@@ -71,7 +71,7 @@ def _seed_cluster_bootstrap_ratio(
 
 
 def _identifiability_diagnostic(
-    records: list[tuple[list[tuple[float, tuple[int, ...]]], tuple[int, ...], list[float]]],
+    records: list[tuple[int, list[tuple[float, tuple[int, ...]]], tuple[int, ...], list[float]]],
     threshold: float,
     *,
     seed: int = 20261219,
