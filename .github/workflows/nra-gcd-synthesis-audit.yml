@@ -10,6 +10,8 @@ on:
       - "tests/research/test_nra_event_typed_program.py"
       - "research/nra_event/typed_scalar_synthesis.py"
       - "tests/research/test_typed_scalar_synthesis.py"
+      - "research/nra_event/euclidean_gcd_certificate.py"
+      - "tests/research/test_euclidean_gcd_certificate.py"
       - ".github/workflows/nra-gcd-synthesis-audit.yml"
   push:
     branches:
@@ -48,6 +50,7 @@ jobs:
         run: >-
           python -m pytest -q
           tests/research/test_typed_scalar_synthesis.py
+          tests/research/test_euclidean_gcd_certificate.py
       - name: Run five-seed 200-train / 2000-held-out GCD audit
         run: >-
           python -m research.nra_event.benchmark_bounded_loop_synthesis
