@@ -70,3 +70,17 @@ def test_seed_cluster_interval_uses_seed_level_variation():
 
 def test_seed_cluster_interval_is_unavailable_with_one_seed():
     assert _seed_cluster_t_interval([10], 10) is None
+
+
+def test_benchmark_does_not_hide_unexpected_value_error_as_abstention(monkeypatch):
+    import research.nra_event.benchmark_sampled_polynomial_discovery as benchmark
+
+    def unexpected_failure(*args, **kwargs):
+        raise ValueError("unexpected validation defect")
+
+    monkeypatch.setattr(benchmark, "discover_robust_polynomial_primitive", unexpected_failure)
+    with pytest.raises(ValueError, match="unexpected validation defect"):
+        benchmark.run_comparison(
+            [1], trials_per_seed=1, observation_counts=(7,),
+            degree=3, outlier_count=2, candidate_budget=64,
+        )
