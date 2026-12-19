@@ -120,8 +120,8 @@ def synthesize_scalar(
     names = tuple(sorted(examples[0][0]))
     if any(tuple(sorted(env)) != names for env, _ in examples):
         raise ValueError("all examples must provide the same variables")
-    buckets, truncated = _by_cost(names, max_cost, candidate_budget)
     started = perf_counter()
+    buckets, truncated = _by_cost(names, max_cost, candidate_budget)
     examined = 0
     for cost in range(1, max_cost + 1):
         for expr in buckets.get(cost, []):
@@ -233,6 +233,7 @@ def synthesize_boolean(
     names = tuple(sorted(examples[0][0]))
     if any(tuple(sorted(env)) != names for env, _ in examples):
         raise ValueError("all examples must provide the same variables")
+    started = perf_counter()
     integer_buckets, truncated = _by_cost(names, max_int_cost, candidate_budget)
     expressions = [
         expr for cost in range(1, max_int_cost + 1)
@@ -247,7 +248,6 @@ def synthesize_boolean(
                 for op in ("eq", "ne", "lt", "le", "gt", "ge"):
                     yield BoolExpr(op, left, right)
 
-    started = perf_counter()
     examined = 0
     for condition in conditions():
         if examined >= candidate_budget:
@@ -259,3 +259,62 @@ def synthesize_boolean(
         except (KeyError, ZeroDivisionError):
             continue
     return BoolSynthesisResult(None, examined, (perf_counter() - started) * 1000, truncated)
+
+
+
+@dataclass(frozen=True)
+class TransitionSynthesisResult:
+    updates: tuple[tuple[str, Expr], ...]
+    candidates_examined: int
+    elapsed_ms: float
+    complete: bool
+    budget_exhausted: bool
+
+
+def synthesize_transition(
+    demonstrations: Sequence[tuple[dict[str, int], dict[str, int]]],
+    *,
+    max_cost: int = 5,
+    candidate_budget_per_output: int = 100_000,
+) -> TransitionSynthesisResult:
+    """Discover simultaneous state updates from before/after demonstrations.
+
+    Each output variable is synthesised independently from the same pre-state.
+    The resulting Assign semantics are simultaneous, not sequential.
+    """
+    if not demonstrations:
+        raise ValueError("at least one transition demonstration is required")
+    if candidate_budget_per_output < 1:
+        raise ValueError("candidate_budget_per_output must be positive")
+    input_names = tuple(sorted(demonstrations[0][0]))
+    output_names = tuple(sorted(demonstrations[0][1]))
+    if not output_names:
+        raise ValueError("at least one output variable is required")
+    for before, after in demonstrations:
+        if tuple(sorted(before)) != input_names:
+            raise ValueError("all pre-states must provide the same variables")
+        if tuple(sorted(after)) != output_names:
+            raise ValueError("all post-states must provide the same variables")
+    started = perf_counter()
+    updates: list[tuple[str, Expr]] = []
+    total_examined = 0
+    exhausted = False
+    for output_name in output_names:
+        scalar_examples = [(before, after[output_name]) for before, after in demonstrations]
+        result = synthesize_scalar(
+            scalar_examples,
+            max_cost=max_cost,
+            candidate_budget=candidate_budget_per_output,
+        )
+        total_examined += result.candidates_examined
+        if result.expression is None:
+            exhausted = exhausted or result.budget_exhausted
+            return TransitionSynthesisResult(
+                tuple(updates), total_examined,
+                (perf_counter() - started) * 1000, False, exhausted,
+            )
+        updates.append((output_name, result.expression))
+    return TransitionSynthesisResult(
+        tuple(updates), total_examined,
+        (perf_counter() - started) * 1000, True, exhausted,
+    )
