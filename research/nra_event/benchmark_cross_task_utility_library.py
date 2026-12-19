@@ -10,7 +10,6 @@ import argparse
 import json
 import statistics
 import time
-import json
 from collections.abc import Sequence
 
 from research.nra_event.benchmark_shared_mechanism_discovery import (
@@ -146,9 +145,12 @@ def run(
     *,
     seeds: Sequence[int] = tuple(range(20261247, 20261277)),
     max_primitives: int = 8,
+    timing_repetitions: int = 7,
 ) -> dict:
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("seeds must be non-empty and unique")
+    if timing_repetitions < 3:
+        raise ValueError("timing_repetitions must be at least 3")
     train_pairs, held_pairs = _task_grid()
     per_seed = []
 
@@ -171,18 +173,39 @@ def run(
         for index, (mi, ti) in enumerate(held_pairs):
             program = MOTIFS[mi] + (TAILS[ti],)
             examples, heldout = _task_examples(program, seed + 1000 + index, train_count=6)
-            started = time.perf_counter(); cpu = time.process_time()
+            # Correctness/candidate counts are collected once. Timing is measured
+            # separately after one warm-up, with rotated method order and repeated
+            # samples to reduce first-call and fixed-order bias.
             direct3 = synthesize(examples, max_depth=3)
-            direct3_wall = (time.perf_counter() - started) * 1000
-            direct3_cpu = (time.process_time() - cpu) * 1000
-            started = time.perf_counter(); cpu = time.process_time()
             direct2 = synthesize(examples, max_depth=2)
-            direct2_wall = (time.perf_counter() - started) * 1000
-            direct2_cpu = (time.process_time() - cpu) * 1000
-            started = time.perf_counter(); cpu = time.process_time()
             macro = synthesize_with_library(examples, library, max_depth=2)
-            macro_wall = (time.perf_counter() - started) * 1000
-            macro_cpu = (time.process_time() - cpu) * 1000
+            timing_functions = {
+                "direct_depth3": lambda: synthesize(examples, max_depth=3),
+                "direct_depth2": lambda: synthesize(examples, max_depth=2),
+                "cross_task_utility": lambda: synthesize_with_library(examples, library, max_depth=2),
+            }
+            for fn in timing_functions.values():
+                fn()  # warm-up; excluded from measurements
+            wall_samples = {name: [] for name in timing_functions}
+            cpu_samples = {name: [] for name in timing_functions}
+            timing_names = list(timing_functions)
+            rotation = (seed + index) % len(timing_names)
+            timing_names = timing_names[rotation:] + timing_names[:rotation]
+            for repetition in range(timing_repetitions):
+                order = timing_names[repetition % len(timing_names):] + timing_names[:repetition % len(timing_names)]
+                for name in order:
+                    fn = timing_functions[name]
+                    started = time.perf_counter(); cpu = time.process_time()
+                    fn()
+                    wall_samples[name].append((time.perf_counter() - started) * 1000)
+                    cpu_samples[name].append((time.process_time() - cpu) * 1000)
+            measured = {
+                name: (statistics.median(wall_samples[name]), statistics.median(cpu_samples[name]))
+                for name in timing_functions
+            }
+            direct3_wall, direct3_cpu = measured["direct_depth3"]
+            direct2_wall, direct2_cpu = measured["direct_depth2"]
+            macro_wall, macro_cpu = measured["cross_task_utility"]
             for name, result in (
                 ("direct_depth3", direct3),
                 ("direct_depth2", direct2),
@@ -252,6 +275,8 @@ def run(
         "candidate_program_depth": 3,
         "library_search_depth": 2,
         "max_primitives": max_primitives,
+        "timing_repetitions": timing_repetitions,
+        "timing_method": "one warm-up per method; median of repeated wall/CPU timings per task; method order rotated by seed and repetition",
         "selection_objective": (
             "greedily add a shared two-operator macro only when it increases "
             "the number of distinct training tasks exactly synthesizable at "
