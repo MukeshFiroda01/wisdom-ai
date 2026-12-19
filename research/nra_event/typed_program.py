@@ -62,6 +62,7 @@ def var(name: str) -> Expr:
 
 
 def const(value: Scalar) -> Expr:
+    _as_scalar(value)
     return Expr("const", (value,))
 
 
@@ -79,12 +80,12 @@ def binary(op: str, left: Expr, right: Expr) -> Expr:
 
 def evaluate(expr: Expr, env: Env) -> Scalar:
     if expr.op == "const":
-        return expr.args[0]  # type: ignore[return-value]
+        return _as_scalar(expr.args[0])
     if expr.op == "var":
         name = expr.args[0]
         if not isinstance(name, str) or name not in env:
             raise KeyError(f"undefined variable: {name}")
-        return env[name]
+        return _as_scalar(env[name])
     # Logical operators use short-circuit semantics: an irrelevant right-hand
     # operand must not be evaluated.
     if expr.op == "and":
@@ -131,6 +132,12 @@ def evaluate(expr: Expr, env: Env) -> Scalar:
     raise ValueError(f"unknown expression operator: {expr.op}")
 
 
+def _as_scalar(value: object) -> Scalar:
+    if type(value) not in {int, bool}:
+        raise TypeError(f"expected integer or boolean scalar, got {type(value).__name__}")
+    return value
+
+
 def _as_int(value: Scalar) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"expected integer, got {type(value).__name__}")
@@ -152,6 +159,10 @@ def execute(
     """Execute a program and return its integer result under a hard step budget."""
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
+    if any(not isinstance(name, str) for name in inputs):
+        raise TypeError("input variable names must be strings")
+    if any(type(value) is not int for value in inputs.values()):
+        raise TypeError("program inputs must be integers")
     env: Env = dict(inputs)
     remaining = max_steps
 
