@@ -1,6 +1,9 @@
+import itertools
+
 import pytest
 
 from research.nra_event.sampled_polynomial_discovery import (
+    _sample_unique_subsets,
     discover_sampled_polynomial_primitive,
 )
 
@@ -22,6 +25,16 @@ def test_sampled_discovery_recovers_when_budget_covers_all_subsets():
 
     assert result.coefficients == coefficients
     assert result.inlier_count == 5
+
+
+def test_sampled_subset_draws_are_unique_near_full_budget():
+    expected = set(itertools.combinations(range(8), 4))
+    sampled = list(_sample_unique_subsets(8, 4, len(expected) - 1, seed=7))
+
+    assert len(sampled) == len(expected) - 1
+    assert len(set(sampled)) == len(sampled)
+    assert set(sampled) <= expected
+    assert list(_sample_unique_subsets(8, 4, len(expected) - 1, seed=7)) == sampled
 
 
 def test_sampled_discovery_is_deterministic_for_fixed_seed():
