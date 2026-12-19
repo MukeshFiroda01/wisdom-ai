@@ -30,6 +30,8 @@ def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -
         raise ValueError("z must be a finite positive number")
     proportion = successes / total
     z2 = z_value * z_value
+    if not math.isfinite(z2):
+        raise ValueError("z is too large for a finite Wilson interval calculation")
     denominator = 1.0 + z2 / total
     center = (proportion + z2 / (2.0 * total)) / denominator
     half_width = (
