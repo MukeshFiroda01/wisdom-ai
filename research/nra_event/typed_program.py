@@ -90,6 +90,8 @@ def evaluate(expr: Expr, env: Env) -> Scalar:
         return not _as_bool(values[0])
     if expr.op == "neg":
         return -_as_int(values[0])
+    if expr.op == "abs":
+        return abs(_as_int(values[0]))
     left = values[0]
     right = values[1]
     if expr.op == "add":
