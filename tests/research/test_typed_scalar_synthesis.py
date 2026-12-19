@@ -28,6 +28,10 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             evaluate(Expr("const", (1.9,)), {})
 
+    def test_rejects_malformed_expression_arity(self):
+        with self.assertRaises(TypeError):
+            evaluate(Expr("add", (Expr("const", (1,)),)), {})
+
     def test_rejects_boolean_values_in_integer_environment(self):
         with self.assertRaises(TypeError):
             evaluate(Expr("var", ("x",)), {"x": True})
