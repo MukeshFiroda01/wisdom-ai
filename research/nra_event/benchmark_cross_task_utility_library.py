@@ -10,6 +10,7 @@ import argparse
 import json
 import statistics
 import time
+import json
 from collections.abc import Sequence
 
 from research.nra_event.benchmark_shared_mechanism_discovery import (
@@ -50,11 +51,18 @@ def _candidate_phrases(task_examples, *, max_depth: int, min_task_support: int):
 def _training_utility(task_examples, library: dict[str, Program]) -> dict:
     solved = 0
     candidates = 0
+    wall_started = time.perf_counter()
+    cpu_started = time.process_time()
     for examples in task_examples:
         result = synthesize_with_library(examples, library, max_depth=2)
         candidates += result.programs_examined
         solved += int(result.program is not None)
-    return {"solved": solved, "total": len(task_examples), "candidates_examined": candidates}
+    return {
+        "solved": solved, "total": len(task_examples),
+        "candidates_examined": candidates,
+        "wall_ms": (time.perf_counter() - wall_started) * 1000,
+        "cpu_ms": (time.process_time() - cpu_started) * 1000,
+    }
 
 
 def _select_by_cross_task_utility(
@@ -64,13 +72,20 @@ def _select_by_cross_task_utility(
     min_task_support: int = 3,
     max_primitives: int = 8,
 ):
+    discovery_wall_started = time.perf_counter()
+    discovery_cpu_started = time.process_time()
     phrases, discovery_examined, candidate_counts, phrase_report = _candidate_phrases(
         task_examples, max_depth=max_depth, min_task_support=min_task_support
     )
+    discovery_wall_ms = (time.perf_counter() - discovery_wall_started) * 1000
+    discovery_cpu_ms = (time.process_time() - discovery_cpu_started) * 1000
     selected: list[Program] = []
     baseline = _training_utility(task_examples, {})
     current = baseline
     trace = []
+    selection_candidate_evaluations = 0
+    selection_utility_wall_ms = 0.0
+    selection_utility_cpu_ms = 0.0
 
     # Greedy forward selection. Each proposed macro must improve the number of
     # distinct training tasks solved at depth two; ties are rejected.
@@ -83,6 +98,9 @@ def _select_by_cross_task_utility(
             trial = selected + [phrase]
             library = {f"macro_{i}": body for i, body in enumerate(trial)}
             result = _training_utility(task_examples, library)
+            selection_candidate_evaluations += result["candidates_examined"]
+            selection_utility_wall_ms += result["wall_ms"]
+            selection_utility_cpu_ms += result["cpu_ms"]
             if (
                 best_result is None
                 or result["solved"] > best_result["solved"]
@@ -112,6 +130,12 @@ def _select_by_cross_task_utility(
         "final_training_utility": current,
         "selection_trace": trace,
         "selection_wall_ms": elapsed_ms,
+        "discovery_wall_ms": discovery_wall_ms,
+        "discovery_cpu_ms": discovery_cpu_ms,
+        "selection_utility_wall_ms": selection_utility_wall_ms,
+        "selection_utility_cpu_ms": selection_utility_cpu_ms,
+        "selection_candidate_evaluations": selection_candidate_evaluations,
+        "library_json_bytes": len(json.dumps(library, sort_keys=True).encode("utf-8")),
         "candidate_programs_examined": discovery_examined,
         "candidate_counts_per_task": candidate_counts,
         **phrase_report,
