@@ -239,3 +239,29 @@ Workflow [50456059316](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/
 2. A successful workflow means code/tests/benchmark execution completed. It does not turn a failing metric into a pass.
 3. Keep the failed and negative controls visible; do not tune thresholds or redefine the gates after observing outcomes.
 4. The next highest-value research target is a cross-task utility objective with an independently held-out composition suite, followed by external benchmark execution. Avoid another per-task filter that merely reproduces the phrase-library candidate set.
+
+
+---
+
+## December 19 update — cross-task utility library result
+
+**Report:** `CROSS_TASK_UTILITY_LIBRARY_RESULTS.md`  
+**Workflow:** [50459345522](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50459345522)  
+**Artifact:** `cross-task-utility-library`, ID `17298511212`  
+**Benchmark head:** `b77d356a1b6638ee9e80e67f1d2a8f2de72534f5`
+
+A new cross-task utility selector greedily adds a two-operator macro only when it increases the number of distinct training tasks exactly synthesizable at vocabulary depth two. Selection uses 12 training tasks per seed. Six held-out motif/tail compositions per seed are excluded from candidate discovery and selection.
+
+| Method | Held-out exact | Exact rate | Mean candidate evaluations / task |
+|---|---:|---:|---:|
+| Direct depth 3 | 160/180 | 88.89% | 267.27 |
+| Direct depth 2 | 30/180 | 16.67% | 83.72 |
+| Cross-task utility library | **173/180** | **96.11%** | 104.31 |
+
+Across 30 paired seeds, the library improved exact held-out performance by 13/180 compositions overall (+7.22 percentage points). Mean paired gain was 0.433 compositions per six-task seed, 95% paired Student-t CI [0.084, 0.783], or +1.40 to +13.04 percentage points. It was better in 14 seeds, tied in 14, and worse in 2. Pooled Wilson 95% interval for 173/180: approximately 92.19%–98.10%.
+
+Mean training-task depth-two solvability increased from 5.13/12 to 12/12. The selector retained three macros per seed on average. Macro-selection wall time averaged 62.34 ms/seed; candidate discovery examined 9,828 programs/seed. Held-out candidate evaluations fell 60.97% versus direct depth 3.
+
+**Decision:** promising positive result; not a gate pass. The 180 observations are six fixed composition structures repeated across 30 independently seeded I/O draws, all within one known synthetic DSL. Training discovery and macro-selection costs are not included in the held-out candidate-evaluation comparison, and full end-to-end wall time/RSS/energy/storage/maintenance are not jointly measured. G2 remains unpassed (requires ≥95% on 200 genuinely unseen tasks under the full protocol); G3's previous bounded known-DSL pass remains unchanged; G4/G5/G6/G7 remain unpassed.
+
+Next falsification: freeze this selector and test on a new task generator or grammar family, with at least 200 independently defined held-out compositions and matched direct depth-3 plus established synthesis baselines. Do not tune on the held-out set.
