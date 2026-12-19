@@ -211,11 +211,22 @@ class TypedScalarSynthesisTests(unittest.TestCase):
             return_demonstrations=returns,
         )
         self.assertIsNotNone(result.program)
+        demonstration_pairs = {
+            (a, b)
+            for source in (initialization, condition_examples, transitions)
+            for state, _ in source
+            for a, b in [(state["a"], state["b"])]
+        }
+        heldout_count = 0
         for a in range(-20, 21):
             for b in range(-20, 21):
                 execution = execute_program(result.program, {"a": a, "b": b})
                 self.assertTrue(execution.terminated, (a, b))
                 self.assertEqual(execution.value, math.gcd(a, b), (a, b))
+                if (a, b) not in demonstration_pairs:
+                    heldout_count += 1
+        self.assertEqual(heldout_count, 1681 - len(demonstration_pairs))
+        self.assertGreater(heldout_count, 1600)
 
 
 if __name__ == "__main__":
