@@ -173,3 +173,48 @@ def execute_program(
     if program.return_variable not in state:
         raise KeyError(program.return_variable)
     return ExecutionResult(state[program.return_variable], steps, True)
+
+
+@dataclass(frozen=True)
+class BoolSynthesisResult:
+    condition: BoolExpr | None
+    candidates_examined: int
+    elapsed_ms: float
+    budget_exhausted: bool
+
+
+def synthesize_boolean(
+    examples: Sequence[tuple[dict[str, int], bool]],
+    *,
+    max_int_cost: int = 2,
+    candidate_budget: int = 100_000,
+) -> BoolSynthesisResult:
+    """Enumerate typed comparisons against labelled states under a hard budget."""
+    if not examples:
+        raise ValueError("at least one example is required")
+    if candidate_budget < 1:
+        raise ValueError("candidate_budget must be positive")
+    names = tuple(sorted(examples[0][0]))
+    if any(tuple(sorted(env)) != names for env, _ in examples):
+        raise ValueError("all examples must provide the same variables")
+    integer_buckets = _by_cost(names, max_int_cost)
+    expressions = [expr for cost in range(1, max_int_cost + 1) for expr in integer_buckets.get(cost, [])]
+    candidates = [BoolExpr("truthy", expr) for expr in expressions]
+    candidates.extend(
+        BoolExpr(op, left, right)
+        for left in expressions
+        for right in expressions
+        for op in ("eq", "ne", "lt", "le", "gt", "ge")
+    )
+    started = perf_counter()
+    examined = 0
+    for condition in candidates:
+        if examined >= candidate_budget:
+            return BoolSynthesisResult(None, examined, (perf_counter() - started) * 1000, True)
+        examined += 1
+        try:
+            if all(evaluate_bool(condition, env) is target for env, target in examples):
+                return BoolSynthesisResult(condition, examined, (perf_counter() - started) * 1000, False)
+        except (KeyError, ZeroDivisionError):
+            continue
+    return BoolSynthesisResult(None, examined, (perf_counter() - started) * 1000, False)
