@@ -83,9 +83,9 @@ def _select_by_cross_task_utility(
     baseline = _training_utility(task_examples, {})
     current = baseline
     trace = []
-    selection_candidate_evaluations = 0
-    selection_utility_wall_ms = 0.0
-    selection_utility_cpu_ms = 0.0
+    selection_candidate_evaluations = baseline["candidates_examined"]
+    selection_utility_wall_ms = baseline["wall_ms"]
+    selection_utility_cpu_ms = baseline["cpu_ms"]
 
     # Greedy forward selection. Each proposed macro must improve the number of
     # distinct training tasks solved at depth two; ties are rejected.
@@ -129,7 +129,7 @@ def _select_by_cross_task_utility(
         "baseline_training_utility": baseline,
         "final_training_utility": current,
         "selection_trace": trace,
-        "selection_wall_ms": elapsed_ms,
+        "selection_wall_ms": elapsed_ms + baseline["wall_ms"],
         "discovery_wall_ms": discovery_wall_ms,
         "discovery_cpu_ms": discovery_cpu_ms,
         "selection_utility_wall_ms": selection_utility_wall_ms,
