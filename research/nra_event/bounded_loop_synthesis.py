@@ -101,7 +101,7 @@ def synthesize_single_loop_integer(
         raise TypeError("all training values must be integers")
     expressions = _expressions()
     conditions = _condition_candidates()
-    returns = (var("a"), var("b"), const(0), const(1))
+    returns = (var("a"), var("b"), const(0), const(1), Expr("abs", (var("a"),)), Expr("abs", (var("b"),)))
     examined = 0
     started = perf_counter()
 
