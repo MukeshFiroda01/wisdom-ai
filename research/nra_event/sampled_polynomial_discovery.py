@@ -52,8 +52,8 @@ def discover_sampled_polynomial_primitive(
     rng = random.Random(seed)
     seen: set[tuple[int, ...]] = set()
     candidates: dict[tuple[int, ...], tuple[int, int]] = {}
-    attempts = min(candidate_budget, 10 * candidate_budget)
-    while len(seen) < attempts and len(seen) < _comb(len(rows), width):
+    target = min(candidate_budget, _comb(len(rows), width))
+    while len(seen) < target:
         indices = tuple(sorted(rng.sample(range(len(rows)), width)))
         if indices in seen:
             continue
