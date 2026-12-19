@@ -61,9 +61,24 @@ def run_benchmark(
             if all(learned(x) == y for x, y in holdout):
                 positive += 1
 
-            # x^4 is outside the degree-3 hypothesis class; use six distinct
-            # observations so the rejection is not an underdetermination artefact.
-            quartic_rows = tuple((x, x**4 + 2 * x + 1) for x in (-3, -2, -1, 0, 1, 2))
+            # Generate a fresh out-of-class quartic for every trial. Reusing
+            # one fixed function and one fixed input set would turn repeated
+            # checks into pseudo-replication, overstating negative-control size.
+            quartic_coefficients = [
+                rng.randint(-coefficient_bound, coefficient_bound)
+                for _ in range(4)
+            ] + [rng.choice((-1, 1))]
+            quartic_x = _sample_inputs(rng, 6, set())
+            quartic_rows = tuple(
+                (
+                    x,
+                    sum(
+                        coefficient * x**power
+                        for power, coefficient in enumerate(quartic_coefficients)
+                    ),
+                )
+                for x in quartic_x
+            )
             try:
                 discover_polynomial_primitive(
                     quartic_rows, max_degree=3, coefficient_bound=coefficient_bound * 100
