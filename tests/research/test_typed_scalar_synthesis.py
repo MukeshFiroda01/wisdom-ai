@@ -1,7 +1,7 @@
 """Tests for the typed scalar-integer synthesis slice."""
 import unittest
 
-from research.nra_event.typed_scalar_synthesis import evaluate, synthesize_scalar
+from research.nra_event.typed_scalar_synthesis import Expr, evaluate, synthesize_scalar
 
 
 class TypedScalarSynthesisTests(unittest.TestCase):
