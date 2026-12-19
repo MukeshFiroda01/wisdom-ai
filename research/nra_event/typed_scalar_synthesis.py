@@ -418,7 +418,15 @@ def synthesize_loop_program(
     ):
         raise ValueError("return_variable is absent from the program state")
     initial_assign = None
+    initial_budget_exhausted = False
     if initialization_demonstrations is not None:
+        if any(tuple(sorted(before)) != condition_names for before, _ in initialization_demonstrations):
+            raise ValueError("initialization demonstrations must use the program input state")
+        if any(
+            tuple(sorted(after)) != condition_names
+            for _, after in initialization_demonstrations
+        ):
+            raise ValueError("initialization must preserve the program state schema")
         initial_result = synthesize_transition(
             initialization_demonstrations,
             max_cost=max_update_cost,
@@ -431,12 +439,18 @@ def synthesize_loop_program(
                 condition_result.budget_exhausted or transition_result.budget_exhausted
                 or initial_result.budget_exhausted,
             )
-        if any(tuple(sorted(before)) != condition_names for before, _ in initialization_demonstrations):
-            raise ValueError("initialization demonstrations must use the program input state")
+        initial_budget_exhausted = initial_result.budget_exhausted
         initial_assign = Assign(initial_result.updates)
 
     return_expression = None
+    return_budget_exhausted = False
     if return_demonstrations is not None:
+        final_state_names = set(condition_names)
+        if any(
+            not set(env).issubset(final_state_names)
+            for env, _ in return_demonstrations
+        ):
+            raise ValueError("return demonstrations may only use program state variables")
         return_result = synthesize_scalar(
             return_demonstrations,
             max_cost=max_update_cost,
@@ -450,6 +464,7 @@ def synthesize_loop_program(
                 or return_result.budget_exhausted,
             )
         return_expression = return_result.expression
+        return_budget_exhausted = return_result.budget_exhausted
     elif return_variable not in output_names and not any(
         return_variable in before for before, _ in transition_demonstrations
     ):
@@ -463,5 +478,6 @@ def synthesize_loop_program(
     )
     return LoopSynthesisResult(
         program, examined, (perf_counter() - started) * 1000,
-        condition_result.budget_exhausted or transition_result.budget_exhausted,
+        condition_result.budget_exhausted or transition_result.budget_exhausted
+        or initial_budget_exhausted or return_budget_exhausted,
     )
