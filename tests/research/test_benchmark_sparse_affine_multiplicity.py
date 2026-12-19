@@ -119,7 +119,7 @@ def test_identifiability_diagnostic_is_descriptive_and_seed_clustered():
         (11, [(0.0, (0, 1)), (5.0, (0,))], (0, 1), [0.01, 0.9, 0.02]),
         (11, [(0.0, (0, 2)), (5.0, (0, 1))], (0, 1), [0.01, 0.9, 0.02]),
         (12, [(0.0, (0, 1)), (5.0, (0,))], (0, 1), [0.02, 0.8, 0.01]),
-        (12, [(0.0, (0, 2)), (5.0, (0, 1))], (0, 1), [0.02, 0.8, 0.01]),
+        (12, [(0.0, (0, 2)), (5.0, (0, 1))], (0, 1), [0.01, 0.02, 0.9]),
     ]
 
     result = _identifiability_diagnostic(records, threshold=2.0, seed=7)
@@ -127,7 +127,12 @@ def test_identifiability_diagnostic_is_descriptive_and_seed_clustered():
     assert result["correct"]["tasks"] == 2
     assert result["wrong_accepted"]["tasks"] == 2
     assert result["correct"]["mean_selected_minus_true_residual_fraction"] == 0.0
-    assert result["wrong_accepted"]["mean_selected_minus_true_residual_fraction"] < 0.0
+    assert result["wrong_accepted"]["mean_selected_minus_true_residual_fraction"] == 0.0
+    assert result["wrong_accepted"]["seed_weighted_mean_selected_minus_true_residual_fraction"] == 0.0
     assert result["wrong_accepted"]["seed_clusters_with_observations"] == 2
-    assert result["wrong_accepted"]["seed_cluster_bootstrap_95_for_mean_difference"] is not None
+    assert result["wrong_accepted"]["seed_cluster_bootstrap_95_for_seed_weighted_mean_difference"] is not None
+    negative = _identifiability_diagnostic([records[1]], threshold=2.0, seed=7)
+    positive = _identifiability_diagnostic([records[3]], threshold=2.0, seed=7)
+    assert negative["wrong_accepted"]["mean_selected_minus_true_residual_fraction"] < 0.0
+    assert positive["wrong_accepted"]["mean_selected_minus_true_residual_fraction"] > 0.0
     assert "not a calibrated classifier" in result["interpretation"]
