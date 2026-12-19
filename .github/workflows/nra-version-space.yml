@@ -54,7 +54,7 @@ jobs:
           python -m research.nra_event.benchmark_prefix_cache_keys --output /tmp/nra-version-space/prefix-cache-keys.json
       - name: Benchmark bounded prefix-cache budgets
         run: |
-          python -m research.nra_event.benchmark_bounded_prefix_cache \\
+          python -m research.nra_event.benchmark_bounded_prefix_cache \
             --output /tmp/nra-version-space/bounded-prefix-cache.json
       - name: Run ten-seed depth-two composition benchmark
         shell: bash
