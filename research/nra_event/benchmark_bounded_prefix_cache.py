@@ -71,7 +71,10 @@ def run(
         grouped[str(depth)] = {}
         for limit in cache_limits:
             key = "unlimited" if limit is None else str(limit)
-            subset = [r for r in depth_rows if r["cache_limit"] == key]
+            subset = [
+                r for r in depth_rows
+                if ("unlimited" if r["cache_limit"] == "unlimited" else str(r["cache_limit"])) == key
+            ]
             grouped[str(depth)][key] = {
                 "mean_median_ms": statistics.mean(r["median_ms"] for r in subset),
                 "mean_peak_tracemalloc_bytes": statistics.mean(r["peak_tracemalloc_bytes"] for r in subset),
