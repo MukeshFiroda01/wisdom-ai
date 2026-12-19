@@ -1,0 +1,45 @@
+name: NRA sparse-affine multiplicity sensitivity
+
+on:
+  push:
+    branches:
+      - research/nra-library-generalization-controls
+    paths:
+      - "research/nra_event/benchmark_sparse_affine_multiplicity.py"
+      - "research/nra_event/noisy_sparse_affine_discovery.py"
+      - ".github/workflows/nra-sparse-affine-multiplicity.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_sparse_affine_multiplicity.py"
+      - "research/nra_event/noisy_sparse_affine_discovery.py"
+      - ".github/workflows/nra-sparse-affine-multiplicity.yml"
+
+concurrency:
+  group: nra-sparse-affine-multiplicity-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  paired-multiplicity-sensitivity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependency
+        run: python -m pip install numpy
+      - name: Run paired threshold comparison
+        run: |
+          mkdir -p /tmp/nra-sparse-affine
+          python -m research.nra_event.benchmark_sparse_affine_multiplicity \
+            --seeds 20261220 20261221 20261222 20261223 20261224 \
+                    20261225 20261226 20261227 20261228 20261229 \
+            --tasks-per-seed 30 --train-examples 180 --noise 0.2 \
+            --correlation 0.9999 \
+            --output /tmp/nra-sparse-affine/multiplicity-sensitivity.json
+      - name: Upload paired threshold comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-sparse-affine-multiplicity-sensitivity
+          path: /tmp/nra-sparse-affine/multiplicity-sensitivity.json
+          if-no-files-found: error
