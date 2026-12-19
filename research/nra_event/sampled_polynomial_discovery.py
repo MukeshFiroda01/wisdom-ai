@@ -1,4 +1,4 @@
-"""Seeded sampled-consensus polynomial discovery for small noisy datasets.
+""""Seeded sampled-consensus polynomial discovery for small noisy datasets.
 
 Unlike exhaustive robust discovery, this explores a bounded number of randomly
 selected interpolation subsets. It is approximate: a missed clean subset can
@@ -6,9 +6,10 @@ cause abstention or a wrong candidate, so callers must verify independently.
 """
 from __future__ import annotations
 
+import itertools
 import random
 from fractions import Fraction
-from typing import Sequence
+from typing import Iterator, Sequence
 
 from research.nra_event.behavioral_polynomial_discovery import (
     PolynomialPrimitive,
@@ -31,6 +32,8 @@ def discover_sampled_polynomial_primitive(
     """Sample at most candidate_budget subsets and return a unique best sample.
 
     Uniqueness is only among sampled hypotheses, not the full hypothesis space.
+    If the budget covers every subset, enumerate them directly to avoid the
+    coupon-collector delay of random sampling nearly all possible subsets.
     """
     for name, value, minimum in (
         ("max_degree", max_degree, 0),
@@ -49,15 +52,15 @@ def discover_sampled_polynomial_primitive(
     if isinstance(required, bool) or not isinstance(required, int) or not width <= required <= len(rows):
         raise ValueError("min_inliers must be between max_degree+1 and observation count")
 
-    rng = random.Random(seed)
-    seen: set[tuple[int, ...]] = set()
+    total_subsets = _comb(len(rows), width)
+    target = min(candidate_budget, total_subsets)
+    if target == total_subsets:
+        subset_indices: Iterator[tuple[int, ...]] = itertools.combinations(range(len(rows)), width)
+    else:
+        subset_indices = _sample_unique_subsets(len(rows), width, target, seed)
+
     candidates: dict[tuple[int, ...], tuple[int, int]] = {}
-    target = min(candidate_budget, _comb(len(rows), width))
-    while len(seen) < target:
-        indices = tuple(sorted(rng.sample(range(len(rows)), width)))
-        if indices in seen:
-            continue
-        seen.add(indices)
+    for indices in subset_indices:
         subset = [rows[index] for index in indices]
         matrix = [[Fraction(x) ** power for power in range(width)] for x, _ in subset]
         values = [Fraction(y) for _, y in subset]
@@ -96,6 +99,18 @@ def discover_sampled_polynomial_primitive(
         max_inlier_residual=max_residual,
         coefficients=coefficients,
     )
+
+
+def _sample_unique_subsets(
+    population: int, width: int, target: int, seed: int
+) -> Iterator[tuple[int, ...]]:
+    rng = random.Random(seed)
+    seen: set[tuple[int, ...]] = set()
+    while len(seen) < target:
+        indices = tuple(sorted(rng.sample(range(population), width)))
+        if indices not in seen:
+            seen.add(indices)
+            yield indices
 
 
 def _comb(n: int, k: int) -> int:
