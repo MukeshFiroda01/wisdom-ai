@@ -191,7 +191,7 @@ Interpretation:
 - The speedup comes with a substantial allocation penalty: at depth 5, peak Python allocations are about 22.6× the baseline. This is a serious memory trade-off, not a free optimization.
 - The benchmark uses a known synthetic DSL and tracemalloc, not process RSS or energy. It does not establish G5: it is a narrow component-level result, and total end-to-end cost plus memory/energy and reuse accounting remain incomplete.
 
-Source artifact: GitHub Actions run 50376149767, artifact 17264305832, file `prefix-sharing.json`. This section is an addition to the ledger; it does not change the overall 0/7 acceptance status.
+Source artifact: GitHub Actions run 50376149767, artifact 17264305832, file `prefix-sharing.json`. This was the acceptance count at the time of this historical section. The current ledger status is 1/7: G3 alone has passed within its fixed known-DSL scope.
 
 
 ## New verification: predictive-state full-cost benchmark
@@ -435,3 +435,23 @@ The diagnostic therefore does **not** provide a usable correctness discriminator
 - Seed-cluster intervals in the artifact are descriptive; category-specific task weighting and variable seed participation mean they are not a single pooled inferential test.
 - The diagnostic is oracle-labelled retrospectively because it compares against true support. A future inference-time method would need a predeclared statistic based only on observed data and independent validation.
 - Existing BIC performance and gate thresholds are unchanged. G1 remains not passed.
+
+
+## December 19 update — implementation audit corrections
+
+**Audited branch head before fixes:** `183525a946591bee13c9441d6c4c61efeba34be6`.
+
+The audit found and corrected three issues without changing the learner, BIC thresholds, task generator, gate thresholds, or G1 decision:
+
+1. **Bootstrap estimand mismatch:** the diagnostic's reported mean was pooled across tasks (task-weighted), while its seed-cluster bootstrap resampled seed-level means equally. The interval therefore did not correspond to the adjacent point estimate. The output now keeps the pooled task-weighted mean and separately reports `seed_weighted_mean_selected_minus_true_residual_fraction`; the bootstrap interval is explicitly named for that seed-weighted estimand.
+2. **Test encoded a contradicted directional hypothesis:** a test required wrong accepted supports to have a negative selected-minus-true residual-information difference. The completed benchmark showed a positive pooled difference (+0.0955) for wrong accepts under the existing rule. The test now checks both positive and negative cases and a balanced aggregate, validating the calculation without asserting a direction the evidence does not support.
+3. **Workflow trigger gap:** the sparse-affine workflow imported `feature_identifiability.py` but did not trigger when that module or its related tests changed. Its path filters now include the diagnostic implementation and both relevant test files.
+
+**Commits:**
+- `8e6f2168043d478d5cf9b6deb7f80ec2674cfab7` — align diagnostic bootstrap reporting with its seed-weighted estimand.
+- `734848b9540e4e9c3091c38e3ccf662ddfad12ae` — remove directional overclaim from diagnostic test; test both signs.
+- `c046bf066b38959f9028ae5265fe67c96f7fbf98` — correct sparse-affine workflow path triggers.
+
+The final commit triggered a fresh workflow set. At the time of this ledger update, those runs were queued/pending; no post-fix CI success is claimed here. Earlier runs cancelled by subsequent commits are not treated as verification.
+
+**Scientific decision unchanged:** this is a measurement/reporting and CI-coverage correction, not a new discovery method or performance improvement. G1 remains not passed; G3 remains passed only within the fixed known-DSL scope.
