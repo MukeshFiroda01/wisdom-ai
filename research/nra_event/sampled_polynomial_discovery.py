@@ -40,10 +40,11 @@ def discover_sampled_polynomial_primitive(
         ("coefficient_bound", coefficient_bound, 0),
         ("tolerance", tolerance, 0),
         ("candidate_budget", candidate_budget, 1),
-        ("seed", seed, 0),
     ):
         if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
             raise ValueError(f"{name} must be an integer >= {minimum}")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
     rows = _observations(examples)
     width = max_degree + 1
     if len(rows) < width:
