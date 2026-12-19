@@ -89,7 +89,7 @@ def synthesize_single_loop_integer(
 
     Grammar: one while-loop; condition is a != 0, b != 0, a > 0, b > 0,
     a < 0, or b < 0; body simultaneously assigns a and b from depth-1
-    expressions over a,b,0,1 using +,-,%; return is a,b,0,or 1.
+    expressions over a,b,0,1 using +,-,%; return is a,b,0,1,abs(a),or abs(b).
     """
     if not examples:
         raise ValueError("at least one training example is required")
