@@ -49,3 +49,37 @@ This is the first result in this series where the learned library outperformed t
 ## Next falsification test
 
 Freeze the selector and test it on a new task generator / grammar family, with at least 200 independently defined held-out compositions and direct depth-3 plus established synthesis baselines. Keep the existing test suite untouched. Report task-level outcomes, per-seed paired intervals, discovery and selection costs, runtime, memory, and failure/abstention rates.
+
+
+## December 19 — repeated full-lifecycle timing audit
+
+**Workflow:** [50484284429](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50484284429)  
+**Artifact:** `cross-task-utility-library`, ID `17308905079`  
+**Benchmark revision:** `5cf09d130de640ec93f426091f25d70c2096d2ae`
+
+The timing protocol was strengthened to one excluded warm-up and seven measured repetitions per method and held-out task. Method order is rotated by seed and repetition. The reported task timings are medians of the seven repeats; correctness and candidate counts are collected separately. The full workflow completed successfully.
+
+| Metric | Mean |
+|---|---:|
+| Library discovery wall time | 20.51 ms/seed |
+| Greedy selection wall time, including baseline utility | 63.91 ms/seed |
+| Total library build wall time | **84.41 ms/seed** |
+| Direct depth-3 execution | **0.5013 ms/task** |
+| Library execution | **0.3148 ms/task** |
+| Per-task execution saving | **0.1865 ms/task (37.2%)** |
+| Serialized macro-library JSON | 104 bytes/seed |
+
+Paired 95% Student-t CI for the per-task wall-time saving: **0.1407–0.2323 ms/task**. Arithmetic amortization, using the mean build cost and mean per-task times:
+
+| Reuse count | Direct depth-3 cost | Library build + execution | Library saving |
+|---:|---:|---:|---:|
+| 1 | 0.501 ms | 84.729 ms | −16,802.5% |
+| 10 | 5.013 ms | 87.561 ms | −1,646.8% |
+| 100 | 50.128 ms | 115.890 ms | −131.2% |
+| 1,000 | 501.279 ms | 399.173 ms | **+20.4%** |
+
+Mean break-even is approximately **453 reused tasks**. At 1,000 reuses, paired per-seed savings average **14.8%**, 95% CI **6.0%–23.6%**; 22/30 seeds favour the library. At 1, 10, and 100 reuses, all 30 per-seed comparisons favour direct depth-3. These are synthetic benchmark amortization estimates, not production cost claims.
+
+**G5 decision: NOT PASSED.** The 1,000-reuse timing interval clears the numerical 10% point-estimate target and 5% lower-bound target in this narrow workload, but the full gate also requires matched end-to-end accounting for conversion/compilation, process RSS, energy, persistent storage, maintenance/retraining, and representative workloads. This benchmark measures wall/CPU execution and serialized macro JSON only. The 104-byte value is not total system storage. No energy or process-RSS claim is made.
+
+The previous one-shot timing estimate is superseded by this repeated timing result. Accuracy remains 173/180 (96.11%) versus 160/180 (88.89%) direct depth-3, within the same narrow known-DSL task family. The six held-out composition structures are still repeated across seeds, not 180 independent task-generator families.
