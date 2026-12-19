@@ -6,6 +6,9 @@ on:
       - research/nra-library-generalization-controls
     paths:
       - "research/nra_event/benchmark_sparse_affine_multiplicity.py"
+      - "research/nra_event/feature_identifiability.py"
+      - "tests/research/test_benchmark_sparse_affine_multiplicity.py"
+      - "tests/research/test_feature_identifiability.py"
       - "research/nra_event/noisy_sparse_affine_discovery.py"
       - ".github/workflows/nra-sparse-affine-multiplicity.yml"
   pull_request:
