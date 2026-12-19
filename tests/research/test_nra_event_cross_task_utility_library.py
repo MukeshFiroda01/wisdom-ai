@@ -8,9 +8,9 @@ def test_cross_task_selector_only_keeps_utility_improving_macros():
     # The shared reverse/add_one motif should enable depth-two synthesis
     # across tasks that otherwise need three base operators.
     tasks = [
-        [([1, 2, 3], [4, 3, 2]), ([4, 5, 6], [7, 6, 5])],
-        [([2, 3, 4], [5, 4, 3]), ([5, 6, 7], [8, 7, 6])],
-        [([3, 4, 5], [6, 5, 4]), ([6, 7, 8], [9, 8, 7])],
+        [([1, 2, 3], [-4, -3, -2]), ([4, 5, 6], [-7, -6, -5])],
+        [([2, 3, 4], [-5, -4, -3]), ([5, 6, 7], [-8, -7, -6])],
+        [([3, 4, 5], [-6, -5, -4]), ([6, 7, 8], [-9, -8, -7])],
     ]
     result = _select_by_cross_task_utility(
         tasks, max_depth=3, min_task_support=2, max_primitives=4
