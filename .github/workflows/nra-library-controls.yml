@@ -24,7 +24,7 @@ on:
       - "research/nra_event/benchmark_residual_drift_detection.py"
       - "tests/research/test_nra_event_residual_drift_detection.py"
       - "research/nra_event/benchmark_utility_preserving_library.py"
-      - "tests/research/test_nra_event_utility_preserving_library.py"
+      - "tests/research/test_nra_event_utility_preserving_library.py"\n      - "research/nra_event/benchmark_cross_task_utility_library.py"\n      - "tests/research/test_nra_event_cross_task_utility_library.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -77,7 +77,7 @@ jobs:
           tests/research/test_nra_event_affine_discovery_benchmark.py
           tests/research/test_nra_event_distribution_shift.py
           tests/research/test_nra_event_residual_drift_detection.py
-          tests/research/test_nra_event_utility_preserving_library.py
+          tests/research/test_nra_event_utility_preserving_library.py\n          tests/research/test_nra_event_cross_task_utility_library.py
       - name: Run bounded affine discovery held-out controls
         run: >-
           python -m research.nra_event.benchmark_affine_discovery
@@ -163,6 +163,22 @@ jobs:
         with:
           name: utility-preserving-library
           path: /tmp/utility-preserving-library.json
+          if-no-files-found: error
+      - name: Run cross-task utility library benchmark
+        run: >-
+          python -m research.nra_event.benchmark_cross_task_utility_library
+          --seeds 20261247 20261248 20261249 20261250 20261251
+          20261252 20261253 20261254 20261255 20261256
+          20261257 20261258 20261259 20261260 20261261
+          20261262 20261263 20261264 20261265 20261266
+          20261267 20261268 20261269 20261270 20261271
+          20261272 20261273 20261274 20261275 20261276
+          --output /tmp/cross-task-utility-library.json
+      - name: Upload cross-task utility library results
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-task-utility-library
+          path: /tmp/cross-task-utility-library.json
           if-no-files-found: error
       - name: Run sparse-affine covariance-shift transfer benchmark
         run: >-
