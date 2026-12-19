@@ -18,6 +18,10 @@ from research.nra_event.behavioral_polynomial_discovery import (
 )
 
 
+class DiscoveryAbstentionError(ValueError):
+    """Valid input produced no unique acceptable hypothesis."""
+
+
 @dataclass(frozen=True)
 class RobustDiscoveryResult:
     primitive: PolynomialPrimitive
@@ -80,11 +84,11 @@ def discover_robust_polynomial_primitive(
             )
 
     if not candidates:
-        raise ValueError("no candidate reaches the required consensus")
+        raise DiscoveryAbstentionError("no candidate reaches the required consensus")
     best_score = max(score[0] for score in candidates.values())
     best = [coeffs for coeffs, score in candidates.items() if score[0] == best_score]
     if len(best) != 1:
-        raise ValueError("ambiguous maximum-consensus candidates; abstaining")
+        raise DiscoveryAbstentionError("ambiguous maximum-consensus candidates; abstaining")
     coefficients = best[0]
     inliers, max_residual = candidates[coefficients]
     return RobustDiscoveryResult(
