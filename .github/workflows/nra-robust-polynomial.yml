@@ -7,6 +7,10 @@ on:
       - "research/nra_event/benchmark_robust_polynomial_discovery.py"
       - "tests/research/test_nra_event_robust_polynomial_discovery.py"
       - "tests/research/test_nra_event_robust_polynomial_benchmark.py"
+      - "research/nra_event/sampled_polynomial_discovery.py"
+      - "research/nra_event/benchmark_sampled_polynomial_discovery.py"
+      - "tests/research/test_nra_event_sampled_polynomial_discovery.py"
+      - "tests/research/test_nra_event_sampled_polynomial_benchmark.py"
       - ".github/workflows/nra-robust-polynomial.yml"
   push:
     branches:
@@ -31,13 +35,27 @@ jobs:
           python -m pip install pytest
           python -m pytest -q \
             tests/research/test_nra_event_robust_polynomial_discovery.py \
-            tests/research/test_nra_event_robust_polynomial_benchmark.py
+            tests/research/test_nra_event_robust_polynomial_benchmark.py \\
+            tests/research/test_nra_event_sampled_polynomial_discovery.py \\
+            tests/research/test_nra_event_sampled_polynomial_benchmark.py
       - name: Run seeded outlier-recovery benchmark
         run: >-
           python -m research.nra_event.benchmark_robust_polynomial_discovery
           --seeds 4101 4102 4103 4104 4105 4106 4107 4108 4109 4110
           --trials-per-seed 20
           --output /tmp/robust-polynomial-recovery.json
+      - name: Run paired exhaustive-versus-sampled benchmark
+        run: >-
+          python -m research.nra_event.benchmark_sampled_polynomial_discovery
+          --seeds 5101 5102 5103 5104 5105 5106 5107 5108 5109 5110
+          --trials-per-seed 20 --candidate-budget 64
+          --output /tmp/exhaustive-vs-sampled.json
+      - name: Upload paired comparison results
+        uses: actions/upload-artifact@v4
+        with:
+          name: exhaustive-vs-sampled-polynomial
+          path: /tmp/exhaustive-vs-sampled.json
+          if-no-files-found: error
       - name: Upload measured recovery and scaling results
         uses: actions/upload-artifact@v4
         with:
