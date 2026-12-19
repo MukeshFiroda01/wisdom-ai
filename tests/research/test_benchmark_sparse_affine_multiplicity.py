@@ -2,6 +2,7 @@ import numpy as np
 
 from research.nra_event.benchmark_sparse_affine_multiplicity import (
     _candidate_bics,
+    _seed_cluster_bootstrap_ratio,
     _make_task,
     _score_tasks,
     _wilson,
@@ -79,3 +80,34 @@ def test_wilson_interval_is_bounded_and_contains_observed_rate():
 
     assert interval is not None
     assert 0.0 <= interval[0] <= 0.3 <= interval[1] <= 1.0
+
+
+
+def test_seed_cluster_bootstrap_is_deterministic_and_bounded():
+    numerators = [1, 0, 2, 0, 1, 0]
+    denominators = [10, 8, 9, 7, 10, 6]
+
+    first = _seed_cluster_bootstrap_ratio(numerators, denominators, seed=19)
+    second = _seed_cluster_bootstrap_ratio(numerators, denominators, seed=19)
+
+    assert first == second
+    assert first is not None
+    observed = sum(numerators) / sum(denominators)
+    assert 0.0 <= first[0] <= observed <= first[1] <= 1.0
+
+
+def test_seed_cluster_bootstrap_marks_zero_fdr_as_boundary():
+    assert _seed_cluster_bootstrap_ratio([0, 0, 0], [10, 8, 9]) is None
+
+
+def test_seed_cluster_bootstrap_rejects_invalid_cluster_counts():
+    import pytest
+
+    with pytest.raises(ValueError):
+        _seed_cluster_bootstrap_ratio([1, 0], [2])
+    with pytest.raises(ValueError):
+        _seed_cluster_bootstrap_ratio([True, 0], [2, 2])
+    with pytest.raises(ValueError):
+        _seed_cluster_bootstrap_ratio([3, 0], [2, 2])
+    with pytest.raises(ValueError):
+        _seed_cluster_bootstrap_ratio([1, 0], [2, 2], resamples=99)
