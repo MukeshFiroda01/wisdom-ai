@@ -83,6 +83,41 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         self.assertIsNotNone(result.condition)
         self.assertEqual([evaluate_bool(result.condition, env) for env, _ in examples], [target for _, target in examples])
 
+    def test_rejects_malformed_variable_and_constant_arity(self):
+        with self.assertRaises(TypeError):
+            evaluate(Expr("var", ("x", "extra")), {"x": 1})
+        with self.assertRaises(TypeError):
+            evaluate(Expr("const", (1, 2)), {})
+
+    def test_boolean_synthesis_rejects_non_boolean_targets(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_boolean
+        with self.assertRaises(TypeError):
+            synthesize_boolean([({"x": 1}, 1)])
+
+    def test_boolean_synthesis_rejects_non_integer_inputs(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_boolean
+        with self.assertRaises(TypeError):
+            synthesize_boolean([({"x": True}, True)])
+
+    def test_truthy_rejects_an_unexpected_second_operand(self):
+        from research.nra_event.typed_scalar_synthesis import BoolExpr, evaluate_bool
+        with self.assertRaises(TypeError):
+            evaluate_bool(BoolExpr("truthy", Expr("var", ("x",)), Expr("const", (1,))), {"x": 1})
+
+    def test_numeric_budgets_reject_boolean_values(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_boolean
+        with self.assertRaises(TypeError):
+            synthesize_scalar([({"x": 1}, 1)], max_cost=True)
+        with self.assertRaises(TypeError):
+            synthesize_boolean([({"x": 1}, True)], candidate_budget=True)
+
+    def test_execution_step_limit_rejects_boolean(self):
+        from research.nra_event.typed_scalar_synthesis import Assign, BoolExpr, ScalarProgram, While, execute_program
+        x = Expr("var", ("x",))
+        program = ScalarProgram(While(BoolExpr("truthy", x), Assign((("x", Expr("const", (0,))),))), "x")
+        with self.assertRaises(TypeError):
+            execute_program(program, {"x": 1}, max_steps=True)
+
     def test_boolean_candidate_budget_is_enforced_lazily(self):
         from research.nra_event.typed_scalar_synthesis import synthesize_boolean
         result = synthesize_boolean([({"x": 1}, False), ({"x": 2}, False)], max_int_cost=1, candidate_budget=1)
