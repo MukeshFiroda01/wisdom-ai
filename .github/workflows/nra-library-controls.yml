@@ -52,7 +52,7 @@ on:
       - "tests/research/test_nra_event_residual_drift_detection.py"
       - "research/nra_event/benchmark_utility_preserving_library.py"
       - "tests/research/test_nra_event_utility_preserving_library.py"
-      - ".github/workflows/nra-library-controls.yml"
+      - "research/nra_event/benchmark_cross_task_utility_library.py"\n      - "tests/research/test_nra_event_cross_task_utility_library.py"\n      - ".github/workflows/nra-library-controls.yml"
 
 jobs:
   primitive-library-controls:
