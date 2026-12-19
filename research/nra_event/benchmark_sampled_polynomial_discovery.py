@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import statistics
 import time
@@ -17,8 +18,10 @@ from research.nra_event.sampled_polynomial_discovery import discover_sampled_pol
 
 def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -> list[float]:
     """Return a two-sided Wilson score interval for a binomial proportion."""
-    if total < 1 or not 0 <= successes <= total:
-        raise ValueError("require 0 <= successes <= total and total >= 1")
+    if type(successes) is not int or type(total) is not int or total < 1 or not 0 <= successes <= total:
+        raise ValueError("require integer counts with 0 <= successes <= total and total >= 1")
+    if type(z) not in (int, float) or not math.isfinite(z) or z <= 0:
+        raise ValueError("z must be a finite positive number")
     proportion = successes / total
     z2 = z * z
     denominator = 1.0 + z2 / total
