@@ -58,6 +58,11 @@ def test_boolean_not_is_type_checked() -> None:
 
 
 
+def test_execute_rejects_boolean_step_budget() -> None:
+    with pytest.raises(TypeError, match="max_steps must be an integer"):
+        execute((Return(const(1)),), {}, max_steps=True)
+
+
 def test_boolean_and_short_circuits_false_left_operand() -> None:
     expression = binary("and", const(False), binary("eq", binary("mod", const(1), const(0)), const(0)))
     program = (If(expression, (Return(const(1)),), (Return(const(0)),)),)
