@@ -59,6 +59,8 @@ def _condition_candidates() -> tuple[Expr, ...]:
 def _render_expr(expr: Expr) -> str:
     if expr.op == "var":
         return str(expr.args[0])
+    if expr.op == "abs":
+        return f"abs({_render_expr(expr.args[0])})"
     if expr.op == "const":
         return repr(expr.args[0])
     if expr.op in {"add", "sub", "mod"}:
