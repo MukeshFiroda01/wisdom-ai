@@ -225,7 +225,12 @@ class TypedScalarSynthesisTests(unittest.TestCase):
                 self.assertEqual(execution.value, math.gcd(a, b), (a, b))
                 if (a, b) not in demonstration_pairs:
                     heldout_count += 1
-        self.assertEqual(heldout_count, 1681 - len(demonstration_pairs))
+        grid_demonstration_pairs = {
+            (a, b) for a, b in demonstration_pairs
+            if -20 <= a <= 20 and -20 <= b <= 20
+        }
+        self.assertEqual(heldout_count, 1681 - len(grid_demonstration_pairs))
+        self.assertEqual(heldout_count, 1670)
         self.assertGreater(heldout_count, 1600)
 
 
