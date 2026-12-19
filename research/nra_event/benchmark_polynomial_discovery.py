@@ -38,6 +38,8 @@ def run_benchmark(
         rng = random.Random(seed)
         positive = 0
         quartic_rejected = 0
+        near_boundary_rejected = 0
+        ambiguous_abstained = 0
         corrupted_rejected = 0
         composition_success = 0
         depth_counts = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
@@ -86,7 +88,7 @@ def run_benchmark(
             except ValueError:
                 quartic_rejected += 1
 
-            corrupted = list(train)
+            # Near-boundary null: a quartic with the smallest possible nonzero\n            # leading integer coefficient and small lower-order coefficients.\n            # Six consecutive observations prevent a cubic from matching the\n            # complete dataset, even if the first four define an interpolant.\n            near_coefficients = [rng.randint(-1, 1) for _ in range(4)] + [rng.choice((-1, 1))]\n            near_x = tuple(range(-2, 4))\n            near_rows = tuple(\n                (x, sum(c * x**power for power, c in enumerate(near_coefficients)))\n                for x in near_x\n            )\n            try:\n                discover_polynomial_primitive(\n                    near_rows, max_degree=3, coefficient_bound=coefficient_bound * 100\n                )\n            except ValueError:\n                near_boundary_rejected += 1\n\n            # Three observations cannot identify a degree-three polynomial.\n            # The correct safe behaviour is abstention, not a guessed rule.\n            try:\n                discover_polynomial_primitive(\n                    train[:3], max_degree=3, coefficient_bound=coefficient_bound\n                )\n            except ValueError:\n                ambiguous_abstained += 1\n\n            corrupted = list(train)
             index = rng.randrange(len(corrupted))
             x, y = corrupted[index]
             corrupted[index] = (x, y + rng.choice((-7, -3, 3, 7)))
@@ -158,7 +160,7 @@ def run_benchmark(
     positive_total = len(seeds) * tasks_per_seed
     positive_success = sum(row["positive_holdout_success"] for row in per_seed)
     quartic_rejected = sum(row["quartic_rejected"] for row in per_seed)
-    corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
+    near_boundary_rejected = sum(row["near_boundary_rejected"] for row in per_seed)\n    ambiguous_abstained = sum(row["ambiguous_abstained"] for row in per_seed)\n    corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
     composition_success = sum(row["composition_success"] for row in per_seed)
     by_depth = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
     for row in per_seed:
