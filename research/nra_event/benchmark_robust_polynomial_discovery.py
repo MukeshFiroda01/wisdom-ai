@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from math import ceil
 import random
 import statistics
 import time
@@ -71,7 +72,7 @@ def run_robust_benchmark(
             "wrong_acceptances": wrong,
             "recovery_rate": successes / candidate_trials,
             "median_seconds": statistics.median(timings),
-            "p95_seconds": sorted(timings)[min(len(timings) - 1, max(0, __import__("math").ceil(.95 * len(timings)) - 1))],
+            "p95_seconds": sorted(timings)[min(len(timings) - 1, ceil(.95 * len(timings)) - 1)],
             "candidate_subsets_per_trial": _choose(n, degree + 1),
         })
     return {
