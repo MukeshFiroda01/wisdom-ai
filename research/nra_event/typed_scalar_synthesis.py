@@ -379,6 +379,17 @@ def synthesize_loop_program(
             None, examined, (perf_counter() - started) * 1000,
             condition_result.budget_exhausted or transition_result.budget_exhausted,
         )
+    # A transition demonstration must be a state in which the inferred
+    # loop guard is active; otherwise the separately inferred pieces cannot
+    # form one coherent loop from the supplied evidence.
+    if any(
+        not evaluate_bool(condition_result.condition, before)
+        for before, _ in transition_demonstrations
+    ):
+        return LoopSynthesisResult(
+            None, examined, (perf_counter() - started) * 1000,
+            condition_result.budget_exhausted or transition_result.budget_exhausted,
+        )
     output_names = {name for name, _ in transition_result.updates}
     if return_variable not in output_names and not any(
         return_variable in before for before, _ in transition_demonstrations
