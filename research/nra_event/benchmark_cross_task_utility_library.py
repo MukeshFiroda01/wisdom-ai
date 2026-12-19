@@ -165,17 +165,24 @@ def run(
         )
         library = utility["library"]
         methods = {
-            name: {"solved": 0, "exact": 0, "candidates": 0, "wall_ms": 0.0}
+            name: {"solved": 0, "exact": 0, "candidates": 0, "wall_ms": 0.0, "cpu_ms": 0.0}
             for name in ("direct_depth3", "direct_depth2", "cross_task_utility")
         }
         for index, (mi, ti) in enumerate(held_pairs):
             program = MOTIFS[mi] + (TAILS[ti],)
             examples, heldout = _task_examples(program, seed + 1000 + index, train_count=6)
+            started = time.perf_counter(); cpu = time.process_time()
             direct3 = synthesize(examples, max_depth=3)
+            direct3_wall = (time.perf_counter() - started) * 1000
+            direct3_cpu = (time.process_time() - cpu) * 1000
+            started = time.perf_counter(); cpu = time.process_time()
             direct2 = synthesize(examples, max_depth=2)
-            started = time.perf_counter()
+            direct2_wall = (time.perf_counter() - started) * 1000
+            direct2_cpu = (time.process_time() - cpu) * 1000
+            started = time.perf_counter(); cpu = time.process_time()
             macro = synthesize_with_library(examples, library, max_depth=2)
             macro_wall = (time.perf_counter() - started) * 1000
+            macro_cpu = (time.process_time() - cpu) * 1000
             for name, result in (
                 ("direct_depth3", direct3),
                 ("direct_depth2", direct2),
@@ -190,7 +197,12 @@ def run(
                     )
                 )
                 methods[name]["candidates"] += result.programs_examined
+            methods["direct_depth3"]["wall_ms"] += direct3_wall
+            methods["direct_depth3"]["cpu_ms"] += direct3_cpu
+            methods["direct_depth2"]["wall_ms"] += direct2_wall
+            methods["direct_depth2"]["cpu_ms"] += direct2_cpu
             methods["cross_task_utility"]["wall_ms"] += macro_wall
+            methods["cross_task_utility"]["cpu_ms"] += macro_cpu
 
         per_seed.append({
             "seed": seed,
@@ -201,6 +213,12 @@ def run(
             "selected_phrases": [list(p) for p in utility["selected_phrases"]],
             "phrase_pool_size": utility["candidate_phrase_count"],
             "selection_wall_ms": utility["selection_wall_ms"],
+            "discovery_wall_ms": utility["discovery_wall_ms"],
+            "discovery_cpu_ms": utility["discovery_cpu_ms"],
+            "selection_utility_wall_ms": utility["selection_utility_wall_ms"],
+            "selection_utility_cpu_ms": utility["selection_utility_cpu_ms"],
+            "selection_candidate_evaluations": utility["selection_candidate_evaluations"],
+            "library_json_bytes": utility["library_json_bytes"],
             "candidate_programs_examined": utility["candidate_programs_examined"],
             "selection_trace": utility["selection_trace"],
             "methods": methods,
@@ -217,6 +235,12 @@ def run(
             "heldout_solved": sum(row["solved"] for row in rows),
             "mean_candidate_evaluations_per_task": statistics.mean(
                 row["candidates"] / len(held_pairs) for row in rows
+            ),
+            "mean_wall_ms_per_task": statistics.mean(
+                row["wall_ms"] / len(held_pairs) for row in rows
+            ),
+            "mean_cpu_ms_per_task": statistics.mean(
+                row["cpu_ms"] / len(held_pairs) for row in rows
             ),
         }
     return {
@@ -245,6 +269,18 @@ def run(
         ),
         "mean_selection_wall_ms": statistics.mean(
             row["selection_wall_ms"] for row in per_seed
+        ),
+        "mean_discovery_wall_ms": statistics.mean(
+            row["discovery_wall_ms"] for row in per_seed
+        ),
+        "mean_selection_candidate_evaluations": statistics.mean(
+            row["selection_candidate_evaluations"] for row in per_seed
+        ),
+        "mean_library_json_bytes": statistics.mean(
+            row["library_json_bytes"] for row in per_seed
+        ),
+        "mean_library_build_wall_ms": statistics.mean(
+            row["discovery_wall_ms"] + row["selection_wall_ms"] for row in per_seed
         ),
         "per_seed": per_seed,
         "scope_warning": (
