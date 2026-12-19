@@ -37,8 +37,10 @@ _T_975 = (0.0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2
 
 def _seed_cluster_t_interval(successes_by_seed: list[int], trials_per_seed: int) -> list[float] | None:
     """95% t interval over independent seed-level rates; unavailable with one seed."""
-    if trials_per_seed < 1 or any(not 0 <= value <= trials_per_seed for value in successes_by_seed):
-        raise ValueError("seed-level successes must be within the per-seed trial count")
+    if type(trials_per_seed) is not int or trials_per_seed < 1:
+        raise ValueError("trials_per_seed must be a positive integer")
+    if any(type(value) is not int or not 0 <= value <= trials_per_seed for value in successes_by_seed):
+        raise ValueError("seed-level successes must be integers within the per-seed trial count")
     if len(successes_by_seed) < 2:
         return None
     rates = [value / trials_per_seed for value in successes_by_seed]
