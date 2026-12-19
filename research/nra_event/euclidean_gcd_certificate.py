@@ -82,12 +82,18 @@ def certify_euclidean_gcd_program(
     loop = program.loop
     if not isinstance(loop.condition, BoolExpr):
         return None
-    if (
-        loop.condition.op != "ne"
-        or loop.condition.right is None
-        or not _is_var(loop.condition.left, state_a)
-        or not _is_const(loop.condition.right, 0)
-    ):
+    exact_nonzero_comparison = (
+        loop.condition.op == "ne"
+        and loop.condition.right is not None
+        and _is_var(loop.condition.left, state_a)
+        and _is_const(loop.condition.right, 0)
+    )
+    equivalent_truthiness_guard = (
+        loop.condition.op == "truthy"
+        and loop.condition.right is None
+        and _is_var(loop.condition.left, state_a)
+    )
+    if not (exact_nonzero_comparison or equivalent_truthiness_guard):
         return None
 
     if not isinstance(loop.body, Assign) or len(loop.body.updates) != 2:
