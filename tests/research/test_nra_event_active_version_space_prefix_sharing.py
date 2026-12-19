@@ -75,3 +75,38 @@ def test_prefix_shared_integer_ids_preserve_negative_and_arbitrary_precision_sta
     assert shared == reference
     assert shared_examined == reference_examined
     assert shared_checks == reference_checks
+
+
+
+def test_bounded_prefix_cache_preserves_exact_candidate_set():
+    library = {
+        "add_one": lambda values: tuple(x + 1 for x in values),
+        "double": lambda values: tuple(x * 2 for x in values),
+        "reverse": lambda values: tuple(reversed(values)),
+    }
+    examples = (
+        ((1, 2), (4, 6)),
+        ((3, 4), (8, 10)),
+    )
+    reference, examined, checks = _enumerate_version_space(examples, 3, library)
+
+    for cache_limit in (0, 1, 4, 16):
+        bounded, bounded_examined, bounded_checks, applications = (
+            _enumerate_version_space_prefix_shared(
+                examples, 3, library, max_cache_entries=cache_limit
+            )
+        )
+        assert bounded == reference
+        assert bounded_examined == examined
+        assert bounded_checks == checks
+        assert applications >= 0
+
+
+def test_negative_cache_limit_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="max_cache_entries"):
+        _enumerate_version_space_prefix_shared(
+            (((1,), (2,)),), 1, {"add_one": lambda x: (x[0] + 1,)},
+            max_cache_entries=-1,
+        )
