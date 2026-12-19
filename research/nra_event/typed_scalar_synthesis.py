@@ -344,6 +344,18 @@ def synthesize_loop_program(
     This composes two demonstration-driven searches; it does not infer nested
     control flow, prove termination, or establish correctness beyond validation.
     """
+    if not condition_examples or not transition_demonstrations:
+        raise ValueError("condition and transition demonstrations are required")
+    condition_names = tuple(sorted(condition_examples[0][0]))
+    transition_names = tuple(sorted(transition_demonstrations[0][0]))
+    if condition_names != transition_names:
+        raise ValueError("condition and transition demonstrations must use the same state variables")
+    if any(tuple(sorted(env)) != condition_names for env, _ in condition_examples):
+        raise ValueError("condition demonstrations have inconsistent state variables")
+    if any(tuple(sorted(before)) != transition_names for before, _ in transition_demonstrations):
+        raise ValueError("transition demonstrations have inconsistent pre-state variables")
+    if return_variable not in set(transition_demonstrations[0][1]) | set(transition_names):
+        raise ValueError("return_variable is absent from the program state")
     started = perf_counter()
     condition_result = synthesize_boolean(
         condition_examples,
