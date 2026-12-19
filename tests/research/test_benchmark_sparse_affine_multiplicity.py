@@ -47,7 +47,7 @@ def test_scoring_keeps_wrong_acceptances_and_abstentions_separate():
     records = [
         ([(0.0, (0, 1)), (5.0, (0,))], (0, 1)),
         ([(0.0, (0, 2)), (1.0, (0, 1))], (0, 1)),
-        ([(0.0, (0, 1)), (1.0, (1,))], (0, 1)),
+        ([(0.0, (0, 2)), (3.0, (0, 1))], (0, 1)),
     ]
 
     result = _score_tasks(records, threshold=2.0)
