@@ -265,3 +265,28 @@ Mean training-task depth-two solvability increased from 5.13/12 to 12/12. The se
 **Decision:** promising positive result; not a gate pass. The 180 observations are six fixed composition structures repeated across 30 independently seeded I/O draws, all within one known synthetic DSL. Training discovery and macro-selection costs are not included in the held-out candidate-evaluation comparison, and full end-to-end wall time/RSS/energy/storage/maintenance are not jointly measured. G2 remains unpassed (requires ≥95% on 200 genuinely unseen tasks under the full protocol); G3's previous bounded known-DSL pass remains unchanged; G4/G5/G6/G7 remain unpassed.
 
 Next falsification: freeze this selector and test on a new task generator or grammar family, with at least 200 independently defined held-out compositions and matched direct depth-3 plus established synthesis baselines. Do not tune on the held-out set.
+
+
+## December 19 update — repeated cross-task library lifecycle timing
+
+**Workflow:** [50484284429](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50484284429) (completed successfully)  
+**Artifact:** `cross-task-utility-library`, ID `17308905079`  
+**Benchmark revision:** `5cf09d130de640ec93f426091f25d70c2096d2ae`
+
+The timing harness now performs one excluded warm-up and seven measured repetitions per method/task, rotating method order by seed and repetition. It reports median wall and CPU time. Accuracy and candidate counts are unchanged: library 173/180 (96.11%) and direct depth-3 160/180 (88.89%).
+
+| Metric | Mean |
+|---|---:|
+| Discovery | 20.51 ms/seed |
+| Selection including baseline utility | 63.91 ms/seed |
+| Total library build | 84.41 ms/seed |
+| Direct depth-3 execution | 0.5013 ms/task |
+| Library execution | 0.3148 ms/task |
+| Execution-only saving | 37.2% |
+| Serialized macro JSON | 104 bytes/seed |
+
+Paired per-task saving: 0.1865 ms, 95% CI [0.1407, 0.2323] ms. Mean arithmetic break-even is approximately 453 reused tasks. Amortized cost comparison: at 1/10/100/1,000 reuses, mean library savings are −16,802.5%, −1,646.8%, −131.2%, and +20.4%, respectively. At 1,000 reuses, paired per-seed saving is 14.8%, 95% CI [6.0%, 23.6%], with 22/30 seeds favouring the library. At 1, 10, and 100 reuses, all 30 seed comparisons favour direct depth-3.
+
+**G5 remains NOT PASSED.** Although the 1,000-reuse point estimate and interval clear the numerical saving threshold in this narrow synthetic benchmark, the experiment does not measure energy, process RSS, conversion/compilation, full persistent storage, or maintenance/retraining. The 104-byte JSON is only the serialized macro bodies, not total system storage. The reuse arithmetic is a benchmark estimate, not a production deployment result. The result therefore does not satisfy the complete G5 protocol.
+
+**G1/G2/G3/G4/G6/G7 status is unchanged.** This is one known nine-operator synthetic DSL, with six fixed held-out composition structures repeated over 30 I/O seeds; it is not a 180-family unseen-domain evaluation. No gate status is upgraded by this run.
