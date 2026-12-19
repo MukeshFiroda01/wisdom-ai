@@ -14,6 +14,7 @@ on:
       - "research/nra_event/aggregate_version_space_runs.py"
       - "research/nra_event/benchmark_prefix_sharing.py"
       - "research/nra_event/benchmark_prefix_cache_keys.py"
+      - "research/nra_event/benchmark_bounded_prefix_cache.py"
       - "tests/research/test_nra_event_active_version_space_prefix_sharing.py"
       - "tests/research/test_nra_event_counterexample_guided.py"
       - "tests/research/test_nra_event_active_version_space_redundant_grammar.py"
@@ -53,7 +54,8 @@ jobs:
           python -m research.nra_event.benchmark_prefix_cache_keys --output /tmp/nra-version-space/prefix-cache-keys.json
       - name: Benchmark bounded prefix-cache budgets
         run: |
-          python -m research.nra_event.benchmark_bounded_prefix_cache             --output /tmp/nra-version-space/bounded-prefix-cache.json
+          python -m research.nra_event.benchmark_bounded_prefix_cache \\
+            --output /tmp/nra-version-space/bounded-prefix-cache.json
       - name: Run ten-seed depth-two composition benchmark
         shell: bash
         run: |
