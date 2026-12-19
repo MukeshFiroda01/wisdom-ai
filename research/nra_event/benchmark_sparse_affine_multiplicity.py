@@ -129,13 +129,19 @@ def _identifiability_diagnostic(
             interval = [float(np.quantile(sampled, 0.025)), float(np.quantile(sampled, 0.975))]
         output[category] = {
             "tasks": len(values),
+            # The pooled mean is task-weighted. The bootstrap resamples seed
+            # clusters equally, so report its matching seed-weighted estimand
+            # separately instead of attaching that interval to the pooled mean.
             "mean_selected_minus_true_residual_fraction": (
                 float(np.mean(values)) if values else None
+            ),
+            "seed_weighted_mean_selected_minus_true_residual_fraction": (
+                float(np.mean(seed_means)) if seed_means else None
             ),
             "median_selected_minus_true_residual_fraction": (
                 float(np.median(values)) if values else None
             ),
-            "seed_cluster_bootstrap_95_for_mean_difference": interval,
+            "seed_cluster_bootstrap_95_for_seed_weighted_mean_difference": interval,
             "seed_clusters_with_observations": len(seed_means),
         }
     output["interpretation"] = (
