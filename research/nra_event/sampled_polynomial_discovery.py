@@ -33,7 +33,7 @@ def discover_sampled_polynomial_primitive(
 
     Uniqueness is only among sampled hypotheses, not the full hypothesis space.
     Subsets are sampled without replacement using combinatorial ranks, avoiding
-    rejection-sampling slowdown even when the budget is close to the full space.
+    rejection-sampling slowdown and fixed-width range limits.
     """
     for name, value, minimum in (
         ("max_degree", max_degree, 0),
@@ -104,12 +104,23 @@ def discover_sampled_polynomial_primitive(
 def _sample_unique_subsets(
     population: int, width: int, target: int, seed: int
 ) -> Iterator[tuple[int, ...]]:
-    """Draw unique lexicographic combination ranks, then unrank each draw."""
+    """Draw unique combination ranks with Floyd's algorithm, then unrank them.
+
+    Floyd's algorithm uses O(target) storage and randrange, so it also supports
+    combination spaces larger than Python's maximum range length.
+    """
     total = _comb(population, width)
     if not 0 <= target <= total:
         raise ValueError("target must be between zero and the number of subsets")
     rng = random.Random(seed)
-    for rank in rng.sample(range(total), target):
+    selected: set[int] = set()
+    ranks: list[int] = []
+    for upper in range(total - target, total):
+        candidate = rng.randrange(upper + 1)
+        rank = upper if candidate in selected else candidate
+        selected.add(rank)
+        ranks.append(rank)
+    for rank in ranks:
         yield _unrank_combination(population, width, rank)
 
 
