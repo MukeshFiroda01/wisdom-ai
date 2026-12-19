@@ -88,7 +88,31 @@ def run_benchmark(
             except ValueError:
                 quartic_rejected += 1
 
-            # Near-boundary null: a quartic with the smallest possible nonzero\n            # leading integer coefficient and small lower-order coefficients.\n            # Six consecutive observations prevent a cubic from matching the\n            # complete dataset, even if the first four define an interpolant.\n            near_coefficients = [rng.randint(-1, 1) for _ in range(4)] + [rng.choice((-1, 1))]\n            near_x = tuple(range(-2, 4))\n            near_rows = tuple(\n                (x, sum(c * x**power for power, c in enumerate(near_coefficients)))\n                for x in near_x\n            )\n            try:\n                discover_polynomial_primitive(\n                    near_rows, max_degree=3, coefficient_bound=coefficient_bound * 100\n                )\n            except ValueError:\n                near_boundary_rejected += 1\n\n            # Three observations cannot identify a degree-three polynomial.\n            # The correct safe behaviour is abstention, not a guessed rule.\n            try:\n                discover_polynomial_primitive(\n                    train[:3], max_degree=3, coefficient_bound=coefficient_bound\n                )\n            except ValueError:\n                ambiguous_abstained += 1\n\n            corrupted = list(train)
+            # Near-boundary null: a quartic with the smallest possible nonzero
+            # leading integer coefficient and small lower-order coefficients.
+            # Six consecutive observations prevent a cubic from matching the
+            # complete dataset, even if the first four define an interpolant.
+            near_coefficients = [rng.randint(-1, 1) for _ in range(4)] + [rng.choice((-1, 1))]
+            near_x = tuple(range(-2, 4))
+            near_rows = tuple(
+                (x, sum(c * x**power for power, c in enumerate(near_coefficients)))
+                for x in near_x
+            )
+            try:
+                discover_polynomial_primitive(
+                    near_rows, max_degree=3, coefficient_bound=coefficient_bound * 100
+                )
+            except ValueError:
+                near_boundary_rejected += 1\n
+            # Three observations cannot identify a degree-three polynomial.
+            # The correct safe behaviour is abstention, not a guessed rule.
+            try:
+                discover_polynomial_primitive(
+                    train[:3], max_degree=3, coefficient_bound=coefficient_bound
+                )
+            except ValueError:
+                ambiguous_abstained += 1\n
+            corrupted = list(train)
             index = rng.randrange(len(corrupted))
             x, y = corrupted[index]
             corrupted[index] = (x, y + rng.choice((-7, -3, 3, 7)))
@@ -149,7 +173,11 @@ def run_benchmark(
             "positive_holdout_success": positive,
             "positive_tasks": tasks_per_seed,
             "quartic_rejected": quartic_rejected,
-            "quartic_tasks": tasks_per_seed,\n            "near_boundary_rejected": near_boundary_rejected,\n            "near_boundary_tasks": tasks_per_seed,\n            "ambiguous_abstained": ambiguous_abstained,\n            "ambiguous_tasks": tasks_per_seed,
+            "quartic_tasks": tasks_per_seed,
+            "near_boundary_rejected": near_boundary_rejected,
+            "near_boundary_tasks": tasks_per_seed,
+            "ambiguous_abstained": ambiguous_abstained,
+            "ambiguous_tasks": tasks_per_seed,
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": tasks_per_seed,
             "composition_success": composition_success,
@@ -160,7 +188,9 @@ def run_benchmark(
     positive_total = len(seeds) * tasks_per_seed
     positive_success = sum(row["positive_holdout_success"] for row in per_seed)
     quartic_rejected = sum(row["quartic_rejected"] for row in per_seed)
-    near_boundary_rejected = sum(row["near_boundary_rejected"] for row in per_seed)\n    ambiguous_abstained = sum(row["ambiguous_abstained"] for row in per_seed)\n    corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
+    near_boundary_rejected = sum(row["near_boundary_rejected"] for row in per_seed)
+    ambiguous_abstained = sum(row["ambiguous_abstained"] for row in per_seed)
+    corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
     composition_success = sum(row["composition_success"] for row in per_seed)
     by_depth = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
     for row in per_seed:
@@ -181,7 +211,13 @@ def run_benchmark(
         "negative_controls": {
             "quartic_rejected": quartic_rejected,
             "quartic_tasks": positive_total,
-            "quartic_false_acceptances": positive_total - quartic_rejected,\n            "near_boundary_rejected": near_boundary_rejected,\n            "near_boundary_tasks": positive_total,\n            "near_boundary_false_acceptances": positive_total - near_boundary_rejected,\n            "ambiguous_abstained": ambiguous_abstained,\n            "ambiguous_tasks": positive_total,\n            "ambiguous_non_abstentions": positive_total - ambiguous_abstained,
+            "quartic_false_acceptances": positive_total - quartic_rejected,
+            "near_boundary_rejected": near_boundary_rejected,
+            "near_boundary_tasks": positive_total,
+            "near_boundary_false_acceptances": positive_total - near_boundary_rejected,
+            "ambiguous_abstained": ambiguous_abstained,
+            "ambiguous_tasks": positive_total,
+            "ambiguous_non_abstentions": positive_total - ambiguous_abstained,
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": positive_total,
             "corrupted_false_acceptances": positive_total - corrupted_rejected,
