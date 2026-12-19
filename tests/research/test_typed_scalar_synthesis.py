@@ -157,5 +157,41 @@ class TypedScalarSynthesisTests(unittest.TestCase):
                 self.assertEqual(execution.value, math.gcd(a, b), (a, b))
 
 
+    def test_discovers_signed_gcd_with_learned_initialization_and_return(self):
+        import math
+        from research.nra_event.typed_scalar_synthesis import (
+            synthesize_loop_program, execute_program,
+        )
+        # Initial-state demonstrations teach magnitude normalization.
+        initialization = [
+            ({"a": a, "b": b}, {"a": abs(a), "b": abs(b)})
+            for a, b in ((-7, 3), (8, -5), (-12, -5), (0, -9), (14, 0), (6, 10))
+        ]
+        # The guard and loop transition are learned on normalized states.
+        condition_examples = [
+            ({"a": a, "b": b}, a != 0)
+            for a, b in ((0, 7), (0, 0), (1, 9), (4, 7), (12, 5), (35, 64))
+        ]
+        transitions = [
+            ({"a": a, "b": b}, {"a": b % a, "b": a})
+            for a, b in ((1, 9), (4, 7), (12, 5), (35, 64), (48, 18), (270, 192))
+        ]
+        # The return demonstration teaches abs(final_b), not a GCD-specific rule.
+        returns = [({"b": b}, abs(b)) for b in (-19, -4, 0, 3, 17)]
+        result = synthesize_loop_program(
+            condition_examples, transitions, return_variable="b",
+            max_condition_cost=1, max_update_cost=3,
+            candidate_budget_per_search=10_000,
+            initialization_demonstrations=initialization,
+            return_demonstrations=returns,
+        )
+        self.assertIsNotNone(result.program)
+        for a in range(-20, 21):
+            for b in range(-20, 21):
+                execution = execute_program(result.program, {"a": a, "b": b})
+                self.assertTrue(execution.terminated, (a, b))
+                self.assertEqual(execution.value, math.gcd(a, b), (a, b))
+
+
 if __name__ == "__main__":
     unittest.main()
