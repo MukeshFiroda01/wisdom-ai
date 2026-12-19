@@ -35,9 +35,18 @@ def test_rejects_program_without_absolute_value_initialization() -> None:
     assert certify_euclidean_gcd_program(bad, input_a="x", input_b="y") is None
 
 
+def test_accepts_equivalent_integer_truthiness_guard() -> None:
+    program = canonical_program()
+    equivalent_loop = While(BoolExpr("truthy", var("a")), program.loop.body)
+    equivalent = ScalarProgram(
+        equivalent_loop, program.return_variable, program.initial_assign, program.return_expression
+    )
+    assert certify_euclidean_gcd_program(equivalent, input_a="x", input_b="y") is not None
+
+
 def test_rejects_wrong_loop_guard() -> None:
     program = canonical_program()
-    bad_loop = While(BoolExpr("truthy", var("a")), program.loop.body)
+    bad_loop = While(BoolExpr("truthy", var("b")), program.loop.body)
     bad = ScalarProgram(bad_loop, program.return_variable, program.initial_assign, program.return_expression)
     assert certify_euclidean_gcd_program(bad, input_a="x", input_b="y") is None
 
