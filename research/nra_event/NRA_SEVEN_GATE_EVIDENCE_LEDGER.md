@@ -2,7 +2,7 @@
 
 **Branch:** `research/nra-library-generalization-controls`  
 **Ledger revision:** created after commit `691b0648cd178f39f1adf07d38053a7a371856dd`  
-**Overall acceptance:** **0/7 fully passed**  
+**Overall acceptance:** **1/7 fully passed** (G3, bounded known-DSL scope; latest audit addendum below)  
 **Purpose:** one decision-oriented index of current evidence, what it supports, and what is still required. This ledger does not change acceptance thresholds.
 
 ## Fixed acceptance criteria
@@ -55,7 +55,7 @@ Missing for pass:
 4. Publish per-task outcomes, confidence intervals, exclusions, and abstention/coverage.
 
 ### G3 — Composition
-**Status: STRONG BOUNDED EVIDENCE; NOT PASSED.**
+**Status: PASSED AT THE FIXED NUMERICAL THRESHOLD, WITH A NARROW KNOWN-DSL SCOPE.**
 
 Evidence:
 - Version-space composition: depth 2: 300 tasks; depth 3: 300; depth 4: 200; depth 5: 200. Every policy reached 100% held-out exact-task accuracy on this finite known-DSL benchmark.
@@ -197,3 +197,45 @@ Decision: this result supports ordinary incremental state maintenance and reject
 A bounded-memory PSB2 adapter is now implemented in `research/nra_event/psb2_adapter.py` (commit `31bd48c1570d7c6abb45fa6c6c19174e432ca625`). It streams the random JSONL pool through reservoir sampling, keeps edge cases in training, uses a local seeded RNG, samples train/test without replacement from one pool, atomically caches downloads, and records SHA-256 checksums. Four adapter tests were added in `tests/research/test_nra_event_psb2_adapter.py` (commit `c60bc2c03621748f0fc1ebdd2b37b7c00cbd7438`); the full repository test workflow passed on revision `0d9e1e3`.
 
 The first eight PSB2 tasks are predeclared in `EXTERNAL_BENCHMARK_ADAPTER_PROTOCOL.md`: gcd, fizz-buzz, camel-case, indices-of-substring, leaders, find-pair, mastermind, and bowling. No PSB2 task evaluation has been run yet. The adapter's passing unit tests establish split mechanics only, not task-solving capability, benchmark validity, or any gate pass. Before scoring, confirm dataset licensing/redistribution terms, pin source checksums and task semantics, and implement matched conventional synthesis baselines.
+
+
+---
+
+## December 19 update — gate re-audit against the latest PR evidence
+
+**Audited branch:** `research/nra-library-generalization-controls`  
+**Latest known workflow head from the prior audit:** `8f57845ff3beb93e0586bf7a3dc5b30c585027f0`  
+**Push workflows checked:** run [50456059284](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50456059284) (tests) and run [50456059316](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50456059316) (NRA primitive-library generalization controls); both completed successfully. CI success is not itself a scientific gate pass.
+
+### Updated gate decisions
+
+| Gate | Decision | Latest decisive evidence | Remaining gap |
+|---|---|---|---|
+| G1 | NOT PASSED | Sparse-affine BIC threshold sweep: threshold 6 yielded 1.44% false discoveries at 15.44% coverage; threshold 10 had only 6 accepted cases. Contextual Welch validation also retained 19/424 variance-only false accepts (4.48%). | Demonstrate ≤1% false discoveries with useful, predeclared coverage across ≥200 genuinely unseen tasks and appropriate uncertainty/controls. |
+| G2 | NOT PASSED | Utility-preserving library benchmark: direct depth-3 158/180 (87.78%); phrase and utility libraries each 120/180 (66.67%). Utility selection did not improve a single seed over phrase selection. | At least 95% on ≥200 unseen tasks. Current latest library comparison is below both the accuracy and task-count requirements. |
+| G3 | **PASSED — bounded scope only** | The multi-seed version-space report records 200/200 exact held-out compositions at depth 4 and 200/200 at depth 5 for every tested policy; depths 2 and 3 each had 300/300. The fixed ≥90% / 200-composition numerical threshold is exceeded in this known nine-operator DSL. | This does not establish unseen-grammar or cross-domain composition. Keep the pass explicitly scoped to the frozen known DSL; do not generalize it to open-ended composition. |
+| G4 | NOT PASSED | No qualifying transfer study across three independent domains. | Three independently sourced domains, one frozen protocol, matched domain baselines and held-out transfer measurements. |
+| G5 | NOT PASSED | Fair prefix-cache comparison: integer keys at depth 5 reduced runtime by 15.59% (paired 95% CI 13.12–18.06%) and peak Python allocation by 40.76%. | Component-level synthetic result only. Full discovery/conversion/execution/storage/maintenance/energy costs and reuse break-even are not jointly measured. |
+| G6 | NOT PASSED | Positive-only GCD training scored 2,561/5,060 (50.61%) on signed/zero boundary inputs; mixed signed/zero training scored 5,060/5,060. Separately, residual monitoring alarmed on 99.44–100% of 3× noise-only cases. | One synthetic GCD family is not a broad stress suite; residual alarms do not distinguish noise changes from mechanism changes. |
+| G7 | NOT PASSED | Internal CI reruns and multi-seed experiments are available. | No independent external group has reproduced the frozen protocol and results within ±20%. |
+
+### New primitive-library result: utility-preserving selection
+
+Workflow [50456059316](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50456059316), artifact `17296822427`, ran 30 seeds and 180 held-out compositions.
+
+- Direct depth-3: **158/180 = 87.78%**.
+- Existing phrase library: **120/180 = 66.67%**.
+- Utility-preserving library: **120/180 = 66.67%**.
+- Utility-selection validation score: 100% on its 24 validation examples per seed, yet it did not improve held-out results over phrase selection.
+- Utility library was worse than direct depth-3 in 22/30 seeds, tied in 6, and better in 2.
+- Paired utility-minus-direct difference: **−1.267 exact tasks/seed**, 95% CI **[−1.715, −0.818]**.
+- Utility selection cost averaged **13.10 ms/seed**. Held-out synthesis saved about **0.63 ms/seed** versus direct depth-3; simple arithmetic break-even is about **21 six-composition batches** (approximately 125 held-out compositions), excluding other costs.
+
+**Decision:** retire this per-task validation filter for this benchmark. It selected the same candidates and delivered the same 120/180 result as phrase selection while adding selection overhead. The next library experiment must optimize cross-task compositional utility directly, and must be tested against direct depth-3—not merely a weaker depth-2 baseline.
+
+### Interpretation guardrails
+
+1. The 1/7 score means one fixed numerical gate is demonstrated in a bounded scope; it is not a claim that the full NRA architecture is validated.
+2. A successful workflow means code/tests/benchmark execution completed. It does not turn a failing metric into a pass.
+3. Keep the failed and negative controls visible; do not tune thresholds or redefine the gates after observing outcomes.
+4. The next highest-value research target is a cross-task utility objective with an independently held-out composition suite, followed by external benchmark execution. Avoid another per-task filter that merely reproduces the phrase-library candidate set.
