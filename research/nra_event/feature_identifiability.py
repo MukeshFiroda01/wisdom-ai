@@ -60,7 +60,19 @@ def residualized_feature_information(
         design = np.column_stack((np.ones(n), others))
         coefficients, _, _, _ = np.linalg.lstsq(design, target, rcond=rcond)
         residual = target - design @ coefficients
-        residual_ss = max(0.0, float(residual @ residual))
+        residual_norm_raw = float(np.linalg.norm(residual))
+        # Treat residuals below the standard floating-point resolution of
+        # this least-squares problem as numerical zero. Exact dependencies
+        # otherwise appear as tiny positive VIF denominators after SVD solve.
+        numerical_zero = (
+            np.finfo(float).eps
+            * max(design.shape)
+            * max(float(np.linalg.norm(target)), 1.0)
+        )
+        residual_ss = (
+            0.0 if residual_norm_raw <= numerical_zero
+            else max(0.0, float(residual @ residual))
+        )
         if total_ss <= np.finfo(float).eps * max(1.0, float(target @ target)):
             fraction = 0.0
         else:
