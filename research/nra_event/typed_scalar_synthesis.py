@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import product
 from time import perf_counter
-from typing import Sequence
+from typing import Sequence, cast
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,7 @@ class Expr:
 def _require_int(value: object, *, context: str) -> int:
     if type(value) is not int:
         raise TypeError(f"{context} must be an integer, got {type(value).__name__}")
-    return value
+    return cast(int, value)
 
 
 def _validate_integer_environment(env: dict[str, int]) -> None:
@@ -42,6 +42,14 @@ def evaluate(expr: Expr, env: dict[str, int]) -> int:
         return env[name]
     if op == "const":
         return _require_int(expr.args[0], context="integer constant")
+    if op in {"add", "sub", "mul", "mod"} and (
+        len(expr.args) != 2 or any(not isinstance(arg, Expr) for arg in expr.args)
+    ):
+        raise TypeError(f"operator {op} requires exactly two expression operands")
+    if op in {"neg", "abs"} and (
+        len(expr.args) != 1 or not isinstance(expr.args[0], Expr)
+    ):
+        raise TypeError(f"operator {op} requires exactly one expression operand")
     values = [evaluate(arg, env) for arg in expr.args if isinstance(arg, Expr)]
     if op == "add":
         return values[0] + values[1]
