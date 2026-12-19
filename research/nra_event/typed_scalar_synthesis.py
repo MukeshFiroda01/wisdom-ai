@@ -445,7 +445,7 @@ def synthesize_loop_program(
     return_expression = None
     return_budget_exhausted = False
     if return_demonstrations is not None:
-        final_state_names = set(condition_names)
+        final_state_names = set(condition_names) | output_names
         if any(
             not set(env).issubset(final_state_names)
             for env, _ in return_demonstrations
