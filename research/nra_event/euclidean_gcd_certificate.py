@@ -13,6 +13,7 @@ from research.nra_event.typed_scalar_synthesis import (
     BoolExpr,
     Expr,
     ScalarProgram,
+    While,
 )
 
 
@@ -62,6 +63,10 @@ def certify_euclidean_gcd_program(
         raise ValueError("all variable names must be non-empty strings")
     if input_a == input_b or state_a == state_b:
         raise ValueError("input and state variable pairs must be distinct")
+    if input_a == state_b or input_b == state_a:
+        return None
+    if not isinstance(program, ScalarProgram) or not isinstance(program.loop, While):
+        return None
 
     initial = program.initial_assign
     if not isinstance(initial, Assign) or len(initial.updates) != 2:
