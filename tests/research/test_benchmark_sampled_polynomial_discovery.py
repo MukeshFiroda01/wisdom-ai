@@ -114,6 +114,7 @@ def test_seed_cluster_interval_rejects_invalid_counts(rates, trials):
         (1, 10, float("inf")),
         (1, 10, "1.96"),
         (1, 10, 10**1000),
+        (1, 10, 1e200),
     ],
 )
 def test_wilson_interval_rejects_invalid_inputs(successes, total, z):
