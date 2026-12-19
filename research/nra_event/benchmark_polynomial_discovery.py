@@ -41,6 +41,7 @@ def run_benchmark(
         near_boundary_rejected = 0
         ambiguous_abstained = 0
         corrupted_rejected = 0
+        multi_noise_rejected = 0
         non_polynomial_rejected = {"absolute_value": 0, "modulo": 0, "floor_quadratic": 0}
         adversarial_rejected = 0
         composition_success = 0
@@ -114,6 +115,31 @@ def run_benchmark(
                 )
             except ValueError:
                 ambiguous_abstained += 1
+            # Multi-point low-amplitude noise control. Two independently
+            # selected observations receive +/-1 perturbations. The current
+            # learner is exact, so it must reject inconsistent observations;
+            # this measures noise detection, not noise-tolerant recovery.
+            noisy_x = _sample_inputs(rng, 7, set())
+            noisy_coefficients = [
+                rng.randint(-coefficient_bound, coefficient_bound)
+                for _ in range(rng.choice((2, 3, 4)))
+            ]
+            if len(noisy_coefficients) > 1 and noisy_coefficients[-1] == 0:
+                noisy_coefficients[-1] = 1
+            noisy_rows = [
+                (value, sum(c * value**power for power, c in enumerate(noisy_coefficients)))
+                for value in noisy_x
+            ]
+            for noisy_index in rng.sample(range(len(noisy_rows)), 2):
+                value, observed = noisy_rows[noisy_index]
+                noisy_rows[noisy_index] = (value, observed + rng.choice((-1, 1)))
+            try:
+                discover_polynomial_primitive(
+                    tuple(noisy_rows), max_degree=3, coefficient_bound=coefficient_bound * 100
+                )
+            except ValueError:
+                multi_noise_rejected += 1
+
             # Distinct non-polynomial null families. Use a fixed symmetric
             # domain with enough points to expose local polynomial mimicry.
             nonpoly_x = tuple(sorted(rng.sample(range(-20, 21), 13)))
@@ -227,6 +253,8 @@ def run_benchmark(
             "ambiguous_tasks": tasks_per_seed,
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": tasks_per_seed,
+            "multi_noise_rejected": multi_noise_rejected,
+            "multi_noise_tasks": tasks_per_seed,
             "non_polynomial_rejected": non_polynomial_rejected,
             "non_polynomial_tasks_per_family": tasks_per_seed,
             "adversarial_rejected": adversarial_rejected,
@@ -242,6 +270,7 @@ def run_benchmark(
     near_boundary_rejected = sum(row["near_boundary_rejected"] for row in per_seed)
     ambiguous_abstained = sum(row["ambiguous_abstained"] for row in per_seed)
     corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
+    multi_noise_rejected = sum(row["multi_noise_rejected"] for row in per_seed)
     non_polynomial_rejected = {
         family: sum(row["non_polynomial_rejected"][family] for row in per_seed)
         for family in ("absolute_value", "modulo", "floor_quadratic")
@@ -277,6 +306,9 @@ def run_benchmark(
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": positive_total,
             "corrupted_false_acceptances": positive_total - corrupted_rejected,
+            "multi_noise_rejected": multi_noise_rejected,
+            "multi_noise_tasks": positive_total,
+            "multi_noise_false_acceptances": positive_total - multi_noise_rejected,
             "non_polynomial": {
                 family: {
                     "rejected": count,
