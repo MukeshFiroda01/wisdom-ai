@@ -42,24 +42,60 @@ def evaluate(expr: Expr, env: dict[str, int]) -> int:
     raise ValueError(f"unknown expression operator: {op}")
 
 
-def _by_cost(variable_names: Sequence[str], max_cost: int):
-    buckets: dict[int, list[Expr]] = {1: [
+def _by_cost(
+    variable_names: Sequence[str],
+    max_cost: int,
+    candidate_limit: int,
+) -> tuple[dict[int, list[Expr]], bool]:
+    """Build cost buckets without ever retaining more than candidate_limit nodes."""
+    base = [
         *(Expr("var", (name,)) for name in variable_names),
         *(Expr("const", (value,)) for value in (-1, 0, 1)),
-    ]}
+    ]
+    buckets: dict[int, list[Expr]] = {}
+    retained = 0
+    truncated = False
+    buckets[1] = base[:candidate_limit]
+    retained = len(buckets[1])
+    if len(base) > candidate_limit:
+        return buckets, True
     for cost in range(2, max_cost + 1):
         found: list[Expr] = []
+        seen: set[Expr] = set()
+        def add(expr: Expr) -> bool:
+            nonlocal retained, truncated
+            if expr in seen:
+                return True
+            if retained >= candidate_limit:
+                truncated = True
+                return False
+            seen.add(expr)
+            found.append(expr)
+            retained += 1
+            return True
         for child_cost in range(1, cost):
+            if child_cost + 1 != cost:
+                continue
             for child in buckets.get(child_cost, []):
-                if child_cost + 1 == cost:
-                    found.extend((Expr("neg", (child,)), Expr("abs", (child,))))
-        for left_cost in range(1, cost - 1):
-            right_cost = cost - 1 - left_cost
-            for left, right in product(buckets.get(left_cost, []), buckets.get(right_cost, [])):
-                found.extend(Expr(op, (left, right)) for op in ("add", "sub", "mul", "mod"))
-        # Structural de-duplication preserves deterministic enumeration.
-        buckets[cost] = list(dict.fromkeys(found))
-    return buckets
+                if not add(Expr("neg", (child,))) or not add(Expr("abs", (child,))):
+                    break
+            if truncated:
+                break
+        if not truncated:
+            for left_cost in range(1, cost - 1):
+                right_cost = cost - 1 - left_cost
+                for left, right in product(buckets.get(left_cost, []), buckets.get(right_cost, [])):
+                    for op in ("add", "sub", "mul", "mod"):
+                        if not add(Expr(op, (left, right))):
+                            break
+                    if truncated:
+                        break
+                if truncated:
+                    break
+        buckets[cost] = found
+        if truncated:
+            break
+    return buckets, truncated
 
 
 @dataclass(frozen=True)
@@ -84,7 +120,7 @@ def synthesize_scalar(
     names = tuple(sorted(examples[0][0]))
     if any(tuple(sorted(env)) != names for env, _ in examples):
         raise ValueError("all examples must provide the same variables")
-    buckets = _by_cost(names, max_cost)
+    buckets, truncated = _by_cost(names, max_cost, candidate_budget)
     started = perf_counter()
     examined = 0
     for cost in range(1, max_cost + 1):
@@ -97,7 +133,7 @@ def synthesize_scalar(
                     return ScalarSynthesisResult(expr, examined, (perf_counter() - started) * 1000, False)
             except (KeyError, ZeroDivisionError):
                 continue
-    return ScalarSynthesisResult(None, examined, (perf_counter() - started) * 1000, False)
+    return ScalarSynthesisResult(None, examined, (perf_counter() - started) * 1000, truncated)
 
 
 @dataclass(frozen=True)
@@ -197,7 +233,7 @@ def synthesize_boolean(
     names = tuple(sorted(examples[0][0]))
     if any(tuple(sorted(env)) != names for env, _ in examples):
         raise ValueError("all examples must provide the same variables")
-    integer_buckets = _by_cost(names, max_int_cost)
+    integer_buckets, truncated = _by_cost(names, max_int_cost, candidate_budget)
     expressions = [expr for cost in range(1, max_int_cost + 1) for expr in integer_buckets.get(cost, [])]
     candidates = [BoolExpr("truthy", expr) for expr in expressions]
     candidates.extend(
@@ -217,4 +253,4 @@ def synthesize_boolean(
                 return BoolSynthesisResult(condition, examined, (perf_counter() - started) * 1000, False)
         except (KeyError, ZeroDivisionError):
             continue
-    return BoolSynthesisResult(None, examined, (perf_counter() - started) * 1000, False)
+    return BoolSynthesisResult(None, examined, (perf_counter() - started) * 1000, truncated)
