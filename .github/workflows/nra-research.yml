@@ -213,6 +213,18 @@ jobs:
         run: python -m research.nra_event.benchmark_noncommutative_transforms --moduli 5 11 23 --lengths 32 128 512 --repeats 5
       - name: Benchmark sparse-observation predictive updates
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
+      - name: Audit bounded-loop synthesis on held-out GCD pairs
+        run: >-
+          python -m research.nra_event.benchmark_bounded_loop_synthesis
+          --seeds 20261219 20261220 20261221 20261222 20261223
+          --train-size 200 --test-size 2000 --max-steps 1000
+          --output /tmp/bounded-loop-gcd.json
+      - name: Upload bounded-loop GCD audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: bounded-loop-gcd-audit
+          path: /tmp/bounded-loop-gcd.json
+          if-no-files-found: error
       - name: Benchmark black-box modular affine generator discovery
         run: python -m research.nra_event.benchmark_affine_transform_discovery --tasks 100 --modulus 31
       - name: Compare exhaustive, adaptive, and generator-table identity discovery
