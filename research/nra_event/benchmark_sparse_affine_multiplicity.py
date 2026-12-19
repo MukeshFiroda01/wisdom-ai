@@ -13,6 +13,8 @@ from math import comb, log, sqrt
 
 import numpy as np
 
+from research.nra_event.feature_identifiability import residualized_feature_information
+
 
 def _wilson(successes: int, total: int) -> list[float] | None:
     if total == 0:
@@ -66,6 +68,83 @@ def _seed_cluster_bootstrap_ratio(
     ratios = numerator_values[valid] / denominator_values[valid]
     lower, upper = np.quantile(ratios, [0.025, 0.975])
     return [float(lower), float(upper)]
+
+
+def _identifiability_diagnostic(
+    records: list[tuple[list[tuple[float, tuple[int, ...]]], tuple[int, ...], list[float]]],
+    threshold: float,
+    *,
+    seed: int = 20261219,
+    resamples: int = 10_000,
+) -> dict:
+    """Describe residualized information in selected vs true supports.
+
+    This is post-hoc explanatory analysis only: it never changes BIC ranking,
+    acceptance, abstention, or the fixed gate thresholds.
+    """
+    categories: dict[str, list[float]] = {
+        "correct": [],
+        "wrong_accepted": [],
+        "abstained": [],
+    }
+    per_seed: dict[int, dict[str, list[float]]] = {}
+    for task_seed, candidates, truth, fractions in records:
+        if not candidates:
+            category = "abstained"
+            selected = ()
+        else:
+            best_bic, selected = candidates[0]
+            margin = (
+                candidates[1][0] - best_bic
+                if len(candidates) > 1 else float("-inf")
+            )
+            if margin <= threshold:
+                category = "abstained"
+            elif selected == truth:
+                category = "correct"
+            else:
+                category = "wrong_accepted"
+        if not selected:
+            continue
+        selected_information = float(np.mean([fractions[index] for index in selected]))
+        true_information = float(np.mean([fractions[index] for index in truth]))
+        difference = selected_information - true_information
+        categories[category].append(difference)
+        per_seed.setdefault(task_seed, {name: [] for name in categories})
+        per_seed[task_seed][category].append(difference)
+
+    output = {}
+    rng = np.random.default_rng(seed)
+    for category, values in categories.items():
+        seed_means = [
+            float(np.mean(rows[category]))
+            for rows in per_seed.values()
+            if rows[category]
+        ]
+        interval = None
+        if len(seed_means) >= 2:
+            sampled = rng.choice(
+                np.asarray(seed_means), size=(resamples, len(seed_means)), replace=True
+            ).mean(axis=1)
+            interval = [float(np.quantile(sampled, 0.025)), float(np.quantile(sampled, 0.975))]
+        output[category] = {
+            "tasks": len(values),
+            "mean_selected_minus_true_residual_fraction": (
+                float(np.mean(values)) if values else None
+            ),
+            "median_selected_minus_true_residual_fraction": (
+                float(np.median(values)) if values else None
+            ),
+            "seed_cluster_bootstrap_95_for_mean_difference": interval,
+            "seed_clusters_with_observations": len(seed_means),
+        }
+    output["interpretation"] = (
+        "Descriptive diagnostic only. A negative difference means the selected "
+        "support has less residualized feature information than the true support. "
+        "It is not a calibrated classifier, causal test, or decision rule."
+    )
+    return output
+
 
 def _candidate_bics(x: np.ndarray, y: np.ndarray, max_features: int = 2):
     n, dimensions = x.shape
@@ -193,6 +272,7 @@ def run(
     results = []
     for support, distractors, fraction in conditions:
         seed_records = []
+        diagnostic_records = []
         for seed in seeds:
             rng = np.random.default_rng(seed)
             records = []
@@ -206,7 +286,13 @@ def run(
                     correlation=correlation,
                     noise=noise,
                 )
-                records.append((_candidate_bics(x, y), support))
+                candidates = _candidate_bics(x, y)
+                records.append((candidates, support))
+                fractions = [
+                    item.residual_fraction
+                    for item in residualized_feature_information(x)
+                ]
+                diagnostic_records.append((seed, candidates, support, fractions))
             seed_records.append((seed, records))
 
         threshold_results = {}
@@ -237,6 +323,9 @@ def run(
                 ),
             }
             aggregate["per_seed"] = per_seed
+            aggregate["identifiability_diagnostic"] = _identifiability_diagnostic(
+                diagnostic_records, threshold
+            )
             threshold_results[name] = aggregate
 
         results.append({
