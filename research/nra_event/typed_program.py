@@ -159,6 +159,8 @@ def execute(
     max_steps: int = 10_000,
 ) -> int:
     """Execute a program and return its integer result under a hard step budget."""
+    if type(max_steps) is not int:
+        raise TypeError("max_steps must be an integer")
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
     if any(not isinstance(name, str) for name in inputs):
