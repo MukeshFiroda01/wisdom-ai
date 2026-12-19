@@ -6,6 +6,7 @@ The oracle is a finite experimental interface, not a formal proof oracle.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 from itertools import product
 from time import perf_counter
@@ -70,6 +71,8 @@ def _enumerate_version_space_prefix_shared(
     examples: Sequence[tuple[tuple[int, ...], tuple[int, ...]]],
     max_depth: int,
     library: Mapping[str, Callable],
+    *,
+    max_cache_entries: int | None = None,
 ) -> tuple[list[Program], int, int, int]:
     """Enumerate the same grammar with lazy per-example prefix-state reuse.
 
@@ -80,6 +83,8 @@ def _enumerate_version_space_prefix_shared(
     """
     if max_depth < 0:
         raise ValueError("max_depth must be non-negative")
+    if max_cache_entries is not None and max_cache_entries < 0:
+        raise ValueError("max_cache_entries must be non-negative or None")
     names = tuple(library)
     name_ids = {name: index for index, name in enumerate(names)}
     example_count = len(examples)
@@ -97,12 +102,21 @@ def _enumerate_version_space_prefix_shared(
     # Shallow searches avoid integer encoding overhead; at depth five and
     # beyond, integer keys reduce the much larger tuple-key allocation cost.
     cache_mode = "integer" if max_depth >= 5 else "tuple"
-    cache: dict[object, tuple[int, ...]] = {}
+    cache: OrderedDict[object, tuple[int, ...]] = OrderedDict()
+
+    def remember(key: object, state: tuple[int, ...]) -> None:
+        if max_cache_entries == 0:
+            return
+        cache[key] = state
+        cache.move_to_end(key)
+        if max_cache_entries is not None and len(cache) > max_cache_entries:
+            cache.popitem(last=False)
 
     def state_for_code(code: int, depth: int, example_index: int) -> tuple[int, ...]:
         nonlocal operator_applications
         key = depth_offsets[depth] + code * example_count + example_index
         if key in cache:
+            cache.move_to_end(key)
             return cache[key]
         if depth == 0:
             state = tuple(examples[example_index][0])
@@ -113,7 +127,7 @@ def _enumerate_version_space_prefix_shared(
                 library[operator_name](state_for_code(parent_code, depth - 1, example_index))
             )
             operator_applications += 1
-        cache[key] = state
+        remember(key, state)
         return state
 
     def state_for(prefix: Program, example_index: int) -> tuple[int, ...]:
@@ -121,6 +135,7 @@ def _enumerate_version_space_prefix_shared(
             nonlocal operator_applications
             key = (prefix, example_index)
             if key in cache:
+                cache.move_to_end(key)
                 return cache[key]
             if not prefix:
                 state = tuple(examples[example_index][0])
@@ -129,7 +144,7 @@ def _enumerate_version_space_prefix_shared(
                     library[prefix[-1]](state_for(prefix[:-1], example_index))
                 )
                 operator_applications += 1
-            cache[key] = state
+            remember(key, state)
             return state
         code = 0
         for name in prefix:
