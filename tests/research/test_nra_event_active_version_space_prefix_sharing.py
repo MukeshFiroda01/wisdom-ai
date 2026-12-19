@@ -110,3 +110,27 @@ def test_negative_cache_limit_is_rejected():
             (((1,), (2,)),), 1, {"add_one": lambda x: (x[0] + 1,)},
             max_cache_entries=-1,
         )
+
+
+def test_bounded_prefix_cache_preserves_integer_key_path():
+    library = {
+        "add_one": lambda values: tuple(x + 1 for x in values),
+        "double": lambda values: tuple(x * 2 for x in values),
+        "reverse": lambda values: tuple(reversed(values)),
+    }
+    examples = (
+        ((1, 2), (4, 6)),
+        ((3, 4), (8, 10)),
+    )
+    reference, examined, checks = _enumerate_version_space(examples, 5, library)
+
+    for cache_limit in (0, 1, 4, 16):
+        bounded, bounded_examined, bounded_checks, applications = (
+            _enumerate_version_space_prefix_shared(
+                examples, 5, library, max_cache_entries=cache_limit
+            )
+        )
+        assert bounded == reference
+        assert bounded_examined == examined
+        assert bounded_checks == checks
+        assert applications >= 0
