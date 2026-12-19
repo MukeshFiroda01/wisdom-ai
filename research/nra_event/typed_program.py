@@ -85,6 +85,14 @@ def evaluate(expr: Expr, env: Env) -> Scalar:
         if not isinstance(name, str) or name not in env:
             raise KeyError(f"undefined variable: {name}")
         return env[name]
+    # Logical operators use short-circuit semantics: an irrelevant right-hand
+    # operand must not be evaluated.
+    if expr.op == "and":
+        left_value = _as_bool(evaluate(expr.args[0], env))  # type: ignore[arg-type]
+        return left_value and _as_bool(evaluate(expr.args[1], env))  # type: ignore[arg-type]
+    if expr.op == "or":
+        left_value = _as_bool(evaluate(expr.args[0], env))  # type: ignore[arg-type]
+        return left_value or _as_bool(evaluate(expr.args[1], env))  # type: ignore[arg-type]
     values = [evaluate(arg, env) if isinstance(arg, Expr) else arg for arg in expr.args]
     if expr.op == "not":
         return not _as_bool(values[0])
@@ -117,10 +125,6 @@ def evaluate(expr: Expr, env: Env) -> Scalar:
         return _as_int(left) > _as_int(right)
     if expr.op == "ge":
         return _as_int(left) >= _as_int(right)
-    if expr.op == "and":
-        return _as_bool(left) and _as_bool(right)
-    if expr.op == "or":
-        return _as_bool(left) or _as_bool(right)
     raise ValueError(f"unknown expression operator: {expr.op}")
 
 
