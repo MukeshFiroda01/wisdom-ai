@@ -180,7 +180,9 @@ class While:
 @dataclass(frozen=True)
 class ScalarProgram:
     loop: While
-    return_variable: str
+    return_variable: str | None = None
+    initial_assign: Assign | None = None
+    return_expression: Expr | None = None
 
 
 @dataclass(frozen=True)
@@ -200,16 +202,34 @@ def execute_program(
     if max_steps < 0:
         raise ValueError("max_steps must be non-negative")
     state = dict(inputs)
+    if program.initial_assign is not None:
+        initial_values = {
+            name: evaluate(expr, state)
+            for name, expr in program.initial_assign.updates
+        }
+        state.update(initial_values)
     steps = 0
     while evaluate_bool(program.loop.condition, state):
         if steps >= max_steps:
-            return ExecutionResult(state.get(program.return_variable, 0), steps, False)
+            if program.return_expression is not None:
+                value = evaluate(program.return_expression, state)
+            elif program.return_variable is not None:
+                value = state.get(program.return_variable, 0)
+            else:
+                raise ValueError("program requires a return variable or expression")
+            return ExecutionResult(value, steps, False)
         updates = {name: evaluate(expr, state) for name, expr in program.loop.body.updates}
         state.update(updates)
         steps += 1
-    if program.return_variable not in state:
-        raise KeyError(program.return_variable)
-    return ExecutionResult(state[program.return_variable], steps, True)
+    if program.return_expression is not None:
+        value = evaluate(program.return_expression, state)
+    elif program.return_variable is not None:
+        if program.return_variable not in state:
+            raise KeyError(program.return_variable)
+        value = state[program.return_variable]
+    else:
+        raise ValueError("program requires a return variable or expression")
+    return ExecutionResult(value, steps, True)
 
 
 @dataclass(frozen=True)
@@ -338,6 +358,8 @@ def synthesize_loop_program(
     max_condition_cost: int = 2,
     max_update_cost: int = 5,
     candidate_budget_per_search: int = 100_000,
+    initialization_demonstrations: Sequence[tuple[dict[str, int], dict[str, int]]] | None = None,
+    return_demonstrations: Sequence[tuple[dict[str, int], int]] | None = None,
 ) -> LoopSynthesisResult:
     """Infer a one-loop program by separately learning its guard and update.
 
@@ -395,9 +417,49 @@ def synthesize_loop_program(
         return_variable in before for before, _ in transition_demonstrations
     ):
         raise ValueError("return_variable is absent from the program state")
+    initial_assign = None
+    if initialization_demonstrations is not None:
+        initial_result = synthesize_transition(
+            initialization_demonstrations,
+            max_cost=max_update_cost,
+            candidate_budget_per_output=candidate_budget_per_search,
+        )
+        examined += initial_result.candidates_examined
+        if not initial_result.complete:
+            return LoopSynthesisResult(
+                None, examined, (perf_counter() - started) * 1000,
+                condition_result.budget_exhausted or transition_result.budget_exhausted
+                or initial_result.budget_exhausted,
+            )
+        if any(tuple(sorted(before)) != condition_names for before, _ in initialization_demonstrations):
+            raise ValueError("initialization demonstrations must use the program input state")
+        initial_assign = Assign(initial_result.updates)
+
+    return_expression = None
+    if return_demonstrations is not None:
+        return_result = synthesize_scalar(
+            return_demonstrations,
+            max_cost=max_update_cost,
+            candidate_budget=candidate_budget_per_search,
+        )
+        examined += return_result.candidates_examined
+        if return_result.expression is None:
+            return LoopSynthesisResult(
+                None, examined, (perf_counter() - started) * 1000,
+                condition_result.budget_exhausted or transition_result.budget_exhausted
+                or return_result.budget_exhausted,
+            )
+        return_expression = return_result.expression
+    elif return_variable not in output_names and not any(
+        return_variable in before for before, _ in transition_demonstrations
+    ):
+        raise ValueError("return_variable is absent from the program state")
+
     program = ScalarProgram(
         While(condition_result.condition, Assign(transition_result.updates)),
-        return_variable,
+        return_variable if return_expression is None else None,
+        initial_assign,
+        return_expression,
     )
     return LoopSynthesisResult(
         program, examined, (perf_counter() - started) * 1000,
