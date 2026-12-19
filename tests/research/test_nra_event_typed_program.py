@@ -3,6 +3,7 @@ import pytest
 from research.nra_event.typed_program import (
     Assign,
     AssignMany,
+    Expr,
     If,
     Return,
     StepLimitExceeded,
