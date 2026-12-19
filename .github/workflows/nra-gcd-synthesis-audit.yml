@@ -1,0 +1,65 @@
+name: NRA bounded-loop GCD synthesis audit
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/bounded_loop_synthesis.py"
+      - "research/nra_event/typed_program.py"
+      - "research/nra_event/benchmark_bounded_loop_synthesis.py"
+      - "tests/research/test_nra_event_bounded_loop_synthesis.py"
+      - "tests/research/test_nra_event_typed_program.py"
+      - "research/nra_event/typed_scalar_synthesis.py"
+      - "tests/research/test_typed_scalar_synthesis.py"
+      - "research/nra_event/euclidean_gcd_certificate.py"
+      - "tests/research/test_euclidean_gcd_certificate.py"
+      - ".github/workflows/nra-gcd-synthesis-audit.yml"
+  push:
+    branches:
+      - "research/nra-library-generalization-controls"
+    paths:
+      - "research/nra_event/bounded_loop_synthesis.py"
+      - "research/nra_event/typed_program.py"
+      - "research/nra_event/benchmark_bounded_loop_synthesis.py"
+      - "tests/research/test_nra_event_bounded_loop_synthesis.py"
+      - "tests/research/test_nra_event_typed_program.py"
+      - "research/nra_event/typed_scalar_synthesis.py"
+      - "tests/research/test_typed_scalar_synthesis.py"
+      - ".github/workflows/nra-gcd-synthesis-audit.yml"
+
+jobs:
+  gcd-synthesis-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install numerical and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pytest
+      - name: Test bounded-loop interpreter and synthesis
+        run: >-
+          python -m pytest -q
+          tests/research/test_nra_event_bounded_loop_synthesis.py
+      - name: Test typed imperative interpreter semantics
+        run: >-
+          python -m pytest -q
+          tests/research/test_nra_event_typed_program.py
+      - name: Test typed scalar and signed-loop synthesis
+        run: >-
+          python -m pytest -q
+          tests/research/test_typed_scalar_synthesis.py
+          tests/research/test_euclidean_gcd_certificate.py
+      - name: Run five-seed 200-train / 2000-held-out GCD audit
+        run: >-
+          python -m research.nra_event.benchmark_bounded_loop_synthesis
+          --seeds 20261219 20261220 20261221 20261222 20261223
+          --train-size 200 --test-size 2000 --max-steps 1000
+          --output /tmp/bounded-loop-gcd.json
+      - name: Upload raw GCD synthesis audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: bounded-loop-gcd-audit
+          path: /tmp/bounded-loop-gcd.json
+          if-no-files-found: error

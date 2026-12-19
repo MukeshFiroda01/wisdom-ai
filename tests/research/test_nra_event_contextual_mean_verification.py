@@ -53,3 +53,26 @@ def test_verifier_rejects_malformed_validation_data():
     )
     assert not result["accepted"]
     assert result["reason"] == "shape_mismatch"
+
+
+def test_welch_t_probability_matches_reference_value():
+    from research.nra_event.contextual_mean_verification import _student_t_two_sided_p
+
+    assert abs(_student_t_two_sided_p(2.0, 10.0) - 0.073388) < 1e-5
+    assert _student_t_two_sided_p(0.0, 10.0) == 1.0
+
+
+def test_heteroscedastic_heavy_tail_null_has_controlled_false_acceptance():
+    rng = np.random.default_rng(20261219)
+    accepted = 0
+    repetitions = 800
+    for _ in range(repetitions):
+        x = rng.normal(size=(200, 1))
+        lower = x[:, 0] <= 0.0
+        scales = np.where(lower, 0.1, 1.0)
+        y = rng.standard_t(df=4, size=len(x)) * scales
+        result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+        accepted += int(result["accepted"])
+    # A deliberately loose Monte Carlo guard: this is a regression test,
+    # not a claim that this one finite simulation proves universal calibration.
+    assert accepted / repetitions < 0.09

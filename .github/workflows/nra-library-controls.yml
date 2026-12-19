@@ -1,0 +1,239 @@
+name: NRA primitive-library generalization controls
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/program_library.py"
+      - "research/nra_event/benchmark_program_library_controls.py"
+      - "tests/research/test_nra_event_program_library_controls.py"
+      - "tests/research/test_nra_event_program_library.py"
+      - "research/nra_event/benchmark_shared_mechanism_multiseed.py"
+      - "tests/research/test_nra_event_shared_mechanism_multiseed.py"
+      - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/benchmark_joint_program_library.py"
+      - "tests/research/test_nra_event_joint_program_library.py"
+      - "research/nra_event/behavioral_primitive_discovery.py"
+      - "research/nra_event/behavioral_polynomial_discovery.py"
+      - "research/nra_event/benchmark_polynomial_discovery.py"
+      - "research/nra_event/benchmark_affine_discovery.py"
+      - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_behavioral_polynomial_discovery.py"
+      - "tests/research/test_nra_event_polynomial_discovery_benchmark.py"
+      - "tests/research/test_nra_event_affine_discovery_benchmark.py"
+      - "research/nra_event/benchmark_sparse_affine_distribution_shift.py"
+      - "tests/research/test_nra_event_distribution_shift.py"
+      - "research/nra_event/benchmark_residual_drift_detection.py"
+      - "tests/research/test_nra_event_residual_drift_detection.py"
+      - "research/nra_event/benchmark_utility_preserving_library.py"
+      - "tests/research/test_nra_event_utility_preserving_library.py"
+      - "research/nra_event/benchmark_cross_task_utility_library.py"
+      - "tests/research/test_nra_event_cross_task_utility_library.py"
+      - ".github/workflows/nra-library-controls.yml"
+  push:
+    branches:
+      - "research/nra-library-generalization-controls"
+    paths:
+      - "research/nra_event/program_library.py"
+      - "research/nra_event/benchmark_program_library_controls.py"
+      - "tests/research/test_nra_event_program_library_controls.py"
+      - "tests/research/test_nra_event_program_library.py"
+      - "research/nra_event/benchmark_shared_mechanism_multiseed.py"
+      - "tests/research/test_nra_event_shared_mechanism_multiseed.py"
+      - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/benchmark_joint_program_library.py"
+      - "tests/research/test_nra_event_joint_program_library.py"
+      - "research/nra_event/behavioral_primitive_discovery.py"
+      - "research/nra_event/behavioral_polynomial_discovery.py"
+      - "research/nra_event/benchmark_polynomial_discovery.py"
+      - "research/nra_event/benchmark_affine_discovery.py"
+      - "tests/research/test_nra_event_behavioral_primitive_discovery.py"
+      - "tests/research/test_nra_event_behavioral_polynomial_discovery.py"
+      - "tests/research/test_nra_event_polynomial_discovery_benchmark.py"
+      - "tests/research/test_nra_event_affine_discovery_benchmark.py"
+      - "research/nra_event/benchmark_sparse_affine_distribution_shift.py"
+      - "tests/research/test_nra_event_distribution_shift.py"
+      - "research/nra_event/benchmark_residual_drift_detection.py"
+      - "tests/research/test_nra_event_residual_drift_detection.py"
+      - "research/nra_event/benchmark_utility_preserving_library.py"
+      - "tests/research/test_nra_event_utility_preserving_library.py"
+      - "research/nra_event/benchmark_cross_task_utility_library.py"
+      - "tests/research/test_nra_event_cross_task_utility_library.py"
+      - ".github/workflows/nra-library-controls.yml"
+
+jobs:
+  primitive-library-controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install isolated test dependency
+        run: python -m pip install pytest numpy
+      - name: Run primitive-library control tests
+        run: >-
+          python -m pytest -q
+          tests/research/test_nra_event_program_library_controls.py
+          tests/research/test_nra_event_program_library.py
+          tests/research/test_nra_event_shared_mechanism_multiseed.py
+          tests/research/test_nra_event_joint_program_library.py
+          tests/research/test_nra_event_behavioral_primitive_discovery.py
+          tests/research/test_nra_event_behavioral_polynomial_discovery.py
+          tests/research/test_nra_event_polynomial_discovery_benchmark.py
+          tests/research/test_nra_event_affine_discovery_benchmark.py
+          tests/research/test_nra_event_distribution_shift.py
+          tests/research/test_nra_event_residual_drift_detection.py
+          tests/research/test_nra_event_utility_preserving_library.py
+          tests/research/test_nra_event_cross_task_utility_library.py
+      - name: Run bounded affine discovery held-out controls
+        run: >-
+          python -m research.nra_event.benchmark_affine_discovery
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          --tasks-per-condition 20 --coefficient-bound 8
+          --output /tmp/affine-discovery-controls.json
+      - name: Upload affine discovery control results
+        uses: actions/upload-artifact@v4
+        with:
+          name: affine-discovery-controls
+          path: /tmp/affine-discovery-controls.json
+          if-no-files-found: error
+      - name: Run non-affine polynomial discovery and composition controls
+        run: >-
+          python -m research.nra_event.benchmark_polynomial_discovery
+          --seeds 301 302 303 304 305 306 307 308 309 310
+          311 312 313 314 315 316 317 318 319 320
+          321 322 323 324 325 326 327 328 329 330
+          --tasks-per-seed 20 --coefficient-bound 5
+          --output /tmp/polynomial-discovery-controls.json
+      - name: Upload polynomial discovery control results
+        uses: actions/upload-artifact@v4
+        with:
+          name: polynomial-discovery-controls
+          path: /tmp/polynomial-discovery-controls.json
+          if-no-files-found: error
+      - name: Run fifty-seed held-out token-library benchmark
+        run: >-
+          python -m research.nra_event.benchmark_program_library_controls
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          131 132 133 134 135 136 137 138 139 140
+          141 142 143 144 145 146 147 148 149 150
+          --train-tasks 60 --held-out-tasks 40
+          --output /tmp/program-library-controls.json
+      - name: Run paired multi-seed I/O-to-program benchmark
+        run: >-
+          python -m research.nra_event.benchmark_shared_mechanism_multiseed
+          --seeds 20261217 20261218 20261219 20261220 20261221
+          20261222 20261223 20261224 20261225 20261226
+          20261227 20261228 20261229 20261230 20261231
+          20261232 20261233 20261234 20261235 20261236
+          20261237 20261238 20261239 20261240 20261241
+          20261242 20261243 20261244 20261245 20261246
+          --train-examples 6 --output /tmp/shared-mechanism-multiseed.json
+      - name: Upload paired I/O-to-program results
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-mechanism-multiseed
+          path: /tmp/shared-mechanism-multiseed.json
+          if-no-files-found: error
+      - name: Run joint candidate-set program-library benchmark
+        run: >-
+          python -m research.nra_event.benchmark_joint_program_library
+          --seeds 20261217 20261218 20261219 20261220 20261221
+          20261222 20261223 20261224 20261225 20261226
+          20261227 20261228 20261229 20261230 20261231
+          20261232 20261233 20261234 20261235 20261236
+          20261237 20261238 20261239 20261240 20261241
+          20261242 20261243 20261244 20261245 20261246
+          --train-examples 6 --output /tmp/joint-program-library.json
+      - name: Upload joint candidate-set results
+        uses: actions/upload-artifact@v4
+        with:
+          name: joint-program-library
+          path: /tmp/joint-program-library.json
+          if-no-files-found: error
+      - name: Run utility-preserving held-out composition benchmark
+        run: >-
+          python -m research.nra_event.benchmark_utility_preserving_library
+          --seeds 20261217 20261218 20261219 20261220 20261221
+          20261222 20261223 20261224 20261225 20261226
+          20261227 20261228 20261229 20261230 20261231
+          20261232 20261233 20261234 20261235 20261236
+          20261237 20261238 20261239 20261240 20261241
+          20261242 20261243 20261244 20261245 20261246
+          --output /tmp/utility-preserving-library.json
+      - name: Upload utility-preserving benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: utility-preserving-library
+          path: /tmp/utility-preserving-library.json
+          if-no-files-found: error
+      - name: Run cross-task utility library benchmark
+        run: >-
+          python -m research.nra_event.benchmark_cross_task_utility_library
+          --seeds 20261247 20261248 20261249 20261250 20261251
+          20261252 20261253 20261254 20261255 20261256
+          20261257 20261258 20261259 20261260 20261261
+          20261262 20261263 20261264 20261265 20261266
+          20261267 20261268 20261269 20261270 20261271
+          20261272 20261273 20261274 20261275 20261276
+          --output /tmp/cross-task-utility-library.json
+      - name: Upload cross-task utility library results
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-task-utility-library
+          path: /tmp/cross-task-utility-library.json
+          if-no-files-found: error
+      - name: Run sparse-affine covariance-shift transfer benchmark
+        run: >-
+          python -m research.nra_event.benchmark_sparse_affine_distribution_shift
+          --tasks 30 --train-examples 180 --test-examples 1000 --noise 0.2
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          > /tmp/sparse-affine-distribution-shift.json
+      - name: Upload covariance-shift benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparse-affine-distribution-shift
+          path: /tmp/sparse-affine-distribution-shift.json
+          if-no-files-found: error
+      - name: Run predeclared BIC ambiguity-threshold sensitivity sweep
+        run: >-
+          python -m research.nra_event.benchmark_sparse_affine_distribution_shift
+          --tasks 30 --train-examples 180 --test-examples 1000 --noise 0.2
+          --threshold-sensitivity 0 2 6 10
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          > /tmp/sparse-affine-threshold-sensitivity.json
+      - name: Upload threshold sensitivity results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparse-affine-threshold-sensitivity
+          path: /tmp/sparse-affine-threshold-sensitivity.json
+          if-no-files-found: error
+      - name: Benchmark residual-based target-mechanism drift detection
+        run: >-
+          python -m research.nra_event.benchmark_residual_drift_detection
+          --tasks 30 --train-examples 180 --calibration-sizes 10 20 50 100
+          --noise 0.2
+          --seeds 101 102 103 104 105 106 107 108 109 110
+          111 112 113 114 115 116 117 118 119 120
+          121 122 123 124 125 126 127 128 129 130
+          --output /tmp/residual-drift-detection.json
+      - name: Upload residual drift detection results
+        uses: actions/upload-artifact@v4
+        with:
+          name: residual-drift-detection
+          path: /tmp/residual-drift-detection.json
+          if-no-files-found: error
+      - name: Upload benchmark evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: program-library-generalization-controls
+          path: /tmp/program-library-controls.json
+          if-no-files-found: error
