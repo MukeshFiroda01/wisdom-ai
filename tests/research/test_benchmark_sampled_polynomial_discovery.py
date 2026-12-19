@@ -84,3 +84,19 @@ def test_benchmark_does_not_hide_unexpected_value_error_as_abstention(monkeypatc
             [1], trials_per_seed=1, observation_counts=(7,),
             degree=3, outlier_count=2, candidate_budget=64,
         )
+
+
+@pytest.mark.parametrize(
+    "rates,trials",
+    [
+        ([True, 1], 2),
+        ([1.5, 1], 2),
+        ([-1, 1], 2),
+        ([3, 1], 2),
+        ([1, 1], True),
+        ([1, 1], 0),
+    ],
+)
+def test_seed_cluster_interval_rejects_invalid_counts(rates, trials):
+    with pytest.raises(ValueError):
+        _seed_cluster_t_interval(rates, trials)
