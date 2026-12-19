@@ -23,6 +23,16 @@ def _pairs(seed: int, count: int, *, low: int, high: int) -> list[tuple[int, int
     return pairs
 
 
+def _wilson(successes: int, total: int, z: float = 1.959963984540054) -> list[float]:
+    rate = successes / total
+    denominator = 1.0 + z * z / total
+    center = (rate + z * z / (2.0 * total)) / denominator
+    margin = z * math.sqrt(
+        rate * (1.0 - rate) / total + z * z / (4.0 * total * total)
+    ) / denominator
+    return [max(0.0, center - margin), min(1.0, center + margin)]
+
+
 def run(*, seeds: list[int], train_size: int, test_size: int, max_steps: int) -> dict:
     rows = []
     for seed in seeds:
@@ -75,6 +85,11 @@ def run(*, seeds: list[int], train_size: int, test_size: int, max_steps: int) ->
         "aggregate_heldout_examples": len(rows) * test_size,
         "aggregate_heldout_correct": sum(row["heldout_correct"] for row in rows),
         "aggregate_heldout_accuracy": sum(row["heldout_correct"] for row in rows) / (len(rows) * test_size),
+        "aggregate_heldout_accuracy_wilson_95": _wilson(
+            sum(row["heldout_correct"] for row in rows), len(rows) * test_size
+        ),
+        "exact_seed_success_rate": successes / len(rows),
+        "exact_seed_success_wilson_95": _wilson(successes, len(rows)),
         "median_programs_examined": statistics.median(row["programs_examined"] for row in rows),
         "median_synthesis_wall_ms": statistics.median(row["synthesis_wall_ms"] for row in rows),
         "median_synthesis_cpu_ms": statistics.median(row["synthesis_cpu_ms"] for row in rows),
