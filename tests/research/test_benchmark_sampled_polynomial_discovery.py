@@ -48,3 +48,12 @@ def test_benchmark_reports_confidence_intervals_and_timing_order():
     for method in ("exhaustive", "sampled"):
         assert len(row[method]["recovery_rate_wilson_95_ci"]) == 2
         assert len(row[method]["wrong_acceptance_rate_wilson_95_ci"]) == 2
+
+
+def test_benchmark_accepts_negative_seed_without_false_sampled_abstention():
+    result = run_comparison(
+        [-1], trials_per_seed=1, observation_counts=(7,),
+        degree=3, outlier_count=2, candidate_budget=64,
+    )
+
+    assert result["results"][0]["sampled"]["abstentions"] == 0
