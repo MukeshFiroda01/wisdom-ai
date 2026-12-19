@@ -82,6 +82,19 @@ def test_equality_accepts_same_typed_operands() -> None:
     assert execute((If(binary("eq", const(True), const(True)), (Return(const(1)),), (Return(const(0)),)),), {}) == 1
     assert execute((If(binary("ne", const(2), const(3)), (Return(const(1)),), (Return(const(0)),)),), {}) == 1
 
+
+def test_interpreter_rejects_non_scalar_constants_and_environment_values() -> None:
+    with pytest.raises(TypeError, match="integer or boolean scalar"):
+        const(1.5)  # type: ignore[arg-type]
+
+    with pytest.raises(TypeError, match="program inputs must be integers"):
+        execute((Return(var("n")),), {"n": True})  # type: ignore[dict-item]
+
+    malformed = (Return(Expr("const", (1.5,))),)
+    with pytest.raises(TypeError, match="integer or boolean scalar"):
+        execute(malformed, {})
+
+
 def test_parallel_assignment_reads_old_values() -> None:
     program = (
         AssignMany(("a", "b"), (var("b"), var("a"))),
