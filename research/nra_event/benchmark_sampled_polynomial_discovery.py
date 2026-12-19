@@ -66,11 +66,12 @@ def run_comparison(
     output = []
     for n in observation_counts:
         stats = {
-            "exhaustive": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": []},
+            "exhaustive": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": [], "seed_wrong": []},
             "sampled": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": []},
         }
         for seed_index, seed in enumerate(seeds):
             seed_correct = {"exhaustive": 0, "sampled": 0}
+            seed_wrong = {"exhaustive": 0, "sampled": 0}
             rng = random.Random((seed << 16) + n)
             for trial in range(trials_per_seed):
                 coefficients = [rng.randint(-3, 3) for _ in range(degree + 1)]
@@ -114,9 +115,11 @@ def run_comparison(
                             seed_correct[method] += 1
                         else:
                             stats[method]["wrong"] += 1
+                            seed_wrong[method] += 1
                     stats[method]["times"].append(time.perf_counter() - started)
             for method in stats:
                 stats[method]["seed_correct"].append(seed_correct[method])
+                stats[method]["seed_wrong"].append(seed_wrong[method])
         total = len(seeds) * trials_per_seed
         row: dict[str, Any] = {"observations": n, "trials": total}
         for method, values in stats.items():
@@ -133,6 +136,9 @@ def run_comparison(
                 ),
                 "wrong_acceptance_rate": values["wrong"] / total,
                 "wrong_acceptance_rate_wilson_95_ci": _wilson_interval(values["wrong"], total),
+                "wrong_acceptance_rate_seed_cluster_t_95_ci": _seed_cluster_t_interval(
+                    values["seed_wrong"], trials_per_seed
+                ),
                 "false_discovery_rate_among_acceptances": (
                     values["wrong"] / accepted if accepted else None
                 ),
