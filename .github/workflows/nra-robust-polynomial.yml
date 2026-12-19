@@ -39,8 +39,8 @@ jobs:
           python -m pip install pytest
           python -m pytest -q \
             tests/research/test_nra_event_robust_polynomial_discovery.py \
-            tests/research/test_nra_event_robust_polynomial_benchmark.py \\
-            tests/research/test_nra_event_sampled_polynomial_discovery.py \\
+            tests/research/test_nra_event_robust_polynomial_benchmark.py \
+            tests/research/test_nra_event_sampled_polynomial_discovery.py \
             tests/research/test_nra_event_sampled_polynomial_benchmark.py
       - name: Run seeded outlier-recovery benchmark
         run: >-
