@@ -54,8 +54,10 @@ def _seed_cluster_ratio_bootstrap_interval(
     unjustified certainty. This is a small-cluster sensitivity estimate, not
     an exact confidence interval.
     """
-    if len(numerators) != len(denominators) or len(numerators) < 2:
-        raise ValueError("numerators and denominators must have equal length >= 2")
+    if len(numerators) != len(denominators):
+        raise ValueError("numerators and denominators must have equal length")
+    if len(numerators) < 2:
+        return None
     if any(
         type(num) is not int or type(den) is not int
         or num < 0 or den < 0 or num > den
