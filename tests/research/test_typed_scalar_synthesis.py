@@ -63,5 +63,18 @@ class TypedScalarSynthesisTests(unittest.TestCase):
         self.assertIsNotNone(result.condition)
         self.assertEqual([evaluate_bool(result.condition, env) for env, _ in examples], [target for _, target in examples])
 
+    def test_boolean_candidate_budget_is_enforced_lazily(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_boolean
+        result = synthesize_boolean([({"x": 1}, False), ({"x": 2}, False)], max_int_cost=1, candidate_budget=1)
+        self.assertIsNone(result.condition)
+        self.assertEqual(result.candidates_examined, 1)
+        self.assertTrue(result.budget_exhausted)
+
+    def test_scalar_enumeration_stops_before_unbounded_cost_expansion(self):
+        result = synthesize_scalar([({"x": 1}, 999)], max_cost=20, candidate_budget=8)
+        self.assertIsNone(result.expression)
+        self.assertEqual(result.candidates_examined, 8)
+        self.assertTrue(result.budget_exhausted)
+
 if __name__ == "__main__":
     unittest.main()
