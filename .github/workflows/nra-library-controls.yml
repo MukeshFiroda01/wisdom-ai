@@ -23,6 +23,8 @@ on:
       - "tests/research/test_nra_event_distribution_shift.py"
       - "research/nra_event/benchmark_residual_drift_detection.py"
       - "tests/research/test_nra_event_residual_drift_detection.py"
+      - "research/nra_event/benchmark_utility_preserving_library.py"
+      - "tests/research/test_nra_event_utility_preserving_library.py"
       - ".github/workflows/nra-library-controls.yml"
   push:
     branches:
@@ -48,6 +50,8 @@ on:
       - "tests/research/test_nra_event_distribution_shift.py"
       - "research/nra_event/benchmark_residual_drift_detection.py"
       - "tests/research/test_nra_event_residual_drift_detection.py"
+      - "research/nra_event/benchmark_utility_preserving_library.py"
+      - "tests/research/test_nra_event_utility_preserving_library.py"
       - ".github/workflows/nra-library-controls.yml"
 
 jobs:
@@ -73,6 +77,7 @@ jobs:
           tests/research/test_nra_event_affine_discovery_benchmark.py
           tests/research/test_nra_event_distribution_shift.py
           tests/research/test_nra_event_residual_drift_detection.py
+          tests/research/test_nra_event_utility_preserving_library.py
       - name: Run bounded affine discovery held-out controls
         run: >-
           python -m research.nra_event.benchmark_affine_discovery
@@ -142,6 +147,22 @@ jobs:
         with:
           name: joint-program-library
           path: /tmp/joint-program-library.json
+          if-no-files-found: error
+      - name: Run utility-preserving held-out composition benchmark
+        run: >-
+          python -m research.nra_event.benchmark_utility_preserving_library
+          --seeds 20261217 20261218 20261219 20261220 20261221
+          20261222 20261223 20261224 20261225 20261226
+          20261227 20261228 20261229 20261230 20261231
+          20261232 20261233 20261234 20261235 20261236
+          20261237 20261238 20261239 20261240 20261241
+          20261242 20261243 20261244 20261245 20261246
+          --output /tmp/utility-preserving-library.json
+      - name: Upload utility-preserving benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: utility-preserving-library
+          path: /tmp/utility-preserving-library.json
           if-no-files-found: error
       - name: Run sparse-affine covariance-shift transfer benchmark
         run: >-
