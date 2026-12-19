@@ -149,7 +149,7 @@ def run_benchmark(
             "positive_holdout_success": positive,
             "positive_tasks": tasks_per_seed,
             "quartic_rejected": quartic_rejected,
-            "quartic_tasks": tasks_per_seed,
+            "quartic_tasks": tasks_per_seed,\n            "near_boundary_rejected": near_boundary_rejected,\n            "near_boundary_tasks": tasks_per_seed,\n            "ambiguous_abstained": ambiguous_abstained,\n            "ambiguous_tasks": tasks_per_seed,
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": tasks_per_seed,
             "composition_success": composition_success,
@@ -181,7 +181,7 @@ def run_benchmark(
         "negative_controls": {
             "quartic_rejected": quartic_rejected,
             "quartic_tasks": positive_total,
-            "quartic_false_acceptances": positive_total - quartic_rejected,
+            "quartic_false_acceptances": positive_total - quartic_rejected,\n            "near_boundary_rejected": near_boundary_rejected,\n            "near_boundary_tasks": positive_total,\n            "near_boundary_false_acceptances": positive_total - near_boundary_rejected,\n            "ambiguous_abstained": ambiguous_abstained,\n            "ambiguous_tasks": positive_total,\n            "ambiguous_non_abstentions": positive_total - ambiguous_abstained,
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": positive_total,
             "corrupted_false_acceptances": positive_total - corrupted_rejected,
