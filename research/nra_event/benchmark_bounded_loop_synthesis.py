@@ -68,8 +68,11 @@ def _evaluate(result, pairs: list[tuple[int, int]], max_steps: int) -> dict:
     if result.program is not None:
         for a, b in pairs:
             try:
-                correct += result.apply(a, b, max_steps=max_steps) == math.gcd(a, b)
-                wrong += result.apply(a, b, max_steps=max_steps) != math.gcd(a, b)
+                actual = result.apply(a, b, max_steps=max_steps)
+                if actual == math.gcd(a, b):
+                    correct += 1
+                else:
+                    wrong += 1
             except (ArithmeticError, RuntimeError, TypeError, ValueError):
                 exceptions += 1
     else:
