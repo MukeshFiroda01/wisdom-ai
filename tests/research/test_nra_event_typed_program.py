@@ -69,6 +69,19 @@ def test_boolean_or_short_circuits_true_left_operand() -> None:
     program = (If(expression, (Return(const(1)),), (Return(const(0)),)),)
     assert execute(program, {}) == 1
 
+
+def test_equality_rejects_mixed_boolean_and_integer_operands() -> None:
+    with pytest.raises(TypeError, match="same scalar type"):
+        execute((If(binary("eq", const(True), const(1)), (Return(const(1)),)),), {})
+
+    with pytest.raises(TypeError, match="same scalar type"):
+        execute((If(binary("ne", const(False), const(0)), (Return(const(1)),)),), {})
+
+
+def test_equality_accepts_same_typed_operands() -> None:
+    assert execute((If(binary("eq", const(True), const(True)), (Return(const(1)),), (Return(const(0)),)),), {}) == 1
+    assert execute((If(binary("ne", const(2), const(3)), (Return(const(1)),), (Return(const(0)),)),), {}) == 1
+
 def test_parallel_assignment_reads_old_values() -> None:
     program = (
         AssignMany(("a", "b"), (var("b"), var("a"))),
