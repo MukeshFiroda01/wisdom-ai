@@ -16,6 +16,8 @@ def test_polynomial_benchmark_rejects_out_of_class_and_corrupted_controls():
     assert result["negative_controls"]["quartic_false_acceptances"] == 0
     assert result["negative_controls"]["corrupted_rejected"] == 8
     assert result["negative_controls"]["corrupted_false_acceptances"] == 0
+    assert result["negative_controls"]["multi_noise_rejected"] == 8
+    assert result["negative_controls"]["multi_noise_false_acceptances"] == 0
     assert result["negative_controls"]["adversarial_rejected"] == 8
     assert result["negative_controls"]["adversarial_false_acceptances"] == 0
     for family in ("absolute_value", "modulo", "floor_quadratic"):
