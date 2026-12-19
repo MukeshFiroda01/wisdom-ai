@@ -29,6 +29,23 @@ def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -
     return [lower, upper]
 
 
+_T_975 = (0.0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042)
+
+
+def _seed_cluster_t_interval(successes_by_seed: list[int], trials_per_seed: int) -> list[float] | None:
+    """95% t interval over independent seed-level rates; unavailable with one seed."""
+    if trials_per_seed < 1 or any(not 0 <= value <= trials_per_seed for value in successes_by_seed):
+        raise ValueError("seed-level successes must be within the per-seed trial count")
+    if len(successes_by_seed) < 2:
+        return None
+    rates = [value / trials_per_seed for value in successes_by_seed]
+    mean = statistics.mean(rates)
+    standard_error = statistics.stdev(rates) / (len(rates) ** 0.5)
+    critical = _T_975[min(len(rates) - 1, 30)]
+    half_width = critical * standard_error
+    return [max(0.0, mean - half_width), min(1.0, mean + half_width)]
+
+
 def run_comparison(
     seeds: list[int], *, trials_per_seed: int = 20,
     observation_counts: tuple[int, ...] = (7, 9, 11),
@@ -49,10 +66,11 @@ def run_comparison(
     output = []
     for n in observation_counts:
         stats = {
-            "exhaustive": {"correct": 0, "abstentions": 0, "wrong": 0, "times": []},
-            "sampled": {"correct": 0, "abstentions": 0, "wrong": 0, "times": []},
+            "exhaustive": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": []},
+            "sampled": {"correct": 0, "abstentions": 0, "wrong": 0, "times": [], "seed_correct": []},
         }
         for seed_index, seed in enumerate(seeds):
+            seed_correct = {"exhaustive": 0, "sampled": 0}
             rng = random.Random((seed << 16) + n)
             for trial in range(trials_per_seed):
                 coefficients = [rng.randint(-3, 3) for _ in range(degree + 1)]
@@ -93,9 +111,12 @@ def run_comparison(
                     else:
                         if result.coefficients == expected:
                             stats[method]["correct"] += 1
+                            seed_correct[method] += 1
                         else:
                             stats[method]["wrong"] += 1
                     stats[method]["times"].append(time.perf_counter() - started)
+            for method in stats:
+                stats[method]["seed_correct"].append(seed_correct[method])
         total = len(seeds) * trials_per_seed
         row: dict[str, Any] = {"observations": n, "trials": total}
         for method, values in stats.items():
@@ -107,6 +128,9 @@ def run_comparison(
                 "wrong_acceptances": values["wrong"],
                 "recovery_rate": values["correct"] / total,
                 "recovery_rate_wilson_95_ci": _wilson_interval(values["correct"], total),
+                "recovery_rate_seed_cluster_t_95_ci": _seed_cluster_t_interval(
+                    values["seed_correct"], trials_per_seed
+                ),
                 "wrong_acceptance_rate": values["wrong"] / total,
                 "wrong_acceptance_rate_wilson_95_ci": _wilson_interval(values["wrong"], total),
                 "false_discovery_rate_among_acceptances": (
@@ -127,7 +151,7 @@ def run_comparison(
         "seeds": seeds,
         "trials_per_seed": trials_per_seed,
         "timing_order": "alternated per trial to reduce systematic order bias",
-        "confidence_intervals": "nominal 95% Wilson score intervals; they treat trials as independent and are not cluster-adjusted by seed",
+        "confidence_intervals": "Wilson intervals are trial-level and ignore seed clustering; additional 95% t intervals use independent seed-level recovery rates and are unavailable with fewer than two seeds",
         "results": output,
         "limitations": [
             "bounded univariate polynomial family only",
@@ -135,6 +159,7 @@ def run_comparison(
             "local Python wall time is not hardware-normalized",
             "alternating order does not replace warm-up or repeated-process benchmarking",
             "Wilson intervals do not account for dependence among trials sharing a seed",
+            "seed-cluster t intervals have few-cluster limitations and assume seeds are independent",
         ],
     }
 
