@@ -100,3 +100,21 @@ def test_benchmark_does_not_hide_unexpected_value_error_as_abstention(monkeypatc
 def test_seed_cluster_interval_rejects_invalid_counts(rates, trials):
     with pytest.raises(ValueError):
         _seed_cluster_t_interval(rates, trials)
+
+
+@pytest.mark.parametrize(
+    "successes,total,z",
+    [
+        (True, 10, 1.96),
+        (1.5, 10, 1.96),
+        (1, True, 1.96),
+        (1, 10, 0),
+        (1, 10, -1.96),
+        (1, 10, float("nan")),
+        (1, 10, float("inf")),
+        (1, 10, "1.96"),
+    ],
+)
+def test_wilson_interval_rejects_invalid_inputs(successes, total, z):
+    with pytest.raises(ValueError):
+        _wilson_interval(successes, total, z)
