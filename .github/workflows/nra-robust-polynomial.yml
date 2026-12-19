@@ -1,0 +1,46 @@
+name: NRA robust polynomial recovery benchmark
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/robust_polynomial_discovery.py"
+      - "research/nra_event/benchmark_robust_polynomial_discovery.py"
+      - "tests/research/test_nra_event_robust_polynomial_discovery.py"
+      - "tests/research/test_nra_event_robust_polynomial_benchmark.py"
+      - ".github/workflows/nra-robust-polynomial.yml"
+  push:
+    branches:
+      - "research/nra-library-generalization-controls"
+    paths:
+      - "research/nra_event/robust_polynomial_discovery.py"
+      - "research/nra_event/benchmark_robust_polynomial_discovery.py"
+      - "tests/research/test_nra_event_robust_polynomial_discovery.py"
+      - "tests/research/test_nra_event_robust_polynomial_benchmark.py"
+      - ".github/workflows/nra-robust-polynomial.yml"
+
+jobs:
+  robust-polynomial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run robust discovery and benchmark tests
+        run: |
+          python -m pip install pytest
+          python -m pytest -q \
+            tests/research/test_nra_event_robust_polynomial_discovery.py \
+            tests/research/test_nra_event_robust_polynomial_benchmark.py
+      - name: Run seeded outlier-recovery benchmark
+        run: >-
+          python -m research.nra_event.benchmark_robust_polynomial_discovery
+          --seeds 4101 4102 4103 4104 4105 4106 4107 4108 4109 4110
+          --trials-per-seed 20
+          --output /tmp/robust-polynomial-recovery.json
+      - name: Upload measured recovery and scaling results
+        uses: actions/upload-artifact@v4
+        with:
+          name: robust-polynomial-recovery
+          path: /tmp/robust-polynomial-recovery.json
+          if-no-files-found: error
