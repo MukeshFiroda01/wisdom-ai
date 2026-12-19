@@ -148,10 +148,13 @@ class TypedScalarSynthesisTests(unittest.TestCase):
             candidate_budget_per_search=10_000,
         )
         self.assertIsNotNone(result.program)
-        for a, b in ((84, 30), (101, 37), (0, 29), (391, 299), (17, 17)):
-            execution = execute_program(result.program, {"a": a, "b": b})
-            self.assertTrue(execution.terminated)
-            self.assertEqual(execution.value, math.gcd(a, b))
+        # Exhaustively validate a held-out positive/zero grid rather than
+        # relying on only a handful of hand-picked examples.
+        for a in range(21):
+            for b in range(21):
+                execution = execute_program(result.program, {"a": a, "b": b})
+                self.assertTrue(execution.terminated, (a, b))
+                self.assertEqual(execution.value, math.gcd(a, b), (a, b))
 
 
 if __name__ == "__main__":
