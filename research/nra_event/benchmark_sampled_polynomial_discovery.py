@@ -8,7 +8,10 @@ import statistics
 import time
 from typing import Any
 
-from research.nra_event.robust_polynomial_discovery import discover_robust_polynomial_primitive
+from research.nra_event.robust_polynomial_discovery import (
+    DiscoveryAbstentionError,
+    discover_robust_polynomial_primitive,
+)
 from research.nra_event.sampled_polynomial_discovery import discover_sampled_polynomial_primitive
 
 
@@ -107,7 +110,7 @@ def run_comparison(
                                 candidate_budget=candidate_budget,
                                 seed=(seed * 1_000_003 + trial * 97 + n),
                             )
-                    except ValueError:
+                    except DiscoveryAbstentionError:
                         stats[method]["abstentions"] += 1
                     else:
                         if result.coefficients == expected:
