@@ -93,6 +93,8 @@ def synthesize_single_loop_integer(
     """
     if not examples:
         raise ValueError("at least one training example is required")
+    if type(max_steps) is not int:
+        raise TypeError("max_steps must be an integer")
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
     if any(
