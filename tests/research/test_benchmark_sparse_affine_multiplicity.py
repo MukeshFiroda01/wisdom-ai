@@ -2,6 +2,7 @@ import numpy as np
 
 from research.nra_event.benchmark_sparse_affine_multiplicity import (
     _candidate_bics,
+    _identifiability_diagnostic,
     _seed_cluster_bootstrap_ratio,
     _make_task,
     _score_tasks,
@@ -110,3 +111,23 @@ def test_seed_cluster_bootstrap_rejects_invalid_cluster_counts():
         _seed_cluster_bootstrap_ratio([3, 0], [2, 2])
     with pytest.raises(ValueError):
         _seed_cluster_bootstrap_ratio([1, 0], [2, 2], resamples=99)
+
+
+
+def test_identifiability_diagnostic_is_descriptive_and_seed_clustered():
+    records = [
+        (11, [(0.0, (0, 1)), (5.0, (0,))], (0, 1), [0.01, 0.9, 0.02]),
+        (11, [(0.0, (0, 2)), (5.0, (0, 1))], (0, 1), [0.01, 0.9, 0.02]),
+        (12, [(0.0, (0, 1)), (5.0, (0,))], (0, 1), [0.02, 0.8, 0.01]),
+        (12, [(0.0, (0, 2)), (5.0, (0, 1))], (0, 1), [0.02, 0.8, 0.01]),
+    ]
+
+    result = _identifiability_diagnostic(records, threshold=2.0, seed=7)
+
+    assert result["correct"]["tasks"] == 2
+    assert result["wrong_accepted"]["tasks"] == 2
+    assert result["correct"]["mean_selected_minus_true_residual_fraction"] == 0.0
+    assert result["wrong_accepted"]["mean_selected_minus_true_residual_fraction"] < 0.0
+    assert result["wrong_accepted"]["seed_clusters_with_observations"] == 2
+    assert result["wrong_accepted"]["seed_cluster_bootstrap_95_for_mean_difference"] is not None
+    assert "not a calibrated classifier" in result["interpretation"]
