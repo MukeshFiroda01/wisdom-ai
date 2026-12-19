@@ -114,6 +114,18 @@ class TypedScalarSynthesisTests(unittest.TestCase):
                 return_variable="b",
             )
 
+    def test_loop_synthesis_rejects_transition_outside_inferred_guard(self):
+        from research.nra_event.typed_scalar_synthesis import synthesize_loop_program
+        result = synthesize_loop_program(
+            [({"x": 0}, True), ({"x": 1}, False), ({"x": 2}, False)],
+            [({"x": 1}, {"x": 0})],
+            return_variable="x",
+            max_condition_cost=1,
+            max_update_cost=1,
+            candidate_budget_per_search=100,
+        )
+        self.assertIsNone(result.program)
+
     def test_discovers_one_loop_program_from_guard_and_transition_demonstrations(self):
         import math
         from research.nra_event.typed_scalar_synthesis import (
