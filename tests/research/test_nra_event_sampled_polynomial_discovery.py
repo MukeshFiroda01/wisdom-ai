@@ -1,8 +1,11 @@
 import itertools
+import math
+import sys
 
 import pytest
 
 from research.nra_event.sampled_polynomial_discovery import (
+    _comb,
     _sample_unique_subsets,
     discover_sampled_polynomial_primitive,
 )
@@ -35,6 +38,15 @@ def test_sampled_subset_draws_are_unique_near_full_budget():
     assert len(set(sampled)) == len(sampled)
     assert set(sampled) <= expected
     assert list(_sample_unique_subsets(8, 4, len(expected) - 1, seed=7)) == sampled
+
+
+def test_sampled_subset_draws_work_when_combination_count_exceeds_sys_maxsize():
+    assert _comb(200, 100) > sys.maxsize
+    sampled = list(_sample_unique_subsets(200, 100, 64, seed=23))
+
+    assert len(sampled) == 64
+    assert len(set(sampled)) == 64
+    assert all(len(item) == 100 and len(set(item)) == 100 for item in sampled)
 
 
 def test_sampled_discovery_is_deterministic_for_fixed_seed():
