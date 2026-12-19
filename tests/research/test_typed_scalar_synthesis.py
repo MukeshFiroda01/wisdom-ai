@@ -104,5 +104,34 @@ class TypedScalarSynthesisTests(unittest.TestCase):
                 ({"z": 1}, {"y": 2}),
             ])
 
+
+    def test_discovers_one_loop_program_from_guard_and_transition_demonstrations(self):
+        import math
+        from research.nra_event.typed_scalar_synthesis import (
+            synthesize_loop_program, execute_program,
+        )
+        condition_examples = [
+            ({"a": a, "b": b}, a != 0)
+            for a, b in ((0, 7), (0, 0), (1, 9), (4, 7), (12, 5), (35, 64))
+        ]
+        transition_demonstrations = [
+            ({"a": a, "b": b}, {"a": b % a, "b": a})
+            for a, b in ((1, 9), (4, 7), (12, 5), (35, 64), (48, 18), (270, 192))
+        ]
+        result = synthesize_loop_program(
+            condition_examples,
+            transition_demonstrations,
+            return_variable="b",
+            max_condition_cost=1,
+            max_update_cost=3,
+            candidate_budget_per_search=10_000,
+        )
+        self.assertIsNotNone(result.program)
+        for a, b in ((84, 30), (101, 37), (0, 29), (391, 299), (17, 17)):
+            execution = execute_program(result.program, {"a": a, "b": b})
+            self.assertTrue(execution.terminated)
+            self.assertEqual(execution.value, math.gcd(a, b))
+
+
 if __name__ == "__main__":
     unittest.main()
