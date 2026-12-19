@@ -359,3 +359,41 @@ The run completed successfully after previously appearing stalled. The artifact 
 ### Current gate decision
 
 No threshold or scope changes. **G3 remains the sole passed gate, and only within its tested known-DSL scope. G1, G2, G4, G5, G6, and G7 remain not passed.**
+
+
+## December 19 update — full inspection of completed version-space artifact
+
+**Workflow:** [50532844869](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50532844869)  
+**Artifact:** ID `17328632025`, `nra-version-space-multiseed-compositions`; 10 seeds.
+
+### Active query policy: fewer oracle queries, no demonstrated end-to-end efficiency gain
+
+All four policies achieved 100% held-out exact task rate in the tested bounded DSL at depths 2–5. The active policy reduced mean oracle queries relative to fixed ordering:
+
+| Target depth | Active queries/task | Fixed queries/task | Active end-to-end wall ms/task | Fixed end-to-end wall ms/task |
+|---:|---:|---:|---:|---:|
+| 2 | 0.3033 | 0.3533 | 1.7297 | 1.7224 |
+| 3 | 0.2100 | 0.2467 | 1.8956 | 1.9027 |
+| 4 | 0.4250 | 0.5900 | 303.3767 | 305.1584 |
+| 5 | 0.4900 | 0.6850 | 398.9614 | 401.6306 |
+
+The query reductions are approximately 14.2%, 14.9%, 28.0%, and 28.5%, respectively. End-to-end wall-time differences are small (active is slightly slower at depth 2 and slightly faster at depths 3–5); the reported marginal confidence intervals overlap substantially. Behavior-uniform and MDL-behavior policies are slower than fixed ordering in these aggregates. This is evidence that query count is not a sufficient proxy for total cost. It does not establish a ≥10% end-to-end saving and does not pass G5.
+
+### Latest prefix-sharing timing supersedes earlier timing figures
+
+The same artifact's `prefix-sharing.json` uses identical uninstrumented operators for timing and separate instrumented passes for operation counts. Exact candidate equivalence held at all depths.
+
+| Depth | Paired relative wall-time saving | 95% CI | Peak allocation: baseline → prefix |
+|---:|---:|---:|---:|
+| 2 | −53.53% | −84.58% to −22.48% | 7.4 → 18.1 KB |
+| 3 | −13.51% | −19.01% to −8.00% | 51.0 → 166.5 KB |
+| 4 | −7.57% | −12.22% to −2.93% | 396.2 KB → 1.94 MB |
+| 5 | +9.02% | +1.95% to +16.08% | 651.5 KB → 12.63 MB |
+
+Negative saving means prefix reuse was slower. Therefore, the older positive depth-3/4/5 wall-time figures recorded above must not be used as the latest timing result; this later, uninstrumented comparison is the current evidence for this implementation. At depth 5, the point estimate is below G5's ≥10% saving requirement, the lower confidence bound is below 5%, and peak allocation is approximately 20.3× baseline. No gate pass.
+
+### Prefix-cache key representation
+
+The same artifact compares integer keys with tuple keys over ten seeds and five timing repeats. At depth 5, integer keys improved runtime by **17.95%** (95% CI **15.15%–20.76%**) and reduced peak Python allocation by **40.76%** (95% CI **37.17%–44.34%**). At depths 2–4, runtime did not improve reliably: depth 2 was 7.96% slower; depth 3's interval crossed zero; depth 4 was 1.48% slower with its interval just crossing zero. Depth-adaptive keys were slower at every tested depth. This is a narrow representation-level optimization, not full-system G5 evidence.
+
+**Decision:** retain integer cache keys only as a depth-5-specific candidate for further full-cost testing; do not adopt the depth-adaptive policy. Preserve the existing gate criteria. These synthetic bounded-DSL measurements do not establish general reasoning or cross-domain efficiency.
