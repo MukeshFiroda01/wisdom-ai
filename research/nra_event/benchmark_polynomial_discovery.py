@@ -41,6 +41,8 @@ def run_benchmark(
         near_boundary_rejected = 0
         ambiguous_abstained = 0
         corrupted_rejected = 0
+        non_polynomial_rejected = {"absolute_value": 0, "modulo": 0, "floor_quadratic": 0}
+        adversarial_rejected = 0
         composition_success = 0
         depth_counts = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
 
@@ -112,6 +114,37 @@ def run_benchmark(
                 )
             except ValueError:
                 ambiguous_abstained += 1
+            # Distinct non-polynomial null families. Use a fixed symmetric
+            # domain with enough points to expose local polynomial mimicry.
+            nonpoly_x = tuple(range(-6, 7))
+            nonpoly_functions = {
+                "absolute_value": abs,
+                "modulo": lambda value: value % 5,
+                "floor_quadratic": lambda value: (value * value) // 3,
+            }
+            for family, function in nonpoly_functions.items():
+                nonpoly_rows = tuple((value, function(value)) for value in nonpoly_x)
+                try:
+                    discover_polynomial_primitive(
+                        nonpoly_rows, max_degree=3, coefficient_bound=10_000
+                    )
+                except ValueError:
+                    non_polynomial_rejected[family] += 1
+
+            # Adversarial holdout corruption: the first four rows define a
+            # valid cubic candidate; later rows must expose the deliberate lie.
+            adversarial_x = (-3, -2, -1, 0, 1, 2)
+            adversarial_rows = [
+                (value, 2 * value**3 - value + 4) for value in adversarial_x
+            ]
+            adversarial_rows[-1] = (adversarial_rows[-1][0], adversarial_rows[-1][1] + 1)
+            try:
+                discover_polynomial_primitive(
+                    tuple(adversarial_rows), max_degree=3, coefficient_bound=100
+                )
+            except ValueError:
+                adversarial_rejected += 1
+
             corrupted = list(train)
             index = rng.randrange(len(corrupted))
             x, y = corrupted[index]
@@ -180,6 +213,10 @@ def run_benchmark(
             "ambiguous_tasks": tasks_per_seed,
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": tasks_per_seed,
+            "non_polynomial_rejected": non_polynomial_rejected,
+            "non_polynomial_tasks_per_family": tasks_per_seed,
+            "adversarial_rejected": adversarial_rejected,
+            "adversarial_tasks": tasks_per_seed,
             "composition_success": composition_success,
             "composition_tasks": tasks_per_seed,
             "composition_by_depth": depth_counts,
@@ -191,6 +228,11 @@ def run_benchmark(
     near_boundary_rejected = sum(row["near_boundary_rejected"] for row in per_seed)
     ambiguous_abstained = sum(row["ambiguous_abstained"] for row in per_seed)
     corrupted_rejected = sum(row["corrupted_rejected"] for row in per_seed)
+    non_polynomial_rejected = {
+        family: sum(row["non_polynomial_rejected"][family] for row in per_seed)
+        for family in ("absolute_value", "modulo", "floor_quadratic")
+    }
+    adversarial_rejected = sum(row["adversarial_rejected"] for row in per_seed)
     composition_success = sum(row["composition_success"] for row in per_seed)
     by_depth = {2: {"success": 0, "tasks": 0}, 3: {"success": 0, "tasks": 0}}
     for row in per_seed:
@@ -221,6 +263,25 @@ def run_benchmark(
             "corrupted_rejected": corrupted_rejected,
             "corrupted_tasks": positive_total,
             "corrupted_false_acceptances": positive_total - corrupted_rejected,
+            "non_polynomial": {
+                family: {
+                    "rejected": count,
+                    "tasks": positive_total,
+                    "false_acceptances": positive_total - count,
+                    "one_sided_95pct_false_acceptance_upper_bound": (
+                        1.0 - 0.05 ** (1.0 / positive_total)
+                        if count == positive_total else None
+                    ),
+                }
+                for family, count in non_polynomial_rejected.items()
+            },
+            "adversarial_rejected": adversarial_rejected,
+            "adversarial_tasks": positive_total,
+            "adversarial_false_acceptances": positive_total - adversarial_rejected,
+            "confidence_note": (
+                "Exact one-sided binomial upper bound is shown only for zero-failure "
+                "non-polynomial families; it applies to each sampled family, not broad FDR."
+            ),
         },
         "composition": {
             "success": composition_success,
