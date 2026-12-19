@@ -38,6 +38,28 @@ Missing for pass:
 3. Report exact correctness and false discoveries with uncertainty, including abstentions and coverage.
 4. Include strong conventional discovery baselines and negative controls for confounding, collinearity, noise, and grammar mismatch.
 
+#### New G1 experiment: paired BIC multiplicity sensitivity
+
+**Workflow:** [50522576030](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50522576030), attempt 2 (successful)  
+**Artifact:** `nra-sparse-affine-multiplicity-sensitivity`, ID `17323004473`  
+**Benchmark:** `research/nra_event/benchmark_sparse_affine_multiplicity.py`  
+**Seeds:** 10; 30 tasks per seed per condition; 2,700 tasks per true-support size.
+
+Three fixed ambiguity margins were evaluated on identical task instances: current ΔBIC=2; sensitivity margin 2 ln(37)=7.222; conservative sensitivity margin 2 ln(37/0.01)=16.432. The 37 candidate models are all supports of size 0, 1, or 2 over eight features. Conditions vary one/two true active features, 1/3/5 correlated distractors, and 0/2/4% independent variation. Noise SD=0.2; training n=180; correlation=0.9999.
+
+| True support size | Rule | Correct | Wrong accepted | Abstained | Coverage | FDR among accepted |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Current ΔBIC=2 | 1,268 | 197 | 1,235 | 54.26% | 13.45% |
+| 1 | 2 ln(37) | 0 | 5 | 2,695 | 0.19% | 100% (5 accepted) |
+| 1 | 2 ln(37/0.01) | 0 | 0 | 2,700 | 0% | Undefined (no accepted cases) |
+| 2 | Current ΔBIC=2 | 2,064 | 147 | 489 | 81.89% | 6.65% |
+| 2 | 2 ln(37) | 1,819 | 6 | 875 | 67.59% | 0.329% |
+| 2 | 2 ln(37/0.01) | 1,795 | 0 | 905 | 66.48% | 0% observed |
+
+**Decision:** the simple multiplicity-margin sensitivity substantially reduces wrong accepted supports for the two-active-feature conditions, with a moderate coverage reduction. It completely suppresses useful discovery in the one-active-feature conditions. The most conservative margin produces no accepted one-feature cases and therefore cannot be presented as zero-risk discovery. These are pooled descriptive rates over one synthetic generator; ten seed clusters and repeated task structures mean ordinary task-level Wilson intervals are optimistic. Neither adjusted margin is a formal FDR/FWER procedure. This benchmark does not pass G1, does not justify changing the learner's default threshold, and does not establish performance on independent task generators.
+
+The key next analysis is support-size-aware calibration on independently sourced task families, with a predeclared minimum coverage criterion and seed-cluster uncertainty. Do not choose a new threshold from this same held-out artifact.
+
 ### G2 — Generalization
 **Status: PARTIAL EVIDENCE; NOT PASSED.**
 
