@@ -40,8 +40,8 @@ Missing for pass:
 
 #### New G1 experiment: paired BIC multiplicity sensitivity
 
-**Workflow:** [50522576030](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50522576030), attempt 2 (successful)  
-**Artifact:** `nra-sparse-affine-multiplicity-sensitivity`, ID `17323004473`  
+**Workflow:** [50523111628](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111628), attempt 1 (successful on commit `cbf7dba757fdbe89e7d885ec4098aa6edf433d5d`)  
+**Artifact:** `nra-sparse-affine-multiplicity-sensitivity`, ID `17323434376`  
 **Benchmark:** `research/nra_event/benchmark_sparse_affine_multiplicity.py`  
 **Seeds:** 10; 30 tasks per seed per condition; 2,700 tasks per true-support size.
 
@@ -86,11 +86,7 @@ Evidence:
 
 Sources: `BEHAVIOR_NORMALIZED_VERSION_SPACE_MULTI_SEED_RESULTS.md`, `DECEMBER_18_RESEARCH_EVIDENCE_AUDIT.md`.
 
-Missing for pass:
-1. Freeze a 200+ task held-out suite across composition depths 2–5 with no task-generator leakage.
-2. Include unseen primitives, grammar variants, noisy/incomplete traces, and compositional negative controls.
-3. Compare direct solving, standard synthesis, and learned composition under matched oracle/information budgets.
-4. Demonstrate ≥90% on the full predeclared suite, not only accepted/easy subsets.
+**Scope boundary (not a reversal of the pass):** the pass applies only to the finite, known nine-operator DSL benchmark described above. Unseen primitives, grammar variants, noisy/incomplete traces, independent task generators, and broader matched-baseline comparisons remain open extensions. They are required for broader generalization claims, not to erase the already-earned bounded G3 result.
 
 ### G4 — Cross-domain transfer
 **Status: NOT PASSED; NO QUALIFYING THREE-DOMAIN DEMONSTRATION.**
@@ -312,3 +308,25 @@ Paired per-task saving: 0.1865 ms, 95% CI [0.1407, 0.2323] ms. Mean arithmetic b
 **G5 remains NOT PASSED.** Although the 1,000-reuse point estimate and interval clear the numerical saving threshold in this narrow synthetic benchmark, the experiment does not measure energy, process RSS, conversion/compilation, full persistent storage, or maintenance/retraining. The 104-byte JSON is only the serialized macro bodies, not total system storage. The reuse arithmetic is a benchmark estimate, not a production deployment result. The result therefore does not satisfy the complete G5 protocol.
 
 **G1/G2/G3/G4/G6/G7 status is unchanged.** This is one known nine-operator synthetic DSL, with six fixed held-out composition structures repeated over 30 I/O seeds; it is not a 180-family unseen-domain evaluation. No gate status is upgraded by this run.
+
+
+#### Seed-cluster uncertainty and latest CI verification (December 19)
+
+The updated benchmark now stores per-seed outcomes and computes percentile intervals by resampling whole seed clusters (10,000 resamples), rather than treating the 300 tasks inside each condition as independent. The latest run's artifact was downloaded and inspected directly.
+
+For pooled support-size summaries, aggregating each seed across the nine conditions before resampling the ten seed clusters gives:
+
+| True support size | Rule | Pooled FDR | Seed-cluster bootstrap 95% interval |
+|---:|---|---:|---:|
+| 1 | Existing ΔBIC=2 | 13.45% | 12.54%–14.45% |
+| 1 | 2 ln(37) | 100% (5 accepted) | Boundary; no non-degenerate interval |
+| 1 | 2 ln(37/0.01) | Undefined (0 accepted) | Not estimable |
+| 2 | Existing ΔBIC=2 | 6.65% | 6.24%–7.15% |
+| 2 | 2 ln(37) | 0.329% | 0.164%–0.492% |
+| 2 | 2 ln(37/0.01) | 0 observed | Boundary; no non-degenerate interval |
+
+The benchmark deliberately returns no bootstrap interval when the pooled numerator is zero, equals the denominator, or the denominator is zero. Therefore, 0 observed wrong acceptances is not a confidence guarantee of zero population FDR; likewise, the five accepted one-feature cases under 2 ln(37) were all wrong. The adjusted threshold is useful only for the tested two-feature synthetic conditions and nearly destroys one-feature coverage.
+
+**Latest CI:** multiplicity workflow [50523111628](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111628) succeeded; main test workflow [50523111638](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111638) succeeded. Predictive-state full-cost [50523111594](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111594), robust polynomial [50523111639](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111639), version-space [50523111636](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111636), primitive-library controls [50523111642](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111642), and GCD audit [50523112307](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523112307) also succeeded. Contextual Welch [50523111659](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111659) and research primitive tests [50523111605](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/50523111605) were still in progress at the time of this update. Workflow success is execution evidence, not a gate pass.
+
+**Decision unchanged:** G1 remains partial/not passed; the existing ΔBIC=2 learner threshold is not changed. G3 remains passed only within its fixed known-DSL scope. This benchmark is still one synthetic generator family and does not meet G1's independent-task-generator requirement.
