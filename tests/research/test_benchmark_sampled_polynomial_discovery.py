@@ -1,0 +1,50 @@
+import pytest
+
+from research.nra_event.benchmark_sampled_polynomial_discovery import (
+    _wilson_interval,
+    run_comparison,
+)
+
+
+def test_wilson_interval_contains_observed_rate_and_is_bounded():
+    interval = _wilson_interval(5, 10)
+
+    assert 0.0 <= interval[0] <= 0.5 <= interval[1] <= 1.0
+
+
+def test_wilson_interval_handles_zero_and_full_successes():
+    zero = _wilson_interval(0, 100)
+    full = _wilson_interval(100, 100)
+
+    assert zero[0] == 0.0
+    assert zero[1] < 0.05
+    assert full[0] > 0.95
+    assert full[1] == 1.0
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"observation_counts": ()},
+        {"observation_counts": (7, 7)},
+        {"observation_counts": (7, True)},
+        {"trials_per_seed": True},
+        {"candidate_budget": 0},
+    ],
+)
+def test_benchmark_rejects_invalid_parameters(kwargs):
+    with pytest.raises(ValueError):
+        run_comparison([1], **kwargs)
+
+
+def test_benchmark_reports_confidence_intervals_and_timing_order():
+    result = run_comparison(
+        [1], trials_per_seed=1, observation_counts=(7,),
+        degree=3, outlier_count=2, candidate_budget=64,
+    )
+
+    assert result["timing_order"].startswith("alternated")
+    row = result["results"][0]
+    for method in ("exhaustive", "sampled"):
+        assert len(row[method]["recovery_rate_wilson_95_ci"]) == 2
+        assert len(row[method]["wrong_acceptance_rate_wilson_95_ci"]) == 2
