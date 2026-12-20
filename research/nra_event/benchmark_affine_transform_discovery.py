@@ -20,6 +20,7 @@ def _wilson_upper_bound(successes: int, trials: int, z: float = 1.96) -> float |
         isinstance(successes, bool) or not isinstance(successes, int)
         or isinstance(trials, bool) or not isinstance(trials, int)
         or trials < 0 or successes < 0 or successes > trials
+        or isinstance(z, bool) or not isinstance(z, (int, float))
         or not isfinite(z) or z <= 0
     ):
         raise ValueError("successes, trials, and z must define a valid binomial interval")
@@ -39,8 +40,8 @@ def _wilson_upper_bound(successes: int, trials: int, z: float = 1.96) -> float |
 def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
     if isinstance(tasks, bool) or not isinstance(tasks, int) or tasks < 1:
         raise ValueError("tasks must be a positive integer")
-    if isinstance(modulus, bool) or not isinstance(modulus, int) or modulus < 2:
-        raise ValueError("modulus must be an integer of at least 2")
+    if isinstance(modulus, bool) or not isinstance(modulus, int) or modulus < 6:
+        raise ValueError("modulus must be an integer of at least 6 for a nonempty held-out split")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
     rng = random.Random(seed)
