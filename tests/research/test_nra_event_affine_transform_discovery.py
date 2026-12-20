@@ -103,3 +103,24 @@ def test_affine_benchmark_rejects_invalid_configuration():
     ):
         with pytest.raises(ValueError):
             run(**kwargs)
+
+
+
+def test_heldout_metric_includes_nonabstaining_incorrect_discoveries(monkeypatch):
+    import research.nra_event.benchmark_affine_transform_discovery as benchmark
+
+    monkeypatch.setattr(
+        benchmark,
+        "discover_generators",
+        lambda demonstrations, modulus: (
+            ModularAffine(0, 0, modulus),
+        ) if len(demonstrations) == 1 else (
+            ModularAffine(0, 0, modulus),
+            ModularAffine(0, 0, modulus),
+        ),
+    )
+    result = benchmark.run(tasks=3, modulus=7, seed=17)
+
+    assert result["recovered_generator_pairs"] == 0
+    assert result["heldout_state_and_word_tests"] > 0
+    assert result["heldout_exact_rate"] < 1.0
