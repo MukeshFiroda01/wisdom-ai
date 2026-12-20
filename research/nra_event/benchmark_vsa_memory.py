@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse
 import json
-from research.nra_event.vsa_memory import evaluate_retrieval_multiseed
+from research.nra_event.vsa_memory import (encode_bundled_memory, evaluate_retrieval_multiseed, compare_serialized_storage)
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -15,7 +15,19 @@ def main() -> None:
     results = [evaluate_retrieval_multiseed(dimension=d, record_count=k, trials=args.trials,
         noise_fraction=n, seeds=tuple(args.seeds))
         for d in args.dimensions for k in args.records for n in args.noise]
-    print(json.dumps(results, indent=2))
+    import numpy as np
+    storage = []
+    for seed in args.seeds:
+        for count in args.records:
+            if count > 32:
+                continue
+            rng = np.random.default_rng(seed)
+            roles = rng.choice(32, size=count, replace=False)
+            values = rng.integers(0, 64, size=count)
+            pairs = tuple((int(role), int(value)) for role, value in zip(roles, values))
+            memory = encode_bundled_memory(pairs, dimension=args.dimensions[0], seed=seed)
+            storage.append({"seed": seed, "records": count, **compare_serialized_storage(memory, pairs)})
+    print(json.dumps({"retrieval_sweep": results, "serialized_storage_comparison": storage}, indent=2))
 
 if __name__ == "__main__":
     main()

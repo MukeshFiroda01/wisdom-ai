@@ -55,3 +55,14 @@ def test_encoder_rejects_invalid_dimensions_and_malformed_pairs():
 def test_multiseed_rejects_non_integer_seeds():
     with pytest.raises(ValueError, match="integer"):
         evaluate_retrieval_multiseed(dimension=128, record_count=2, trials=1, seeds=(1, 2.5))  # type: ignore[arg-type]
+
+
+def test_storage_comparison_includes_complete_vsa_codebooks():
+    from research.nra_event.vsa_memory import compare_serialized_storage
+    pairs = ((0, 4), (1, 9), (2, 12))
+    memory = encode_bundled_memory(pairs, dimension=256, value_count=16, seed=7)
+    result = compare_serialized_storage(memory, pairs)
+    assert result["exact_dictionary_bytes"] > 0
+    assert result["vsa_full_payload_bytes"] > 0
+    assert result["includes_vsa_role_and_value_codebooks"] is True
+    assert result["vsa_to_dictionary_size_ratio"] == result["vsa_full_payload_bytes"] / result["exact_dictionary_bytes"]

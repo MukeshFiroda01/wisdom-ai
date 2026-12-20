@@ -12,8 +12,13 @@ A corruption fraction applies to the nonzero coordinates of the integer bundle. 
 ## Multi-seed reporting
 The benchmark runs five independent default seeds (23, 31, 47, 59, 71). It reports each seed's accuracy, mean, between-seed standard deviation, and an approximate 95% normal confidence interval over seed-level accuracies. This interval is descriptive, can be imprecise with few seeds, and is not a per-query binomial interval.
 
+## Storage comparison
+The benchmark compares pickle protocol 5 serialized sizes for an exact Python dictionary and the complete VSA payload (roles, values, bundle). Both VSA codebooks are included. The ratio is VSA bytes divided by exact-dictionary bytes; above 1 means VSA uses more serialized bytes in that case.
+
+This is persistent serialization size, not Python heap/RAM, construction cost, query latency, or energy.
+
 ## Limitations
-This is a small VSA/HDC baseline, not a new representation. It assumes role and value codebooks are available to the decoder. It does not include codebook construction cost, index overhead, exact dictionary memory, or hardware-specific energy. Reported payload is raw vector storage only; no total-memory win over symbolic dictionaries is claimed.
+This is a small VSA/HDC baseline, not a new representation. It assumes role and value codebooks are available to the decoder. No total-memory, speed, or energy advantage is assumed.
 
 ## Reproduction
 Run:

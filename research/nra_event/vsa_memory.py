@@ -1,6 +1,7 @@
 """Minimal vector-symbolic binding/bundling retrieval experiment."""
 from __future__ import annotations
 from dataclasses import dataclass
+import pickle
 import numpy as np
 from numpy.typing import NDArray
 VectorArray = NDArray[np.int8]
@@ -120,3 +121,28 @@ def evaluate_retrieval_multiseed(*, dimension: int, record_count: int, trials: i
         "approximate_95_percent_ci": [max(0.0, mean-half), min(1.0, mean+half)],
         "ci_method": "normal approximation across independent seed-level accuracies",
         "vector_payload_bytes_per_bundle": results[0]["vector_payload_bytes_per_bundle"]}
+
+
+def compare_serialized_storage(memory: BundledMemory, pairs: tuple[tuple[int, int], ...]) -> dict[str, object]:
+    """Compare complete VSA and exact-dictionary pickle payload sizes."""
+    if not isinstance(memory, BundledMemory):
+        raise ValueError("memory must be a BundledMemory")
+    if not isinstance(pairs, tuple) or not pairs:
+        raise ValueError("pairs must be a non-empty tuple")
+    if any(not isinstance(pair, tuple) or len(pair) != 2 for pair in pairs):
+        raise ValueError("each pair must be a (role, value) tuple")
+    if len({role for role, _ in pairs}) != len(pairs):
+        raise ValueError("dictionary keys must be unique")
+    if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for pair in pairs for i in pair):
+        raise ValueError("role and value indices must be non-negative integers")
+    exact_bytes = len(pickle.dumps(dict(pairs), protocol=5))
+    vsa_bytes = len(pickle.dumps((memory.roles, memory.values, memory.bundle), protocol=5))
+    return {
+        "serialization": "pickle protocol 5",
+        "exact_dictionary_bytes": exact_bytes,
+        "vsa_full_payload_bytes": vsa_bytes,
+        "vsa_to_dictionary_size_ratio": vsa_bytes / exact_bytes,
+        "includes_vsa_role_and_value_codebooks": True,
+        "includes_python_runtime_heap_overhead": False,
+        "includes_energy_or_query_latency": False,
+    }
