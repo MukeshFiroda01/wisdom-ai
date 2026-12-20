@@ -78,7 +78,7 @@ def test_wilson_upper_bound_rejects_invalid_binomial_inputs():
     for successes, trials in ((-1, 10), (11, 10), (1, -1), (True, 10), (0, True), (0.5, 10)):
         with pytest.raises(ValueError):
             _wilson_upper_bound(successes, trials)
-    for z in (0, -1, float("inf"), float("nan")):
+    for z in (0, -1, True, float("inf"), float("nan")):
         with pytest.raises(ValueError):
             _wilson_upper_bound(0, 10, z)
 
@@ -93,6 +93,10 @@ def test_affine_benchmark_rejects_invalid_configuration():
         {"tasks": True},
         {"tasks": 1.5},
         {"modulus": 1},
+        {"modulus": 2},
+        {"modulus": 3},
+        {"modulus": 4},
+        {"modulus": 5},
         {"modulus": 7.0},
         {"modulus": True},
         {"seed": True},
