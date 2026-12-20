@@ -1,3 +1,4 @@
+from research.nra_event.benchmark_affine_transform_discovery import _wilson_upper_bound
 from research.nra_event.affine_transform_discovery import (
     ModularAffine,
     apply_word,
@@ -48,3 +49,10 @@ def test_generator_discovery_and_unseen_word_generalization():
     word = (0, 1, 0, 0, 1, 0, 1, 1, 0)
     for state in range(n):
         assert apply_word(learned, word, state) == apply_word(generators, word, state)
+
+
+
+def test_negative_control_fdr_confidence_bound_exposes_underpowered_sample():
+    assert _wilson_upper_bound(0, 100) > 0.01
+    assert _wilson_upper_bound(0, 400) < 0.01
+    assert _wilson_upper_bound(0, 0) is None
