@@ -70,7 +70,12 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         discovery_seconds += perf_counter() - start
         if learned == hidden:
             recovered += 1
-            # Validate the learned generators on states excluded from fitting.
+
+        # Measure held-out prediction for every non-abstaining discovery,
+        # not only exact generator recoveries. Conditioning this metric on
+        # learned == hidden would make it tautologically perfect and hide
+        # incorrect but confidently returned models.
+        if learned is not None:
             for transform, model, demos in zip(hidden, learned, samples):
                 train_states = {x for x, _ in demos}
                 for state in set(range(modulus)) - train_states:
