@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
-from math import sqrt
+from math import isfinite, sqrt
 from time import perf_counter
 
 from research.nra_event.affine_transform_discovery import (
@@ -16,7 +16,14 @@ from research.nra_event.affine_transform_discovery import (
 
 def _wilson_upper_bound(successes: int, trials: int, z: float = 1.96) -> float | None:
     """Two-sided 95% Wilson upper endpoint for a binomial proportion."""
-    if trials <= 0:
+    if (
+        isinstance(successes, bool) or not isinstance(successes, int)
+        or isinstance(trials, bool) or not isinstance(trials, int)
+        or trials < 0 or successes < 0 or successes > trials
+        or not isfinite(z) or z <= 0
+    ):
+        raise ValueError("successes, trials, and z must define a valid binomial interval")
+    if trials == 0:
         return None
     proportion = successes / trials
     z2 = z * z
@@ -30,8 +37,12 @@ def _wilson_upper_bound(successes: int, trials: int, z: float = 1.96) -> float |
 
 
 def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
-    if tasks < 1:
-        raise ValueError("tasks must be positive")
+    if isinstance(tasks, bool) or not isinstance(tasks, int) or tasks < 1:
+        raise ValueError("tasks must be a positive integer")
+    if isinstance(modulus, bool) or not isinstance(modulus, int) or modulus < 2:
+        raise ValueError("modulus must be an integer of at least 2")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
     rng = random.Random(seed)
     recovered = 0
     heldout_exact = 0
