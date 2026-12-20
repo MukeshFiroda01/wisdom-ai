@@ -37,6 +37,15 @@ def test_composition_preserves_noncommutative_order():
         assert rs.apply(x) == rotation.apply(reflection.apply(x))
 
 
+def test_apply_word_rejects_non_integer_and_boolean_symbols():
+    import pytest
+
+    generators = (ModularAffine(1, 1, 7),)
+    for word in ((True,), (1.0,), ("0",), (-1,), (1,)):
+        with pytest.raises(ValueError):
+            apply_word(generators, word, 0)
+
+
 def test_generator_discovery_and_unseen_word_generalization():
     n = 19
     generators = (ModularAffine(3, 2, n), ModularAffine(18, 4, n))
