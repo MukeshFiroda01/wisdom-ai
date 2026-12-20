@@ -56,6 +56,7 @@ jobs:
           tests/research/test_nra_event_stateful_edsm.py
           tests/research/test_nra_event_stateful_sample_efficiency.py
           tests/research/test_nra_event_stateful_sample_efficiency_sweep.py
+          tests/research/test_nra_event_stateful_structural_robustness.py
           tests/research/test_nra_event_stateful_composition.py
           tests/research/test_nra_event_hybrid_primitives.py
           tests/research/test_nra_event_hidden_mode_reuse.py
@@ -67,6 +68,7 @@ jobs:
           tests/research/test_nra_event_contextual_validation.py
           tests/research/test_nra_event_contextual_validation_scaling.py
           tests/research/test_nra_event_contextual_mean_variance.py
+          tests/research/test_nra_event_contextual_mean_variance_multiseed.py
           tests/research/test_nra_event_contextual_robustness.py
           tests/research/test_nra_event_contextual_mean_verification.py
           tests/research/test_nra_event_variance_aware_validation.py
@@ -188,8 +190,6 @@ jobs:
         run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
       - name: Benchmark non-commutative compact transformation representations
         run: python -m research.nra_event.benchmark_noncommutative_transforms --moduli 5 11 23 --lengths 32 128 512 --repeats 5
-      - name: Benchmark sparse-observation predictive updates
-        run: python -m research.nra_event.benchmark_predictive_state_updates --tasks 12 --dimensions 8 --train-steps 160 --test-steps 500 --change-at 180
       - name: Benchmark black-box modular affine generator discovery
         run: python -m research.nra_event.benchmark_affine_transform_discovery --tasks 100 --modulus 31
       - name: Compare exhaustive, adaptive, and generator-table identity discovery
