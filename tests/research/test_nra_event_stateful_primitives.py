@@ -61,3 +61,50 @@ def test_apply_returns_none_for_malformed_event_sequences():
     assert machine is not None
     for events in (None, 7, "0", b"\\x00", (True,), (0.0,)):
         assert machine.apply(events) is None
+
+
+def _four_state_machine(events):
+    state = 0
+    outputs = []
+    for event in events:
+        state = (state + event + 1) % 4
+        outputs.append(state)
+    return outputs
+
+
+def test_stateful_discovery_is_trace_order_invariant_on_four_state_machine():
+    from itertools import product
+
+    traces = [
+        (events, _four_state_machine(events))
+        for events in product((0, 1), repeat=6)
+    ]
+    forward = discover_stateful_primitive(traces)
+    reverse = discover_stateful_primitive(list(reversed(traces)))
+
+    assert forward is not None
+    assert reverse is not None
+    assert forward.state_count == 4
+    assert reverse.state_count == 4
+    held_out = list(product((0, 1), repeat=9))
+    for events in held_out:
+        expected = tuple(_four_state_machine(events))
+        assert forward.apply(events) == expected
+        assert reverse.apply(events) == expected
+
+
+def test_stateful_discovery_handles_trace_order_with_empty_episodes():
+    from itertools import product
+
+    traces = [
+        (events, _cycle_three(events))
+        for events in product((0, 1), repeat=5)
+    ]
+    traces.extend([((), ()), ((), ())])
+    for ordered in (traces, list(reversed(traces))):
+        machine = discover_stateful_primitive(ordered)
+        assert machine is not None
+        assert machine.state_count == 3
+        assert machine.apply((1, 0, 1, 1, 0, 0, 1)) == tuple(
+            _cycle_three((1, 0, 1, 1, 0, 0, 1))
+        )
