@@ -51,6 +51,8 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
     rejected_non_affine = 0
     accepted_non_affine = 0
     false_accept_non_affine = 0
+    structured_control_accepted = 0
+    structured_control_false_accepts = 0
     discovery_seconds = 0.0
     sample_size = max(4, modulus * 3 // 4)
     if sample_size >= modulus:
@@ -107,6 +109,32 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             if any(model.apply(x) != y for x, y in heldout):
                 false_accept_non_affine += 1
 
+        # Adversarial structured controls: generate an affine rule, preserve
+        # it on the training subset, then perturb at least one held-out output.
+        # These are deliberately non-affine functions (not permutations) and
+        # measure conditional vulnerability when a false rule fits all demos.
+        control_rule = ModularAffine(
+            rng.randrange(modulus), rng.randrange(modulus), modulus
+        )
+        structured_mapping = [control_rule.apply(x) for x in range(modulus)]
+        structured_heldout = sorted(set(range(modulus)) - train_states)
+        for state in structured_heldout:
+            structured_mapping[state] = (
+                control_rule.apply(state) + rng.randrange(1, modulus)
+            ) % modulus
+        structured_train = [
+            (x, structured_mapping[x]) for x in sorted(train_states)
+        ]
+        structured_candidate = discover_generators([structured_train], modulus)
+        if structured_candidate is not None:
+            structured_control_accepted += 1
+            structured_model = structured_candidate[0]
+            if any(
+                structured_model.apply(x) != structured_mapping[x]
+                for x in structured_heldout
+            ):
+                structured_control_false_accepts += 1
+
     return {
         "tasks": tasks,
         "modulus": modulus,
@@ -130,6 +158,19 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         "negative_control_fdr_wilson_95_upper": _wilson_upper_bound(
             false_accept_non_affine, accepted_non_affine
         ),
+        "structured_control_definition": (
+            "Affine on every training state, with each held-out output "
+            "perturbed by a nonzero modular offset; non-bijective functions allowed."
+        ),
+        "structured_control_accepted_at_fit": structured_control_accepted,
+        "structured_control_false_accepts_on_heldout": structured_control_false_accepts,
+        "structured_control_conditional_false_discovery_rate": (
+            structured_control_false_accepts / structured_control_accepted
+            if structured_control_accepted else None
+        ),
+        "structured_control_conditional_fdr_wilson_95_upper": _wilson_upper_bound(
+            structured_control_false_accepts, structured_control_accepted
+        ),
         "negative_control_sample_size_warning": (
             "The 1% G1 false-discovery threshold is not statistically "
             "established unless the confidence upper bound is <= 0.01."
@@ -139,6 +180,8 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             "The affine hypothesis family and state modulus are supplied.",
             "Synthetic finite-state systems only; no noisy observations.",
             "Random permutations are split into fit and held-out states to expose overfitting.",
+            "Structured controls are adversarial conditional tests, not estimates of natural-world prevalence.",
+            "Structured controls allow non-bijective functions; they are distinct from permutation controls.",
             "No comparison with transformers or general-purpose neural models.",
         ],
     }
