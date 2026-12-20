@@ -51,8 +51,23 @@ def test_generator_discovery_and_unseen_word_generalization():
         assert apply_word(learned, word, state) == apply_word(generators, word, state)
 
 
-
 def test_negative_control_fdr_confidence_bound_exposes_underpowered_sample():
     assert _wilson_upper_bound(0, 100) > 0.01
     assert _wilson_upper_bound(0, 400) < 0.01
     assert _wilson_upper_bound(0, 0) is None
+
+
+def test_duplicate_source_state_is_rejected_even_when_target_matches():
+    assert discover_modular_affine([(1, 3), (1, 3), (2, 5)], 7) is None
+
+
+def test_malformed_and_non_integer_demonstrations_are_rejected():
+    assert discover_modular_affine([(0.0, 1), (1, 2)], 7) is None
+    assert discover_modular_affine([(False, 1), (1, 2)], 7) is None
+    assert discover_modular_affine([(0, 1, 2)], 7) is None
+    assert discover_modular_affine([None], 7) is None
+
+
+def test_invalid_modulus_is_rejected_without_raising():
+    for modulus in (True, 1, 0, -7, 7.0, "7"):
+        assert discover_modular_affine([(0, 1), (1, 2)], modulus) is None
