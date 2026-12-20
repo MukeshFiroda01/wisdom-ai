@@ -71,3 +71,31 @@ def test_malformed_and_non_integer_demonstrations_are_rejected():
 def test_invalid_modulus_is_rejected_without_raising():
     for modulus in (True, 1, 0, -7, 7.0, "7"):
         assert discover_modular_affine([(0, 1), (1, 2)], modulus) is None
+
+def test_wilson_upper_bound_rejects_invalid_binomial_inputs():
+    import pytest
+
+    for successes, trials in ((-1, 10), (11, 10), (1, -1), (True, 10), (0, True), (0.5, 10)):
+        with pytest.raises(ValueError):
+            _wilson_upper_bound(successes, trials)
+    for z in (0, -1, float("inf"), float("nan")):
+        with pytest.raises(ValueError):
+            _wilson_upper_bound(0, 10, z)
+
+
+def test_affine_benchmark_rejects_invalid_configuration():
+    import pytest
+
+    from research.nra_event.benchmark_affine_transform_discovery import run
+
+    for kwargs in (
+        {"tasks": 0},
+        {"tasks": True},
+        {"tasks": 1.5},
+        {"modulus": 1},
+        {"modulus": 7.0},
+        {"modulus": True},
+        {"seed": True},
+    ):
+        with pytest.raises(ValueError):
+            run(**kwargs)
