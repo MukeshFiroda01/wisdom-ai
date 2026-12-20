@@ -182,3 +182,32 @@ def test_three_way_structured_controls_measure_post_validation_audit_failures():
     assert result["validated_structured_control_false_acceptance_rate"] == 1.0
     assert result["validated_structured_control_conditional_fdr_wilson_95_upper"] == 1.0
     assert result["validated_structured_control_false_acceptance_wilson_95_upper"] == 1.0
+
+
+def test_modular_affine_rejects_invalid_construction_and_state():
+    import pytest
+
+    for args in ((1, 0, 0), (1, 0, True), (1.0, 0, 7), (1, False, 7)):
+        with pytest.raises(ValueError):
+            ModularAffine(*args)
+    model = ModularAffine(-2, 15, 7)
+    assert model == ModularAffine(5, 1, 7)
+    for state in (-1, 7, True, 1.0):
+        with pytest.raises(ValueError):
+            model.apply(state)
+
+
+def test_composition_and_word_application_reject_invalid_inputs():
+    import pytest
+
+    valid = ModularAffine(2, 1, 7)
+    with pytest.raises(ValueError):
+        compose_modular_affine(valid, "not a transform")
+    with pytest.raises(ValueError):
+        apply_word([], (), 0)
+    with pytest.raises(ValueError):
+        apply_word((valid, ModularAffine(1, 0, 11)), (), 0)
+    with pytest.raises(ValueError):
+        apply_word((valid,), None, 0)
+    with pytest.raises(ValueError):
+        apply_word((valid,), (), True)

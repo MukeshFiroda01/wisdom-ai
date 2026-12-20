@@ -17,7 +17,25 @@ class ModularAffine:
     offset: int
     modulus: int
 
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("multiplier", self.multiplier),
+            ("offset", self.offset),
+            ("modulus", self.modulus),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{name} must be an integer")
+        if self.modulus < 2:
+            raise ValueError("modulus must be at least 2")
+        object.__setattr__(self, "multiplier", self.multiplier % self.modulus)
+        object.__setattr__(self, "offset", self.offset % self.modulus)
+
     def apply(self, state: int) -> int:
+        if (
+            isinstance(state, bool) or not isinstance(state, int)
+            or not 0 <= state < self.modulus
+        ):
+            raise ValueError("state must be an integer within the modulus")
         return (self.multiplier * state + self.offset) % self.modulus
 
 
@@ -109,6 +127,8 @@ def compose_modular_affine(
     after: ModularAffine, before: ModularAffine
 ) -> ModularAffine:
     """Return after ∘ before; both transforms must use the same modulus."""
+    if not isinstance(after, ModularAffine) or not isinstance(before, ModularAffine):
+        raise ValueError("after and before must be ModularAffine instances")
     if after.modulus != before.modulus:
         raise ValueError("moduli must match")
     n = after.modulus
@@ -143,6 +163,22 @@ def apply_word(
     generators: Sequence[ModularAffine], word: Sequence[int], state: int
 ) -> int:
     """Apply generator indices from left to right to a state."""
+    if (
+        not isinstance(generators, Sequence)
+        or isinstance(generators, (str, bytes, bytearray))
+        or not generators
+        or any(not isinstance(generator, ModularAffine) for generator in generators)
+    ):
+        raise ValueError("generators must be a nonempty sequence of ModularAffine instances")
+    if len({generator.modulus for generator in generators}) != 1:
+        raise ValueError("all generators must use the same modulus")
+    if (
+        isinstance(state, bool) or not isinstance(state, int)
+        or not 0 <= state < generators[0].modulus
+    ):
+        raise ValueError("state must be an integer within the generator modulus")
+    if not isinstance(word, Sequence) or isinstance(word, (str, bytes, bytearray)):
+        raise ValueError("word must be a sequence of generator indices")
     current = state
     for symbol in word:
         if (
