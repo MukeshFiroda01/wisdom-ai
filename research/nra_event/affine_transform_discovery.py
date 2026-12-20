@@ -80,6 +80,8 @@ def discover_generators(
     modulus: int,
 ) -> tuple[ModularAffine, ...] | None:
     """Discover each generator independently; abstain if any is ambiguous."""
+    if not demonstrations:
+        return None
     models = []
     for samples in demonstrations:
         model = discover_modular_affine(samples, modulus)
