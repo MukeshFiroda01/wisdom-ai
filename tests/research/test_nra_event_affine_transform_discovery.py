@@ -146,8 +146,8 @@ def test_structured_negative_controls_expose_heldout_false_acceptance():
 
     result = run(tasks=5, modulus=11, seed=20261220)
 
-    assert result["structured_control_accepted_at_fit"] == 5
-    assert result["structured_control_false_accepts_on_heldout"] == 5
+    assert result["structured_control_accepted_at_fit"] == 20
+    assert result["structured_control_false_accepts_on_heldout"] == 20
     assert result["structured_control_conditional_false_discovery_rate"] == 1.0
 
 def test_generator_discovery_abstains_on_empty_generator_list():

@@ -118,15 +118,26 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         # it on the training subset, then perturb at least one held-out output.
         # These are deliberately non-affine functions (not permutations) and
         # measure conditional vulnerability when a false rule fits all demos.
-        control_rule = ModularAffine(
-            rng.randrange(modulus), rng.randrange(modulus), modulus
-        )
-        structured_heldout = sorted(set(range(modulus)) - train_states)
-        structured_train = [
-            (x, control_rule.apply(x)) for x in sorted(train_states)
-        ]
         for _control_index in range(4):
-            structured_mapping = [control_rule.apply(x) for x in range(modulus)]
+            # Each control gets its own independently sampled rule and split.
+            # Do not count repeated perturbations of one shared training fit as
+            # independent negative-control trials.
+            control_rule = ModularAffine(
+                rng.randrange(modulus), rng.randrange(modulus), modulus
+            )
+            control_train_states = set(
+                rng.sample(range(modulus), k=sample_size)
+            )
+            structured_heldout = sorted(
+                set(range(modulus)) - control_train_states
+            )
+            structured_train = [
+                (x, control_rule.apply(x))
+                for x in sorted(control_train_states)
+            ]
+            structured_mapping = [
+                control_rule.apply(x) for x in range(modulus)
+            ]
             for state in structured_heldout:
                 structured_mapping[state] = (
                     control_rule.apply(state) + rng.randrange(1, modulus)
@@ -215,7 +226,7 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             "The affine hypothesis family and state modulus are supplied.",
             "Synthetic finite-state systems only; no noisy observations.",
             "Random permutations are split into fit and held-out states to expose overfitting.",
-            "Structured controls are adversarial conditional tests, not estimates of natural-world prevalence.",
+            "Each structured-control attempt uses an independently sampled affine rule and training/holdout split; controls remain adversarial, not estimates of natural-world prevalence.",
             "Structured controls allow non-bijective functions; they are distinct from permutation controls.",
             "No comparison with transformers or general-purpose neural models.",
         ],
