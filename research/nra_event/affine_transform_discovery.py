@@ -27,18 +27,31 @@ def discover_modular_affine(
 ) -> ModularAffine | None:
     """Return a unique exact affine hypothesis, or abstain.
 
-    Inputs must be distinct valid states. Empty, malformed, inconsistent, or
-    underdetermined demonstrations return None rather than guessing.
+    Demonstrations must be integer pairs with distinct valid source states.
+    Empty, malformed, inconsistent, or underdetermined inputs return None.
     """
-    if modulus < 2 or not demonstrations:
+    if isinstance(modulus, bool) or not isinstance(modulus, int) or modulus < 2:
+        return None
+    if not demonstrations:
         return None
     seen: dict[int, int] = {}
-    for source, target in demonstrations:
-        if not (0 <= source < modulus and 0 <= target < modulus):
-            return None
-        if source in seen and seen[source] != target:
-            return None
-        seen[source] = target
+    try:
+        for pair in demonstrations:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                return None
+            source, target = pair
+            if (
+                isinstance(source, bool) or not isinstance(source, int)
+                or isinstance(target, bool) or not isinstance(target, int)
+            ):
+                return None
+            if not (0 <= source < modulus and 0 <= target < modulus):
+                return None
+            if source in seen:
+                return None
+            seen[source] = target
+    except (TypeError, ValueError):
+        return None
     candidates = [
         ModularAffine(a, b, modulus)
         for a in range(modulus)
