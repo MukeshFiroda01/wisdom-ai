@@ -51,6 +51,10 @@ def run(tasks: int = 12, dimensions: int = 8, train_steps: int = 160,
         observation_noise: float = 0.015, seed: int = 20261218) -> dict:
     if tasks < 1 or dimensions < 1 or train_steps < 10 or test_steps < 1:
         raise ValueError("tasks/dimensions/test_steps must be positive and training sufficiently long")
+    if isinstance(change_at, (bool, np.bool_)) or not isinstance(change_at, (int, np.integer)) or not 0 <= change_at <= test_steps:
+        raise ValueError("change_at must be an integer in [0, test_steps]")
+    if not np.isfinite(observation_noise) or observation_noise < 0:
+        raise ValueError("observation_noise must be finite and non-negative")
     thresholds = (0.05, 0.15, 0.35)
     observation_strides = (1, 5, 10, 25, 50)
     rows = []
