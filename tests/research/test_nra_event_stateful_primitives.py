@@ -47,3 +47,17 @@ def test_unknown_transition_is_not_guessed():
     machine = discover_stateful_primitive([((0,), (1,))])
     assert machine is not None
     assert machine.apply((1,)) is None
+
+
+def test_rejects_malformed_trace_containers_and_non_integer_symbols():
+    for examples in (None, 7, "trace", b"trace", [None], [((0,),)], [((0,), (0, 1))]):
+        assert discover_stateful_primitive(examples) is None
+    for events, outputs in (((True,), (0,)), ((0.0,), (0,)), ((0,), (False,)), ((0,), (1.0,))):
+        assert discover_stateful_primitive([(events, outputs)]) is None
+
+
+def test_apply_returns_none_for_malformed_event_sequences():
+    machine = discover_stateful_primitive([((0,), (1,))])
+    assert machine is not None
+    for events in (None, 7, "0", b"\\x00", (True,), (0.0,)):
+        assert machine.apply(events) is None

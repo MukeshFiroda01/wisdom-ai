@@ -7,11 +7,19 @@ undefined rather than being guessed.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 Trace = tuple[Sequence[int], Sequence[int]]
 Transition = tuple[int, int]
+
+
+def _integer_sequence(value: object) -> bool:
+    return (
+        isinstance(value, Sequence)
+        and not isinstance(value, (str, bytes, bytearray))
+        and all(isinstance(item, int) and not isinstance(item, bool) for item in value)
+    )
 
 
 @dataclass(frozen=True)
@@ -27,6 +35,10 @@ class StatefulPrimitive:
         return len(self.transitions)
 
     def apply(self, events: Sequence[int]) -> tuple[int, ...] | None:
+        if not _integer_sequence(events):
+            return None
+        if not 0 <= self.initial_state < len(self.transitions):
+            return None
         state = self.initial_state
         outputs: list[int] = []
         for event in events:
@@ -34,6 +46,8 @@ class StatefulPrimitive:
             if transition is None:
                 return None
             output, state = transition
+            if not 0 <= state < len(self.transitions):
+                return None
             outputs.append(output)
         return tuple(outputs)
 
@@ -100,12 +114,21 @@ def discover_stateful_primitive(
     State merging is greedy and data-driven; unseen transitions remain
     undefined and cause apply() to return None.
     """
-    if not examples:
+    if (
+        not isinstance(examples, Sequence)
+        or isinstance(examples, (str, bytes, bytearray))
+        or len(examples) == 0
+    ):
         return None
 
     edges: list[dict[int, Transition]] = [{}]
     trace_count = 0
-    for raw_events, raw_outputs in examples:
+    for example in examples:
+        if not isinstance(example, (tuple, list)) or len(example) != 2:
+            return None
+        raw_events, raw_outputs = example
+        if not _integer_sequence(raw_events) or not _integer_sequence(raw_outputs):
+            return None
         events, outputs = tuple(raw_events), tuple(raw_outputs)
         if len(events) != len(outputs):
             return None
