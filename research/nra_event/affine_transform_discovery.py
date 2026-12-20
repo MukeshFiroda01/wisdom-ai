@@ -32,7 +32,11 @@ def discover_modular_affine(
     """
     if isinstance(modulus, bool) or not isinstance(modulus, int) or modulus < 2:
         return None
-    if not demonstrations:
+    if (
+        not isinstance(demonstrations, Sequence)
+        or isinstance(demonstrations, (str, bytes, bytearray))
+        or len(demonstrations) == 0
+    ):
         return None
     seen: dict[int, int] = {}
     try:
@@ -80,7 +84,11 @@ def discover_generators(
     modulus: int,
 ) -> tuple[ModularAffine, ...] | None:
     """Discover each generator independently; abstain if any is ambiguous."""
-    if not demonstrations:
+    if (
+        not isinstance(demonstrations, Sequence)
+        or isinstance(demonstrations, (str, bytes, bytearray))
+        or len(demonstrations) == 0
+    ):
         return None
     models = []
     for samples in demonstrations:
