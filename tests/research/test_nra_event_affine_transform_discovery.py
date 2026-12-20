@@ -136,4 +136,3 @@ def test_structured_negative_controls_expose_heldout_false_acceptance():
 
 def test_generator_discovery_abstains_on_empty_generator_list():
     assert discover_generators([], 11) is None
-\n
