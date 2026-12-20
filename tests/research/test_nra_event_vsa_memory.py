@@ -1,33 +1,19 @@
 from __future__ import annotations
-
 import pytest
-
-from research.nra_event.vsa_memory import (
-    encode_bundled_memory,
-    evaluate_retrieval,
-    flip_bundle_bits,
-)
-
+from research.nra_event.vsa_memory import (encode_bundled_memory, evaluate_retrieval,
+    evaluate_retrieval_multiseed, flip_bundle_bits)
 
 def test_bundled_memory_recovers_small_clean_set():
-    memory = encode_bundled_memory(
-        ((0, 4), (1, 9), (2, 12)), dimension=4096, seed=4
-    )
+    memory = encode_bundled_memory(((0, 4), (1, 9), (2, 12)), dimension=4096, seed=4)
     assert [memory.retrieve(i) for i in range(3)] == [4, 9, 12]
 
-
 def test_retrieval_benchmark_is_reproducible_and_reports_payload():
-    first = evaluate_retrieval(
-        dimension=2048, record_count=4, trials=20, seed=13
-    )
-    second = evaluate_retrieval(
-        dimension=2048, record_count=4, trials=20, seed=13
-    )
+    first = evaluate_retrieval(dimension=2048, record_count=4, trials=20, seed=13)
+    second = evaluate_retrieval(dimension=2048, record_count=4, trials=20, seed=13)
     assert first == second
     assert first["queries"] == 80
     assert first["vector_payload_bytes_per_bundle"] > 0
     assert 0.0 <= first["retrieval_accuracy"] <= 1.0
-
 
 def test_invalid_duplicate_roles_and_noise_are_rejected():
     with pytest.raises(ValueError):
@@ -35,3 +21,18 @@ def test_invalid_duplicate_roles_and_noise_are_rejected():
     memory = encode_bundled_memory(((0, 1),), dimension=128)
     with pytest.raises(ValueError):
         flip_bundle_bits(memory, 1.5)
+
+def test_full_corruption_flips_every_nonzero_coordinate_only():
+    memory = encode_bundled_memory(((0, 1), (1, 2)), dimension=128, seed=8)
+    corrupted = flip_bundle_bits(memory, 1.0, seed=4)
+    nonzero = memory.bundle != 0
+    assert (corrupted.bundle[nonzero] == -memory.bundle[nonzero]).all()
+    assert (corrupted.bundle[~nonzero] == 0).all()
+
+def test_multiseed_summary_is_reproducible_and_has_bounded_interval():
+    kwargs = dict(dimension=512, record_count=3, trials=5, noise_fraction=0.01, seeds=(2, 5, 9))
+    result = evaluate_retrieval_multiseed(**kwargs)
+    lo, hi = result["approximate_95_percent_ci"]
+    assert result["seed_count"] == 3
+    assert lo <= result["mean_retrieval_accuracy"] <= hi
+    assert result == evaluate_retrieval_multiseed(**kwargs)

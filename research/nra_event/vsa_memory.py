@@ -1,27 +1,18 @@
-"""Minimal vector-symbolic binding/bundling retrieval experiment.
-
-This is a representation baseline, not a complete NRA memory system.
-"""
+"""Minimal vector-symbolic binding/bundling retrieval experiment."""
 from __future__ import annotations
-
 from dataclasses import dataclass
-
 import numpy as np
 from numpy.typing import NDArray
-
 VectorArray = NDArray[np.int8]
-
 
 @dataclass(frozen=True)
 class BundledMemory:
     roles: VectorArray
     values: VectorArray
     bundle: NDArray[np.int32]
-
     @property
     def payload_bytes(self) -> int:
         return int(self.roles.nbytes + self.values.nbytes + self.bundle.nbytes)
-
     def retrieve(self, role_index: int) -> int:
         if isinstance(role_index, bool) or not isinstance(role_index, int):
             raise ValueError("role_index must be an integer")
@@ -31,20 +22,13 @@ class BundledMemory:
         scores = self.values.astype(np.int32) @ unbound
         return int(np.argmax(scores))
 
-
 def _codebook(rng: np.random.Generator, count: int, dimension: int) -> VectorArray:
     if count < 1 or dimension < 16:
         raise ValueError("count must be positive and dimension at least 16")
     return rng.choice(np.array([-1, 1], dtype=np.int8), size=(count, dimension))
 
-
-def encode_bundled_memory(
-    pairs: tuple[tuple[int, int], ...],
-    *,
-    dimension: int = 2048,
-    value_count: int = 64,
-    seed: int = 17,
-) -> BundledMemory:
+def encode_bundled_memory(pairs: tuple[tuple[int, int], ...], *, dimension: int = 2048,
+                          value_count: int = 64, seed: int = 17) -> BundledMemory:
     if not pairs:
         raise ValueError("at least one role/value pair is required")
     if len({role for role, _ in pairs}) != len(pairs):
@@ -61,33 +45,28 @@ def encode_bundled_memory(
         bundle += roles[role].astype(np.int32) * values[value].astype(np.int32)
     return BundledMemory(roles, values, bundle)
 
-
-def flip_bundle_bits(
-    memory: BundledMemory, fraction: float, seed: int = 99
-) -> BundledMemory:
-    if not 0.0 <= fraction <= 1.0:
-        raise ValueError("fraction must be between zero and one")
+def flip_bundle_bits(memory: BundledMemory, fraction: float, seed: int = 99) -> BundledMemory:
+    """Flip a fraction of nonzero bundled coordinates; zeros have no sign to invert."""
+    if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
+        raise ValueError("fraction must be a finite number between zero and one")
+    if not np.isfinite(fraction) or not 0.0 <= fraction <= 1.0:
+        raise ValueError("fraction must be a finite number between zero and one")
     rng = np.random.default_rng(seed)
     bundle = memory.bundle.copy()
-    count = int(round(bundle.size * fraction))
+    eligible = np.flatnonzero(bundle)
+    count = int(round(eligible.size * fraction))
     if count:
-        indices = rng.choice(bundle.size, size=count, replace=False)
-        nonzero = bundle[indices] != 0
-        bundle[indices[nonzero]] *= -1
+        indices = rng.choice(eligible, size=count, replace=False)
+        bundle[indices] *= -1
     return BundledMemory(memory.roles, memory.values, bundle)
 
-
-def evaluate_retrieval(
-    *,
-    dimension: int,
-    record_count: int,
-    trials: int = 100,
-    noise_fraction: float = 0.0,
-    seed: int = 23,
-) -> dict[str, object]:
-    if trials < 1 or record_count < 1:
-        raise ValueError("trials and record_count must be positive")
-    if not 0.0 <= noise_fraction <= 1.0:
+def evaluate_retrieval(*, dimension: int, record_count: int, trials: int = 100,
+                       noise_fraction: float = 0.0, seed: int = 23) -> dict[str, object]:
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials < 1:
+        raise ValueError("trials must be a positive integer")
+    if isinstance(record_count, bool) or not isinstance(record_count, int) or record_count < 1:
+        raise ValueError("record_count must be a positive integer")
+    if not np.isfinite(noise_fraction) or not 0.0 <= noise_fraction <= 1.0:
         raise ValueError("noise_fraction must be between zero and one")
     rng = np.random.default_rng(seed)
     correct = 0
@@ -95,22 +74,31 @@ def evaluate_retrieval(
         roles = rng.choice(32, size=record_count, replace=False)
         values = rng.integers(0, 64, size=record_count)
         pairs = tuple((int(r), int(v)) for r, v in zip(roles, values))
-        memory = encode_bundled_memory(
-            pairs, dimension=dimension, value_count=64, seed=seed + trial
-        )
+        memory = encode_bundled_memory(pairs, dimension=dimension, value_count=64, seed=seed + trial)
         memory = flip_bundle_bits(memory, noise_fraction, seed + 1000 + trial)
-        lookup = dict(pairs)
-        for role, expected in lookup.items():
+        for role, expected in pairs:
             correct += memory.retrieve(role) == expected
     total = trials * record_count
-    # Recompute payload for the final trial; dimensions and codebook sizes are fixed.
-    return {
-        "dimension": dimension,
-        "records_per_bundle": record_count,
-        "trials": trials,
-        "queries": total,
-        "noise_fraction": noise_fraction,
-        "retrieval_accuracy": correct / total,
-        "vector_payload_bytes_per_bundle": memory.payload_bytes,
-        "baseline": "No exact-dictionary comparison is claimed; only vector retrieval is measured.",
-    }
+    return {"dimension": dimension, "records_per_bundle": record_count, "trials": trials,
+            "queries": total, "noise_fraction": noise_fraction, "retrieval_accuracy": correct / total,
+            "vector_payload_bytes_per_bundle": memory.payload_bytes,
+            "baseline": "No exact-dictionary comparison is claimed; only vector retrieval is measured."}
+
+def evaluate_retrieval_multiseed(*, dimension: int, record_count: int, trials: int = 100,
+        noise_fraction: float = 0.0, seeds: tuple[int, ...] = (23, 31, 47, 59, 71)) -> dict[str, object]:
+    """Aggregate independent seeds; CI is a normal-approximation interval over seed accuracies."""
+    if len(seeds) < 2 or len(set(seeds)) != len(seeds):
+        raise ValueError("at least two distinct seeds are required")
+    results = [evaluate_retrieval(dimension=dimension, record_count=record_count,
+        trials=trials, noise_fraction=noise_fraction, seed=seed) for seed in seeds]
+    accuracies = np.asarray([float(r["retrieval_accuracy"]) for r in results], dtype=np.float64)
+    mean = float(np.mean(accuracies))
+    sd = float(np.std(accuracies, ddof=1))
+    half = 1.96 * sd / np.sqrt(len(accuracies))
+    return {"dimension": dimension, "records_per_bundle": record_count, "trials_per_seed": trials,
+        "seed_count": len(seeds), "seeds": list(seeds), "noise_fraction": noise_fraction,
+        "seed_results": results, "mean_retrieval_accuracy": mean,
+        "between_seed_standard_deviation": sd,
+        "approximate_95_percent_ci": [max(0.0, mean-half), min(1.0, mean+half)],
+        "ci_method": "normal approximation across independent seed-level accuracies",
+        "vector_payload_bytes_per_bundle": results[0]["vector_payload_bytes_per_bundle"]}

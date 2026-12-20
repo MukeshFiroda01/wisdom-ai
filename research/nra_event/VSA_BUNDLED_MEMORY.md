@@ -1,49 +1,21 @@
 # Vector-symbolic bundled memory experiment
 
 ## Question
-
-How does associative retrieval accuracy change as more role/value records are
-bundled into a single bipolar hypervector, and how robust is retrieval to
-corruption of the bundled representation?
+How does associative retrieval accuracy change as more role/value records are bundled into one bipolar hypervector, and how robust is retrieval to corruption?
 
 ## Representation
+Each role and value is a bipolar vector in {-1,+1}^d. Binding uses elementwise multiplication, bundling uses integer addition, and retrieval unbinds with the role vector before choosing the maximum dot-product value codebook match.
 
-Each role and value is a bipolar vector in ({-1,+1}^d). Binding uses
-elementwise multiplication:
+## Corruption definition
+A corruption fraction applies to the nonzero coordinates of the integer bundle. Zero coordinates have no sign to invert and are excluded from the denominator. The number flipped is the nearest integer to the requested fraction times the number of nonzero coordinates.
 
-[
-b_i=r_iodot v_i
-]
-
-Bundling uses integer addition:
-
-[
-B=sum_{i=1}^{k}b_i
-]
-
-To retrieve a value for role (r_j), unbind with the same role vector and
-choose the codebook value with maximum dot-product similarity:
-
-[
-hat v_j=argmax_{vin V}
-v^	op(Bodot r_j)
-]
-
-The experiment sweeps vector dimension, bundle cardinality, and corruption
-fraction. It reports exact retrieval accuracy and the payload of role,
-value, and bundle vectors.
+## Multi-seed reporting
+The benchmark runs five independent default seeds (23, 31, 47, 59, 71). It reports each seed's accuracy, mean, between-seed standard deviation, and an approximate 95% normal confidence interval over seed-level accuracies. This interval is descriptive, can be imprecise with few seeds, and is not a per-query binomial interval.
 
 ## Limitations
-
-This is a small VSA/HDC baseline, not a new representation. It assumes the
-role and value codebooks are available to the decoder. It does not include
-codebook construction cost, index overhead, exact dictionary memory, or
-hardware-specific energy. The reported payload is raw vector storage only.
-Do not interpret it as a fair total-memory win over symbolic dictionaries.
+This is a small VSA/HDC baseline, not a new representation. It assumes role and value codebooks are available to the decoder. It does not include codebook construction cost, index overhead, exact dictionary memory, or hardware-specific energy. Reported payload is raw vector storage only; no total-memory win over symbolic dictionaries is claimed.
 
 ## Reproduction
-
-```bash
+Run:
 python -m pytest -q tests/research/test_nra_event_vsa_memory.py
-python -m research.nra_event.benchmark_vsa_memory --dimensions 512 1024 2048 --records 2 4 8 --noise 0 0.01 0.05
-```
+python -m research.nra_event.benchmark_vsa_memory --dimensions 512 1024 2048 --records 2 4 8 --noise 0 0.01 0.05 --seeds 23 31 47 59 71
