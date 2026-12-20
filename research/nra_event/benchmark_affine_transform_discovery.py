@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+from math import sqrt
 from time import perf_counter
 
 from research.nra_event.affine_transform_discovery import (
@@ -13,7 +14,24 @@ from research.nra_event.affine_transform_discovery import (
 )
 
 
+def _wilson_upper_bound(successes: int, trials: int, z: float = 1.96) -> float | None:
+    """Two-sided 95% Wilson upper endpoint for a binomial proportion."""
+    if trials <= 0:
+        return None
+    proportion = successes / trials
+    z2 = z * z
+    denominator = 1.0 + z2 / trials
+    center = proportion + z2 / (2.0 * trials)
+    radius = z * sqrt(
+        proportion * (1.0 - proportion) / trials
+        + z2 / (4.0 * trials * trials)
+    )
+    return min(1.0, (center + radius) / denominator)
+
+
 def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
+    if tasks < 1:
+        raise ValueError("tasks must be positive")
     rng = random.Random(seed)
     recovered = 0
     heldout_exact = 0
@@ -86,6 +104,19 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         "random_permutation_controls_accepted_at_fit": accepted_non_affine,
         "accepted_random_permutations_failing_heldout_validation": false_accept_non_affine,
         "random_permutation_control_tasks": tasks,
+        "negative_control_false_discovery_rate": (
+            false_accept_non_affine / accepted_non_affine
+            if accepted_non_affine else None
+        ),
+        "negative_control_false_discoveries": false_accept_non_affine,
+        "negative_control_accepted_discoveries": accepted_non_affine,
+        "negative_control_fdr_wilson_95_upper": _wilson_upper_bound(
+            false_accept_non_affine, accepted_non_affine
+        ),
+        "negative_control_sample_size_warning": (
+            "The 1% G1 false-discovery threshold is not statistically "
+            "established unless the confidence upper bound is <= 0.01."
+        ),
         "discovery_seconds_total": discovery_seconds,
         "limitations": [
             "The affine hypothesis family and state modulus are supplied.",
