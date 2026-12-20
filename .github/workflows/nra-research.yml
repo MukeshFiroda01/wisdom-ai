@@ -77,6 +77,7 @@ jobs:
           tests/research/test_nra_event_noncommutative_transforms.py
           tests/research/test_nra_event_affine_transform_discovery.py
           tests/research/test_nra_event_transformation_identity_discovery.py
+          tests/research/test_nra_event_vsa_memory.py
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
