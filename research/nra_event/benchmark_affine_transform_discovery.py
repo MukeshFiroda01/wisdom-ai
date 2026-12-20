@@ -199,8 +199,12 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         "validated_structured_control_false_acceptance_rate": (
             validated_structured_control_false_accepts / structured_control_attempts
         ),
-        "validated_structured_control_fdr_wilson_95_upper": _wilson_upper_bound(
+        "validated_structured_control_false_acceptance_wilson_95_upper": _wilson_upper_bound(
             validated_structured_control_false_accepts, structured_control_attempts
+        ),
+        "validated_structured_control_conditional_fdr_wilson_95_upper": _wilson_upper_bound(
+            validated_structured_control_false_accepts,
+            validated_structured_control_accepted,
         ),
         "negative_control_sample_size_warning": (
             "The 1% G1 false-discovery threshold is not statistically "

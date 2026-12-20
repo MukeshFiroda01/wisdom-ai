@@ -175,4 +175,5 @@ def test_validated_structured_controls_are_rejected_with_g1_sample_size():
     assert result["validated_structured_control_attempts"] == 400
     assert result["validated_structured_control_accepted"] == 0
     assert result["validated_structured_control_false_accepts"] == 0
-    assert result["validated_structured_control_fdr_wilson_95_upper"] <= 0.01
+    assert result["validated_structured_control_false_acceptance_wilson_95_upper"] <= 0.01
+    assert result["validated_structured_control_conditional_fdr_wilson_95_upper"] is None
