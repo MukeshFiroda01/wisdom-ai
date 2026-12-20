@@ -124,3 +124,13 @@ def test_heldout_metric_includes_nonabstaining_incorrect_discoveries(monkeypatch
     assert result["recovered_generator_pairs"] == 0
     assert result["heldout_state_and_word_tests"] > 0
     assert result["heldout_exact_rate"] < 1.0
+
+def test_structured_negative_controls_expose_heldout_false_acceptance():
+    from research.nra_event.benchmark_affine_transform_discovery import run
+
+    result = run(tasks=5, modulus=11, seed=20261220)
+
+    assert result["structured_control_accepted_at_fit"] == 5
+    assert result["structured_control_false_accepts_on_heldout"] == 5
+    assert result["structured_control_conditional_false_discovery_rate"] == 1.0
+
