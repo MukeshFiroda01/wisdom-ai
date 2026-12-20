@@ -151,3 +151,21 @@ def test_sparse_observation_ignores_unscheduled_nonfinite_rows():
         predictive_updates_with_sparse_observations(
             np.zeros((4, 1)), np.zeros(1), transition, observations, 0.1, 2
         )
+
+
+@pytest.mark.parametrize("change_at", [-1, 31, 1.5, True])
+def test_predictive_benchmark_rejects_invalid_change_point(change_at):
+    with pytest.raises(ValueError):
+        run_predictive_benchmark(
+            tasks=1, dimensions=1, train_steps=20, test_steps=30,
+            change_at=change_at, observation_noise=0.0, seed=19,
+        )
+
+
+@pytest.mark.parametrize("observation_noise", [-0.1, float("nan"), float("inf")])
+def test_predictive_benchmark_rejects_invalid_observation_noise(observation_noise):
+    with pytest.raises(ValueError):
+        run_predictive_benchmark(
+            tasks=1, dimensions=1, train_steps=20, test_steps=30,
+            change_at=10, observation_noise=observation_noise, seed=19,
+        )
