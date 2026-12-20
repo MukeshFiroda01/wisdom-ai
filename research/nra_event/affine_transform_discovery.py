@@ -65,6 +65,46 @@ def discover_modular_affine(
     return candidates[0] if len(candidates) == 1 else None
 
 
+
+def discover_validated_modular_affine(
+    demonstrations: Sequence[tuple[int, int]],
+    validation: Sequence[tuple[int, int]],
+    modulus: int,
+) -> ModularAffine | None:
+    """Return a unique affine fit only when disjoint holdout pairs confirm it.
+
+    Validation source states must be nonempty, valid, unique, and disjoint
+    from training source states. A failed or malformed holdout causes abstention.
+    """
+    model = discover_modular_affine(demonstrations, modulus)
+    if model is None:
+        return None
+    if (
+        not isinstance(validation, Sequence)
+        or isinstance(validation, (str, bytes, bytearray))
+        or len(validation) == 0
+    ):
+        return None
+    training_states = {source for source, _ in demonstrations}
+    validation_states: set[int] = set()
+    for pair in validation:
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+            return None
+        source, target = pair
+        if (
+            isinstance(source, bool) or not isinstance(source, int)
+            or isinstance(target, bool) or not isinstance(target, int)
+            or not 0 <= source < modulus
+            or not 0 <= target < modulus
+            or source in training_states
+            or source in validation_states
+        ):
+            return None
+        validation_states.add(source)
+        if model.apply(source) != target:
+            return None
+    return model
+
 def compose_modular_affine(
     after: ModularAffine, before: ModularAffine
 ) -> ModularAffine:

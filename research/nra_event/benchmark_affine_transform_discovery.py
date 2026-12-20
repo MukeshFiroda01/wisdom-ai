@@ -11,6 +11,8 @@ from research.nra_event.affine_transform_discovery import (
     ModularAffine,
     apply_word,
     discover_generators,
+    discover_modular_affine,
+    discover_validated_modular_affine,
 )
 
 
@@ -53,6 +55,9 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
     false_accept_non_affine = 0
     structured_control_accepted = 0
     structured_control_false_accepts = 0
+    validated_structured_control_accepted = 0
+    validated_structured_control_false_accepts = 0
+    structured_control_attempts = tasks * 4
     discovery_seconds = 0.0
     sample_size = max(4, modulus * 3 // 4)
     if sample_size >= modulus:
@@ -116,24 +121,41 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         control_rule = ModularAffine(
             rng.randrange(modulus), rng.randrange(modulus), modulus
         )
-        structured_mapping = [control_rule.apply(x) for x in range(modulus)]
         structured_heldout = sorted(set(range(modulus)) - train_states)
-        for state in structured_heldout:
-            structured_mapping[state] = (
-                control_rule.apply(state) + rng.randrange(1, modulus)
-            ) % modulus
         structured_train = [
-            (x, structured_mapping[x]) for x in sorted(train_states)
+            (x, control_rule.apply(x)) for x in sorted(train_states)
         ]
-        structured_candidate = discover_generators([structured_train], modulus)
-        if structured_candidate is not None:
-            structured_control_accepted += 1
-            structured_model = structured_candidate[0]
-            if any(
-                structured_model.apply(x) != structured_mapping[x]
-                for x in structured_heldout
-            ):
-                structured_control_false_accepts += 1
+        for _control_index in range(4):
+            structured_mapping = [control_rule.apply(x) for x in range(modulus)]
+            for state in structured_heldout:
+                structured_mapping[state] = (
+                    control_rule.apply(state) + rng.randrange(1, modulus)
+                ) % modulus
+            structured_validation = [
+                (x, structured_mapping[x]) for x in structured_heldout
+            ]
+            # Keep the fit-only result visible as a diagnostic: it should
+            # accept the training-consistent control and fail its holdout.
+            structured_candidate = discover_modular_affine(
+                structured_train, modulus
+            )
+            if structured_candidate is not None:
+                structured_control_accepted += 1
+                if any(
+                    structured_candidate.apply(x) != structured_mapping[x]
+                    for x in structured_heldout
+                ):
+                    structured_control_false_accepts += 1
+            validated_candidate = discover_validated_modular_affine(
+                structured_train, structured_validation, modulus
+            )
+            if validated_candidate is not None:
+                validated_structured_control_accepted += 1
+                if any(
+                    validated_candidate.apply(x) != structured_mapping[x]
+                    for x in structured_heldout
+                ):
+                    validated_structured_control_false_accepts += 1
 
     return {
         "tasks": tasks,
@@ -170,6 +192,15 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         ),
         "structured_control_conditional_fdr_wilson_95_upper": _wilson_upper_bound(
             structured_control_false_accepts, structured_control_accepted
+        ),
+        "validated_structured_control_attempts": structured_control_attempts,
+        "validated_structured_control_accepted": validated_structured_control_accepted,
+        "validated_structured_control_false_accepts": validated_structured_control_false_accepts,
+        "validated_structured_control_false_acceptance_rate": (
+            validated_structured_control_false_accepts / structured_control_attempts
+        ),
+        "validated_structured_control_fdr_wilson_95_upper": _wilson_upper_bound(
+            validated_structured_control_false_accepts, structured_control_attempts
         ),
         "negative_control_sample_size_warning": (
             "The 1% G1 false-discovery threshold is not statistically "

@@ -5,6 +5,7 @@ from research.nra_event.affine_transform_discovery import (
     compose_modular_affine,
     discover_generators,
     discover_modular_affine,
+    discover_validated_modular_affine,
 )
 
 
@@ -151,3 +152,27 @@ def test_structured_negative_controls_expose_heldout_false_acceptance():
 
 def test_generator_discovery_abstains_on_empty_generator_list():
     assert discover_generators([], 11) is None
+
+
+def test_validated_discovery_requires_disjoint_independent_holdout():
+    n = 11
+    expected = ModularAffine(3, 4, n)
+    training = [(x, expected.apply(x)) for x in (0, 1, 2, 3, 4, 5, 6, 7)]
+    validation = [(x, expected.apply(x)) for x in (8, 9, 10)]
+    assert discover_validated_modular_affine(training, validation, n) == expected
+    corrupted = [(8, (expected.apply(8) + 1) % n), *validation[1:]]
+    assert discover_validated_modular_affine(training, corrupted, n) is None
+    assert discover_validated_modular_affine(training, [(7, expected.apply(7))], n) is None
+    assert discover_validated_modular_affine(training, [], n) is None
+
+
+def test_validated_structured_controls_are_rejected_with_g1_sample_size():
+    from research.nra_event.benchmark_affine_transform_discovery import run
+
+    result = run(tasks=100, modulus=31, seed=20261221)
+    assert result["structured_control_accepted_at_fit"] == 400
+    assert result["structured_control_false_accepts_on_heldout"] == 400
+    assert result["validated_structured_control_attempts"] == 400
+    assert result["validated_structured_control_accepted"] == 0
+    assert result["validated_structured_control_false_accepts"] == 0
+    assert result["validated_structured_control_fdr_wilson_95_upper"] <= 0.01
