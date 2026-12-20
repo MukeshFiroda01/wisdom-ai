@@ -23,14 +23,24 @@ class BundledMemory:
         return int(np.argmax(scores))
 
 def _codebook(rng: np.random.Generator, count: int, dimension: int) -> VectorArray:
-    if count < 1 or dimension < 16:
-        raise ValueError("count must be positive and dimension at least 16")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError("count must be a positive integer")
+    if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension < 16:
+        raise ValueError("dimension must be an integer of at least 16")
     return rng.choice(np.array([-1, 1], dtype=np.int8), size=(count, dimension))
 
 def encode_bundled_memory(pairs: tuple[tuple[int, int], ...], *, dimension: int = 2048,
                           value_count: int = 64, seed: int = 17) -> BundledMemory:
-    if not pairs:
-        raise ValueError("at least one role/value pair is required")
+    if not isinstance(pairs, tuple) or not pairs:
+        raise ValueError("pairs must be a non-empty tuple")
+    if isinstance(value_count, bool) or not isinstance(value_count, int) or value_count < 1:
+        raise ValueError("value_count must be a positive integer")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    if any(not isinstance(pair, tuple) or len(pair) != 2 for pair in pairs):
+        raise ValueError("each pair must be a (role, value) tuple")
+    if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension < 16:
+        raise ValueError("dimension must be an integer of at least 16")
     if len({role for role, _ in pairs}) != len(pairs):
         raise ValueError("roles must be unique within one bundle")
     if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for pair in pairs for i in pair):
@@ -66,8 +76,12 @@ def evaluate_retrieval(*, dimension: int, record_count: int, trials: int = 100,
         raise ValueError("trials must be a positive integer")
     if isinstance(record_count, bool) or not isinstance(record_count, int) or record_count < 1:
         raise ValueError("record_count must be a positive integer")
-    if not np.isfinite(noise_fraction) or not 0.0 <= noise_fraction <= 1.0:
-        raise ValueError("noise_fraction must be between zero and one")
+    if isinstance(noise_fraction, bool) or not isinstance(noise_fraction, (int, float)) or not np.isfinite(noise_fraction) or not 0.0 <= noise_fraction <= 1.0:
+        raise ValueError("noise_fraction must be a finite number between zero and one")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    if record_count > 32:
+        raise ValueError("record_count cannot exceed the 32-role codebook")
     rng = np.random.default_rng(seed)
     correct = 0
     for trial in range(trials):
@@ -87,8 +101,12 @@ def evaluate_retrieval(*, dimension: int, record_count: int, trials: int = 100,
 def evaluate_retrieval_multiseed(*, dimension: int, record_count: int, trials: int = 100,
         noise_fraction: float = 0.0, seeds: tuple[int, ...] = (23, 31, 47, 59, 71)) -> dict[str, object]:
     """Aggregate independent seeds; CI is a normal-approximation interval over seed accuracies."""
-    if len(seeds) < 2 or len(set(seeds)) != len(seeds):
-        raise ValueError("at least two distinct seeds are required")
+    if not isinstance(seeds, tuple) or len(seeds) < 2:
+        raise ValueError("seeds must be a tuple containing at least two integers")
+    if any(isinstance(seed, bool) or not isinstance(seed, int) for seed in seeds):
+        raise ValueError("every seed must be an integer")
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("seeds must be distinct")
     results = [evaluate_retrieval(dimension=dimension, record_count=record_count,
         trials=trials, noise_fraction=noise_fraction, seed=seed) for seed in seeds]
     accuracies = np.asarray([float(r["retrieval_accuracy"]) for r in results], dtype=np.float64)

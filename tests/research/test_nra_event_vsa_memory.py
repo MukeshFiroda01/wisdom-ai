@@ -36,3 +36,22 @@ def test_multiseed_summary_is_reproducible_and_has_bounded_interval():
     assert result["seed_count"] == 3
     assert lo <= result["mean_retrieval_accuracy"] <= hi
     assert result == evaluate_retrieval_multiseed(**kwargs)
+
+
+def test_benchmark_rejects_unreachable_record_count_and_boolean_noise():
+    with pytest.raises(ValueError, match="32-role"):
+        evaluate_retrieval(dimension=128, record_count=33, trials=1)
+    with pytest.raises(ValueError, match="noise_fraction"):
+        evaluate_retrieval(dimension=128, record_count=2, trials=1, noise_fraction=True)
+
+
+def test_encoder_rejects_invalid_dimensions_and_malformed_pairs():
+    with pytest.raises(ValueError, match="dimension"):
+        encode_bundled_memory(((0, 1),), dimension=1)
+    with pytest.raises(ValueError, match="pair"):
+        encode_bundled_memory(((0, 1, 2),))  # type: ignore[arg-type]
+
+
+def test_multiseed_rejects_non_integer_seeds():
+    with pytest.raises(ValueError, match="integer"):
+        evaluate_retrieval_multiseed(dimension=128, record_count=2, trials=1, seeds=(1, 2.5))  # type: ignore[arg-type]
