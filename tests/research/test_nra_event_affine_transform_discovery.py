@@ -77,6 +77,12 @@ def test_malformed_and_non_integer_demonstrations_are_rejected():
     assert discover_modular_affine([None], 7) is None
 
 
+def test_non_sequence_demonstrations_are_rejected_without_raising():
+    for demonstrations in (None, 7, 3.14, "not demonstrations", b"\x00"):
+        assert discover_modular_affine(demonstrations, 7) is None
+        assert discover_generators(demonstrations, 7) is None
+
+
 def test_invalid_modulus_is_rejected_without_raising():
     for modulus in (True, 1, 0, -7, 7.0, "7"):
         assert discover_modular_affine([(0, 1), (1, 2)], modulus) is None
