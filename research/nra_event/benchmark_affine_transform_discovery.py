@@ -159,8 +159,8 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             if structured_candidate is not None:
                 structured_control_accepted += 1
                 if any(
-                    structured_candidate.apply(x) != structured_mapping[x]
-                    for x in structured_heldout
+                    structured_candidate.apply(x) != target
+                    for x, target in structured_audit
                 ):
                     structured_control_false_accepts += 1
             validated_candidate = discover_validated_modular_affine(
