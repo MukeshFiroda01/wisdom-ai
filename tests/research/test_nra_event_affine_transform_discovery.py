@@ -166,14 +166,19 @@ def test_validated_discovery_requires_disjoint_independent_holdout():
     assert discover_validated_modular_affine(training, [], n) is None
 
 
-def test_validated_structured_controls_are_rejected_with_g1_sample_size():
+def test_three_way_structured_controls_measure_post_validation_audit_failures():
     from research.nra_event.benchmark_affine_transform_discovery import run
 
     result = run(tasks=100, modulus=31, seed=20261221)
     assert result["structured_control_accepted_at_fit"] == 400
     assert result["structured_control_false_accepts_on_heldout"] == 400
     assert result["validated_structured_control_attempts"] == 400
-    assert result["validated_structured_control_accepted"] == 0
-    assert result["validated_structured_control_false_accepts"] == 0
-    assert result["validated_structured_control_false_acceptance_wilson_95_upper"] <= 0.01
-    assert result["validated_structured_control_conditional_fdr_wilson_95_upper"] is None
+    # The candidate passes a disjoint validation set, then fails the untouched
+    # audit set. Conditional FDR is therefore measurable rather than undefined.
+    assert result["validated_structured_control_accepted"] == 400
+    assert result["validated_structured_control_audit_trials"] == 400
+    assert result["validated_structured_control_audit_failures"] == 400
+    assert result["validated_structured_control_false_accepts"] == 400
+    assert result["validated_structured_control_false_acceptance_rate"] == 1.0
+    assert result["validated_structured_control_conditional_fdr_wilson_95_upper"] == 1.0
+    assert result["validated_structured_control_false_acceptance_wilson_95_upper"] == 1.0

@@ -128,22 +128,28 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             control_train_states = set(
                 rng.sample(range(modulus), k=sample_size)
             )
-            structured_heldout = sorted(
+            remaining_states = sorted(
                 set(range(modulus)) - control_train_states
             )
+            validation_count = len(remaining_states) // 2
+            validation_states = remaining_states[:validation_count]
+            audit_states = remaining_states[validation_count:]
             structured_train = [
                 (x, control_rule.apply(x))
                 for x in sorted(control_train_states)
             ]
-            structured_mapping = [
-                control_rule.apply(x) for x in range(modulus)
-            ]
-            for state in structured_heldout:
-                structured_mapping[state] = (
-                    control_rule.apply(state) + rng.randrange(1, modulus)
-                ) % modulus
+            # Validation remains consistent with the candidate. The untouched
+            # audit split is independently held back and contains the known
+            # deviations. This tests whether passing validation generalizes.
             structured_validation = [
-                (x, structured_mapping[x]) for x in structured_heldout
+                (x, control_rule.apply(x)) for x in validation_states
+            ]
+            structured_audit = [
+                (
+                    x,
+                    (control_rule.apply(x) + rng.randrange(1, modulus)) % modulus,
+                )
+                for x in audit_states
             ]
             # Keep the fit-only result visible as a diagnostic: it should
             # accept the training-consistent control and fail its holdout.
@@ -163,8 +169,8 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             if validated_candidate is not None:
                 validated_structured_control_accepted += 1
                 if any(
-                    validated_candidate.apply(x) != structured_mapping[x]
-                    for x in structured_heldout
+                    validated_candidate.apply(x) != target
+                    for x, target in structured_audit
                 ):
                     validated_structured_control_false_accepts += 1
 
@@ -207,6 +213,8 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
         "validated_structured_control_attempts": structured_control_attempts,
         "validated_structured_control_accepted": validated_structured_control_accepted,
         "validated_structured_control_false_accepts": validated_structured_control_false_accepts,
+        "validated_structured_control_audit_failures": validated_structured_control_false_accepts,
+        "validated_structured_control_audit_trials": validated_structured_control_accepted,
         "validated_structured_control_false_acceptance_rate": (
             validated_structured_control_false_accepts / structured_control_attempts
         ),
@@ -226,7 +234,7 @@ def run(tasks: int = 100, modulus: int = 31, seed: int = 20261221) -> dict:
             "The affine hypothesis family and state modulus are supplied.",
             "Synthetic finite-state systems only; no noisy observations.",
             "Random permutations are split into fit and held-out states to expose overfitting.",
-            "Each structured-control attempt uses an independently sampled affine rule and training/holdout split; controls remain adversarial, not estimates of natural-world prevalence.",
+            "Each structured control uses disjoint training, validation, and audit states; audit deviations are adversarial and do not estimate natural-world prevalence.",
             "Structured controls allow non-bijective functions; they are distinct from permutation controls.",
             "No comparison with transformers or general-purpose neural models.",
         ],
