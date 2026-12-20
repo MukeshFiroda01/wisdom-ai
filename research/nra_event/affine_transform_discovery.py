@@ -97,7 +97,10 @@ def apply_word(
     """Apply generator indices from left to right to a state."""
     current = state
     for symbol in word:
-        if symbol < 0 or symbol >= len(generators):
+        if (
+            isinstance(symbol, bool) or not isinstance(symbol, int)
+            or symbol < 0 or symbol >= len(generators)
+        ):
             raise ValueError("unknown generator index")
         current = generators[symbol].apply(current)
     return current
