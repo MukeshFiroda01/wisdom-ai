@@ -118,3 +118,21 @@ def test_split_threshold_handles_adjacent_representable_values():
     threshold = _split_threshold(left, right)
     assert threshold == left
     assert (left <= threshold) != (right <= threshold)
+
+
+def test_split_threshold_preserves_partitions_for_negative_and_subnormal_values():
+    from research.nra_event.contextual_sparse_affine import _split_threshold
+
+    smallest = np.nextafter(0.0, np.inf)
+    pairs = (
+        (-1.1e308, -1.0e308),
+        (-smallest, 0.0),
+        (0.0, smallest),
+        (-0.0, smallest),
+    )
+    for left, right in pairs:
+        threshold = _split_threshold(left, right)
+        assert np.isfinite(threshold)
+        assert left <= threshold < right
+        assert left <= threshold
+        assert not right <= threshold
