@@ -1,0 +1,53 @@
+name: NRA G2-G3 ExeDec external benchmark data audit
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/exedec_dataset_audit.py"
+      - "tests/research/test_nra_event_exedec_dataset_audit.py"
+      - ".github/workflows/nra-g2-g3-exedec-data-audit.yml"
+  push:
+    branches:
+      - "research/nra-g2-g3-exedec-data-audit"
+    paths:
+      - "research/nra_event/exedec_dataset_audit.py"
+      - "tests/research/test_nra_event_exedec_dataset_audit.py"
+      - ".github/workflows/nra-g2-g3-exedec-data-audit.yml"
+
+jobs:
+  exedec-data-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run local schema and provenance tests
+        run: python -m pytest -q tests/research/test_nra_event_exedec_dataset_audit.py
+      - name: Download pinned ExeDec JSONL test data
+        run: |
+          set -euo pipefail
+          SHA=ef046ce2cc3fcd024e32f5dfe00e69700dac82ed
+          ROOT=/tmp/exedec/data
+          mkdir -p "$ROOT"
+          for collection in test_data llm_data; do
+            for domain in deepcoder robustfill; do
+              for split in NONE LENGTH_GENERALIZATION COMPOSE_DIFFERENT_CONCEPTS SWITCH_CONCEPT_ORDER COMPOSE_NEW_OP ADD_OP_FUNCTIONALITY; do
+                mkdir -p "$ROOT/$collection/$domain"
+                curl --fail --silent --show-error --location \
+                  "https://raw.githubusercontent.com/google-deepmind/exedec/$SHA/data/$collection/$domain/$split.jsonl" \
+                  -o "$ROOT/$collection/$domain/$split.jsonl"
+              done
+            done
+          done
+      - name: Audit all 24 external benchmark files without executing programs
+        run: |
+          python -m research.nra_event.exedec_dataset_audit \
+            --data-root /tmp/exedec/data \
+            --output /tmp/exedec/exedec-dataset-audit.json
+      - name: Upload dataset audit manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-exedec-dataset-audit
+          path: /tmp/exedec/exedec-dataset-audit.json
+          if-no-files-found: error
