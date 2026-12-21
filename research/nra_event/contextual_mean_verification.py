@@ -115,9 +115,12 @@ def verify_contextual_mean_change(
     try:
         x = np.asarray(x_validation, dtype=float)
         y = np.asarray(y_validation, dtype=float)
-        feature = int(candidate.context_feature)
+        feature_value = float(candidate.context_feature)
         threshold = float(candidate.threshold)
-    except (TypeError, ValueError, AttributeError):
+        if not isfinite(feature_value) or not feature_value.is_integer() or not isfinite(threshold):
+            return {"accepted": False, "p_value": None, "reason": "invalid_input"}
+        feature = int(feature_value)
+    except (TypeError, ValueError, AttributeError, OverflowError):
         return {"accepted": False, "p_value": None, "reason": "invalid_input"}
     if x.ndim != 2 or y.ndim != 1 or x.shape[0] != y.shape[0]:
         return {"accepted": False, "p_value": None, "reason": "shape_mismatch"}
@@ -196,9 +199,11 @@ def verify_contextual_mean_change(
         else:
             degrees_of_freedom = float(n_lower + n_upper - 2)
         p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
+    # The ratio is undefined when either sample variance is zero. Use JSON-safe
+    # null rather than Infinity, which is not part of the JSON standard.
     variance_ratio = (
         max(var_lower, var_upper) / min(var_lower, var_upper)
-        if min(var_lower, var_upper) > 0.0 else float("inf")
+        if min(var_lower, var_upper) > 0.0 else None
     )
     return {
         "accepted": bool(p_value < alpha),
