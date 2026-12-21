@@ -52,6 +52,8 @@ def run(
     families = []
     for family in ("true_switch", "variance_only"):
         p_values: list[float] = []
+        correct_context_p_values: list[float] = []
+        context_threshold_abs_errors: list[float] = []
         per_seed = []
         proposed_total = 0
         abstained_total = 0
@@ -62,6 +64,8 @@ def run(
             seed = 20261230 + seed_index
             rng = np.random.default_rng(seed)
             seed_p_values: list[float] = []
+            seed_correct_context_p_values: list[float] = []
+            seed_context_threshold_abs_errors: list[float] = []
             seed_proposed = 0
             seed_abstained = 0
             seed_p_value_unavailable = 0
@@ -85,6 +89,9 @@ def run(
                 if family == "true_switch" and candidate.context_feature == 0:
                     correct_context_total += 1
                     seed_correct_context += 1
+                    threshold_error = abs(float(candidate.threshold))
+                    context_threshold_abs_errors.append(threshold_error)
+                    seed_context_threshold_abs_errors.append(threshold_error)
 
                 verification = verify_contextual_mean_change(
                     global_model, candidate, x_val, y_val,
@@ -94,6 +101,9 @@ def run(
                 if p_value is not None and np.isfinite(float(p_value)):
                     p_values.append(float(p_value))
                     seed_p_values.append(float(p_value))
+                    if family == "true_switch" and candidate.context_feature == 0:
+                        correct_context_p_values.append(float(p_value))
+                        seed_correct_context_p_values.append(float(p_value))
                 else:
                     p_value_unavailable_total += 1
                     seed_p_value_unavailable += 1
@@ -107,6 +117,11 @@ def run(
                 ),
                 "p_values_recorded": len(seed_p_values),
                 "p_value_unavailable": seed_p_value_unavailable,
+                "context_feature_0_candidates": seed_correct_context if family == "true_switch" else None,
+                "median_abs_threshold_error_when_feature_0": (
+                    float(np.median(seed_context_threshold_abs_errors))
+                    if seed_context_threshold_abs_errors else None
+                ),
                 "alpha_results": [
                     {
                         "alpha": alpha,
@@ -118,6 +133,11 @@ def run(
                         "acceptance_rate_among_tested": (
                             sum(p < alpha for p in seed_p_values) / len(seed_p_values)
                             if seed_p_values else None
+                        ),
+                        "acceptance_rate_given_correct_context_feature_0": (
+                            sum(p < alpha for p in seed_correct_context_p_values)
+                            / len(seed_correct_context_p_values)
+                            if family == "true_switch" and seed_correct_context_p_values else None
                         ),
                     }
                     for alpha in alphas
@@ -140,8 +160,12 @@ def run(
                 "false_acceptance_rate_on_null": (
                     accepted / proposed_total if family == "variance_only" and proposed_total else None
                 ),
-                "true_switch_detection_rate": (
-                    accepted / proposed_total if family == "true_switch" and proposed_total else None
+                "verification_acceptance_rate_among_proposed": (
+                    accepted / proposed_total if proposed_total else None
+                ),
+                "verification_acceptance_rate_given_correct_context_feature_0": (
+                    sum(p < alpha for p in correct_context_p_values) / len(correct_context_p_values)
+                    if family == "true_switch" and correct_context_p_values else None
                 ),
                 "acceptance_rate_wilson_95": _wilson(accepted, proposed_total),
             })
@@ -156,6 +180,10 @@ def run(
             "p_value_unavailable": p_value_unavailable_total,
             "correct_context_feature_0_among_proposed": (
                 correct_context_total if family == "true_switch" else None
+            ),
+            "median_abs_threshold_error_when_feature_0": (
+                float(np.median(context_threshold_abs_errors))
+                if context_threshold_abs_errors else None
             ),
             "alpha_results": alpha_results,
             "per_seed": per_seed,
