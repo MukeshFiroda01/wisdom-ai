@@ -1,0 +1,11 @@
+from research.nra_event.benchmark_contextual_alpha_sweep import run
+
+
+def test_contextual_alpha_sweep_smoke_and_monotonicity():
+    result = run(tasks_per_family=4, seeds=1, train_size=100, validation_size=120, alphas=(0.05, 0.01, 0.001))
+    assert result['alphas_predeclared'] == [0.05, 0.01, 0.001]
+    assert {row['family'] for row in result['results']} == {'true_switch', 'variance_only'}
+    for family in result['results']:
+        counts = [row['accepted'] for row in family['alpha_results']]
+        assert counts == sorted(counts, reverse=True)
+        assert family['candidate_proposed'] + family['discovery_abstained'] == 4
