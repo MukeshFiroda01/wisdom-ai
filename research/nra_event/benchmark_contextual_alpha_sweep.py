@@ -55,6 +55,7 @@ def run(
         per_seed = []
         proposed_total = 0
         abstained_total = 0
+        p_value_unavailable_total = 0
         correct_context_total = 0
 
         for seed_index in range(seeds):
@@ -63,6 +64,7 @@ def run(
             seed_p_values: list[float] = []
             seed_proposed = 0
             seed_abstained = 0
+            seed_p_value_unavailable = 0
             seed_correct_context = 0
 
             for _ in range(tasks_per_family):
@@ -92,6 +94,9 @@ def run(
                 if p_value is not None and np.isfinite(float(p_value)):
                     p_values.append(float(p_value))
                     seed_p_values.append(float(p_value))
+                else:
+                    p_value_unavailable_total += 1
+                    seed_p_value_unavailable += 1
 
             per_seed.append({
                 "seed": seed,
@@ -101,6 +106,7 @@ def run(
                     seed_correct_context if family == "true_switch" else None
                 ),
                 "p_values_recorded": len(seed_p_values),
+                "p_value_unavailable": seed_p_value_unavailable,
                 "alpha_results": [
                     {
                         "alpha": alpha,
@@ -108,6 +114,10 @@ def run(
                         "acceptance_rate_among_proposed": (
                             sum(p < alpha for p in seed_p_values) / seed_proposed
                             if seed_proposed else None
+                        ),
+                        "acceptance_rate_among_tested": (
+                            sum(p < alpha for p in seed_p_values) / len(seed_p_values)
+                            if seed_p_values else None
                         ),
                     }
                     for alpha in alphas
@@ -121,6 +131,12 @@ def run(
                 "alpha": alpha,
                 "accepted": accepted,
                 "candidate_proposed": proposed_total,
+                "p_values_tested": len(p_values),
+                "p_value_unavailable": p_value_unavailable_total,
+                "acceptance_rate_among_tested": (
+                    accepted / len(p_values) if p_values else None
+                ),
+                "acceptance_rate_wilson_95_among_tested": _wilson(accepted, len(p_values)),
                 "false_acceptance_rate_on_null": (
                     accepted / proposed_total if family == "variance_only" and proposed_total else None
                 ),
@@ -136,6 +152,8 @@ def run(
             "tasks_requested": tasks_per_family * seeds,
             "candidate_proposed": proposed_total,
             "discovery_abstained": abstained_total,
+            "p_values_tested": len(p_values),
+            "p_value_unavailable": p_value_unavailable_total,
             "correct_context_feature_0_among_proposed": (
                 correct_context_total if family == "true_switch" else None
             ),
@@ -162,7 +180,8 @@ def run(
         "limitations": [
             "Only two synthetic sparse-affine task families.",
             "Task-level Wilson intervals do not account for seed clustering.",
-            "The verifier uses a normal-reference Welch-style p-value, not an exact small-sample t distribution.",
+            "The verifier computes a two-sided Student-t reference p-value using Welch-Satterthwaite degrees of freedom; validity remains model-based and is not distribution-free.",
+            "Candidates without a finite p-value are counted separately; proposal-level rates treat them as non-acceptances, while tested-only rates use only candidates with valid p-values.",
             "A single candidate split is tested per task; multi-candidate validation workflows need separate multiplicity control.",
             "Passing this calibration experiment alone cannot pass G1 or establish performance on independent domains.",
         ],
