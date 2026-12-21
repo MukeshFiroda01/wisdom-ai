@@ -25,7 +25,7 @@ jobs:
       - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install numpy scipy pytest
       - name: Run profiler regression tests
         run: python -m pytest tests/research/test_nra_event_profile_contextual_fit_cost.py -q
       - name: Profile reduced-size smoke workload
