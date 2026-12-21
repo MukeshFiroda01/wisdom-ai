@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import combinations
-from math import log
+from math import isfinite, log
 from typing import Sequence
 
 import numpy as np
@@ -80,7 +80,12 @@ def discover_noisy_sparse_affine_map(
     within ambiguity_delta_bic of the best BIC, the output is not identified
     strongly enough and the whole map is rejected.
     """
-    if not examples or max_features < 0 or ambiguity_delta_bic < 0:
+    if (
+        not examples
+        or max_features < 0
+        or not isfinite(ambiguity_delta_bic)
+        or ambiguity_delta_bic < 0
+    ):
         return None
     dimensions = len(examples[0][0])
     output_dimensions = len(examples[0][1])
