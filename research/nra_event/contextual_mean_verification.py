@@ -115,9 +115,12 @@ def verify_contextual_mean_change(
     try:
         x = np.asarray(x_validation, dtype=float)
         y = np.asarray(y_validation, dtype=float)
-        feature = int(candidate.context_feature)
+        feature_value = float(candidate.context_feature)
         threshold = float(candidate.threshold)
-    except (TypeError, ValueError, AttributeError):
+        if not isfinite(feature_value) or not feature_value.is_integer() or not isfinite(threshold):
+            return {"accepted": False, "p_value": None, "reason": "invalid_input"}
+        feature = int(feature_value)
+    except (TypeError, ValueError, AttributeError, OverflowError):
         return {"accepted": False, "p_value": None, "reason": "invalid_input"}
     if x.ndim != 2 or y.ndim != 1 or x.shape[0] != y.shape[0]:
         return {"accepted": False, "p_value": None, "reason": "shape_mismatch"}
@@ -196,10 +199,14 @@ def verify_contextual_mean_change(
         else:
             degrees_of_freedom = float(n_lower + n_upper - 2)
         p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
-    variance_ratio = (
-        max(var_lower, var_upper) / min(var_lower, var_upper)
-        if min(var_lower, var_upper) > 0.0 else float("inf")
-    )
+    # The ratio is undefined when either sample variance is zero. Use JSON-safe
+    # null rather than Infinity, which is not part of the JSON standard.
+    variance_ratio = None
+    if min(var_lower, var_upper) > 0.0:
+        with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+            ratio = max(var_lower, var_upper) / min(var_lower, var_upper)
+        if isfinite(ratio):
+            variance_ratio = float(ratio)
     return {
         "accepted": bool(p_value < alpha),
         "p_value": float(p_value),
@@ -209,7 +216,7 @@ def verify_contextual_mean_change(
         "standard_error": float(standard_error),
         "lower_residual_variance": var_lower,
         "upper_residual_variance": var_upper,
-        "residual_variance_ratio": float(variance_ratio),
+        "residual_variance_ratio": variance_ratio,
         "n_lower": n_lower,
         "n_upper": n_upper,
         "alpha": float(alpha),
