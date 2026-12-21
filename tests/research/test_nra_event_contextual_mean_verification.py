@@ -150,3 +150,17 @@ def test_verifier_output_is_strict_json_when_one_region_variance_is_zero():
     assert result["upper_residual_variance"] > 0.0
     assert result["residual_variance_ratio"] is None
     json.dumps(result, allow_nan=False)
+
+
+def test_verifier_output_is_strict_json_when_variance_ratio_overflows():
+    import json
+
+    x = np.concatenate((np.full(40, -1.0), np.full(40, 1.0))).reshape(-1, 1)
+    lower = np.tile(np.array([-1.0e-100, 1.0e-100]), 20)
+    upper = np.tile(np.array([-1.0e100, 1.0e100]), 20)
+    y = np.concatenate((lower, upper))
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert result["lower_residual_variance"] > 0.0
+    assert result["upper_residual_variance"] > 0.0
+    assert result["residual_variance_ratio"] is None
+    json.dumps(result, allow_nan=False)
