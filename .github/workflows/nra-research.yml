@@ -77,6 +77,23 @@ jobs:
           tests/research/test_nra_event_noncommutative_transforms.py
           tests/research/test_nra_event_affine_transform_discovery.py
           tests/research/test_nra_event_transformation_identity_discovery.py
+          tests/research/test_nra_event_causal_intervention.py
+          tests/research/test_nra_event_causal_intervention_multiseed.py
+      - name: Run multi-seed intervention transfer sensitivity audit
+        run: >-
+          python -m research.nra_event.benchmark_causal_intervention_multiseed
+          --seeds 101 103 107 109 113 127 131 137 139 149
+          --observational-samples 2000
+          --intervention-sizes 250 1000 4000
+          --test-samples 2000
+          --confounder-strengths 0.5 1 3 8
+          --output /tmp/causal-intervention-multiseed.json
+      - name: Upload causal intervention sensitivity results
+        uses: actions/upload-artifact@v4
+        with:
+          name: causal-intervention-multiseed
+          path: /tmp/causal-intervention-multiseed.json
+          if-no-files-found: error
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
