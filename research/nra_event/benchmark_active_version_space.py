@@ -49,12 +49,13 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         source_name = names[alias_index % len(names)]
         library[f"alias_{alias_index}_{source_name}"] = OPERATORS[source_name]
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
+    policy_order_counts = {name: [0] * len(policies) for name in policies}
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
         "elapsed": [], "end_to_end_wall": [], "end_to_end_cpu": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [],
     } for name in policies}
 
-    for _ in range(tasks):
+    for task_index in range(tasks):
         hidden = tuple(rng.choice(names) for _ in range(target_depth))
         # Slice one unique pool so train/query/probe/held-out are disjoint.
         all_x = _inputs(rng, train_examples + query_pool_size + signature_probe_size + heldout_size)
@@ -67,7 +68,12 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         heldout = [(x, execute(hidden, x)) for x in heldout_x]
         oracle = lambda x, program=hidden: execute(program, x)
 
-        for policy in policies:
+        # Rotate policy order across tasks so each policy occupies each timing
+        # position equally often when tasks is divisible by the policy count.
+        shift = task_index % len(policies)
+        task_policy_order = policies[shift:] + policies[:shift]
+        for position, policy in enumerate(task_policy_order):
+            policy_order_counts[policy][position] += 1
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
             wall_started = perf_counter()
             cpu_started = process_time()
@@ -137,6 +143,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "redundant_aliases": redundant_aliases, "max_program_depth": max_depth,
         "target_composition_depth": target_depth,
         "policies": summary,
+        "policy_order_counts_by_position": policy_order_counts,
+        "policy_ordering": "balanced cyclic rotation across task indices",
         "warning": (
             "Synthetic bounded-composition targets in a known DSL. Probe signatures "
             "are finite observational equivalence only. This does not test open-ended "
