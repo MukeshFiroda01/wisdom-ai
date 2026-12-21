@@ -90,7 +90,7 @@ def test_student_t_probability_rejects_nan_statistic():
 
 def test_verifier_reports_extreme_finite_inputs_as_unavailable_not_significant():
     x = np.linspace(-1.0, 1.0, 200).reshape(-1, 1)
-    y = np.where(x[:, 0] <= 0.0, 1.0e200, -1.0e200)
+    y = 1.0e200 * (np.where(x[:, 0] <= 0.0, 1.0, -1.0) + 0.5 * x[:, 0])
     result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
     assert not result["accepted"]
     assert result["p_value"] is None
