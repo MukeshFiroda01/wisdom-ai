@@ -91,3 +91,22 @@ def test_full_mechanism_metric_checks_gate_threshold_support_and_coefficients():
         upper=SimpleNamespace(outputs=(rule((2, 4), (-0.7, -1.2, 0.8)),)),
     )
     assert not _matches_known_true_switch(wrong_coefficients)
+
+
+def test_full_mechanism_metric_rejects_non_finite_threshold():
+    from types import SimpleNamespace
+
+    from research.nra_event.benchmark_contextual_welch_heavy_tail import (
+        _matches_known_true_switch,
+    )
+
+    def rule(features, coefficients):
+        return SimpleNamespace(features=features, coefficients=coefficients)
+
+    candidate = SimpleNamespace(
+        context_feature=0,
+        threshold=float("nan"),
+        lower=SimpleNamespace(outputs=(rule((1, 3), (1.2, 2.0, -0.5)),)),
+        upper=SimpleNamespace(outputs=(rule((2, 4), (-0.7, -1.5, 0.8)),)),
+    )
+    assert not _matches_known_true_switch(candidate)
