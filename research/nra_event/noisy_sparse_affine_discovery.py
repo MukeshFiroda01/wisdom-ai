@@ -53,17 +53,29 @@ def _fit_support(
     design = np.column_stack((np.ones(x.shape[0]), x[:, features]))
     if x.shape[0] <= design.shape[1]:
         return None
-    coefficients, _, rank, _ = np.linalg.lstsq(design, y, rcond=None)
-    if rank != design.shape[1]:
+    try:
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            coefficients, _, rank, _ = np.linalg.lstsq(design, y, rcond=None)
+            if rank != design.shape[1] or not np.isfinite(coefficients).all():
+                return None
+            residual = y - design @ coefficients
+            if not np.isfinite(residual).all():
+                return None
+            rss_value = float(residual @ residual)
+            if not isfinite(rss_value):
+                return None
+            rss = max(rss_value, np.finfo(float).tiny)
+            n, k = x.shape[0], design.shape[1]
+            residual_rms = float(np.sqrt(rss / n))
+            bic = n * log(rss / n) + k * log(n)
+    except (np.linalg.LinAlgError, ValueError, OverflowError, FloatingPointError):
         return None
-    residual = y - design @ coefficients
-    rss = max(float(residual @ residual), np.finfo(float).tiny)
-    n, k = x.shape[0], design.shape[1]
-    bic = n * log(rss / n) + k * log(n)
+    if not isfinite(residual_rms) or not isfinite(bic):
+        return None
     return NoisySparseOutputRule(
         features=features,
         coefficients=tuple(float(value) for value in coefficients),
-        residual_rms=float(np.sqrt(rss / n)),
+        residual_rms=residual_rms,
         bic=bic,
     )
 
