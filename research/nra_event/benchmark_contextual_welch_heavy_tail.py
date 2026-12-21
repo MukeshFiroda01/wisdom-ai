@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from math import sqrt
+from math import isfinite, sqrt
 
 import numpy as np
 
@@ -34,7 +34,8 @@ def _matches_known_true_switch(candidate) -> bool:
     """Check the full known synthetic mechanism, not just its gate feature."""
     if candidate.context_feature != 0:
         return False
-    if abs(float(candidate.threshold)) > THRESHOLD_ABS_TOLERANCE:
+    threshold = float(candidate.threshold)
+    if not isfinite(threshold) or abs(threshold) > THRESHOLD_ABS_TOLERANCE:
         return False
     lower_rule = candidate.lower.outputs[0]
     upper_rule = candidate.upper.outputs[0]
