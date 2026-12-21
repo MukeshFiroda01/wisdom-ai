@@ -79,6 +79,32 @@ C_m(N) = C_discovery,m + C_setup,m + C_storage,m + N * C_inference,m
 
 Also report measured wall time and peak memory separately; convert to energy only when measured with a documented hardware/power method. Break-even versus baseline b is the smallest N for which C_NRA(N) < C_b(N), if it exists. Do not infer an efficiency win from fewer oracle queries alone.
 
+
+## New empirical results added during parallel execution (21 Dec 2026)
+
+### G2/G3 external benchmark provenance
+
+PR #17's pinned ExeDec data-audit workflow parsed all 24 JSONL files successfully: 14,400 records total (12,000 small-model test problems and 2,400 LLM test problems with four few-shot examples each). All indices were unique/contiguous and all input/output counts aligned. SHA-256 hashes and file sizes are in artifact `17455222657`. This clears a data-ingestion/provenance prerequisite only; NRA has not yet been evaluated on ExeDec.
+
+### G5 active version-space cost result
+
+PR #15's 30-seed / 3,000 task-seed audit (artifact `17452659520`) compared active selection against fixed-order queries:
+- Oracle-query saving: 15.955% (paired seed bootstrap 95% CI [13.535%, 18.517%]).
+- Program-evaluation saving: 1.598% ([1.321%, 1.879%]).
+- End-to-end wall-time saving: 0.585% ([0.164%, 0.972%]).
+- End-to-end CPU-time saving: 0.464% ([-0.100%, 0.932%]).
+- Held-out exact-task-rate difference: 0 pp ([0, 0]); all policies solved all 100 tasks per seed.
+
+This does not meet the frozen G5 requirement (at least 10% end-to-end cost reduction and 95% lower bound above 5%). Fewer oracle queries did not translate into a comparable computational-cost win.
+
+### G6 stateful structural robustness
+
+PR #6 artifact `17454645562` covers 36 configurations and 3 seeds. Median across configuration-level exact-recovery medians was 79.50% for EDSM-Mealy, 55.25% for state merging, and 0% for prefix trees. EDSM-Mealy and state merging both fell to 0% exact recovery in the hardest tested configuration (input alphabet 4, output alphabet 4, 8 nominal states, budget 4). This is synthetic stress evidence, not a G6 pass.
+
+### G4 intervention-supported prediction
+
+PR #6's 10-seed experiment tested four hidden-confounder strengths and three intervention sample sizes (12 paired conditions). Relative held-out interventional RMSE reductions ranged from 37.15% to 77.82%; all paired seed-bootstrap 95% intervals excluded zero. This supports intervention value in the tested synthetic setup, not arbitrary causal discovery or graph identifiability.
+
 ## Current evidence boundaries
 
 - G3 is reported as cleared under the project's strict bounded-composition protocol; its scope remains the tested DSL and task family.
