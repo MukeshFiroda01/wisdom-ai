@@ -126,3 +126,22 @@ def test_sparse_affine_fit_abstains_when_residual_sum_squares_overflows():
     x = np.arange(4.0).reshape(-1, 1)
     y = np.array([1.0e200, -1.0e200, 1.0e200, -1.0e200])
     assert _fit_support(x, y, ()) is None
+
+
+
+def test_split_threshold_preserves_partitions_for_negative_and_subnormal_values():
+    from research.nra_event.contextual_sparse_affine import _split_threshold
+
+    smallest = np.nextafter(0.0, np.inf)
+    pairs = (
+        (-1.1e308, -1.0e308),
+        (-smallest, 0.0),
+        (0.0, smallest),
+        (-0.0, smallest),
+    )
+    for left, right in pairs:
+        threshold = _split_threshold(left, right)
+        assert np.isfinite(threshold)
+        assert left <= threshold < right
+        assert left <= threshold
+        assert not right <= threshold
