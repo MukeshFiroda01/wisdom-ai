@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections import Counter
 from time import perf_counter
 from typing import Sequence
@@ -73,10 +74,23 @@ def run(
     train_size: int = 500,
     noise: float = 0.04,
 ) -> dict:
-    if tasks_per_family < 1 or not seeds or len(set(seeds)) != len(seeds):
-        raise ValueError("tasks_per_family and unique seeds must be positive")
-    if train_size < 60 or noise <= 0:
-        raise ValueError("train_size must be >=60 and noise must be positive")
+    if (
+        not isinstance(tasks_per_family, int)
+        or isinstance(tasks_per_family, bool)
+        or tasks_per_family < 1
+        or not seeds
+        or any(not isinstance(seed, int) or isinstance(seed, bool) for seed in seeds)
+        or len(set(seeds)) != len(seeds)
+    ):
+        raise ValueError("tasks_per_family and unique integer seeds must be positive")
+    if (
+        not isinstance(train_size, int)
+        or isinstance(train_size, bool)
+        or train_size < 60
+        or not math.isfinite(noise)
+        or noise <= 0
+    ):
+        raise ValueError("train_size must be an integer >=60 and noise must be finite and positive")
 
     records = []
     for family in ("true_switch", "variance_only", "variance_distinct_correlated"):
