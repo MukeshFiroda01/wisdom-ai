@@ -9,18 +9,44 @@ from __future__ import annotations
 
 import argparse
 import json
-from math import sqrt
+from math import isfinite, sqrt
 
 import numpy as np
 
 from research.nra_event.benchmark_contextual_robustness import _sample, _predict
 from research.nra_event.contextual_mean_verification import verify_contextual_mean_change
-from research.nra_event.contextual_sparse_affine import discover_contextual_sparse_affine_map
+from research.nra_event.contextual_sparse_affine import discover_contextual_sparse_affine_map_with_reason
 from research.nra_event.noisy_sparse_affine_discovery import discover_noisy_sparse_affine_map
 
 
 # Predeclared sensitivity points; selecting one still requires a separate locked confirmation set.
 ALPHA_SENSITIVITY = (0.05, 0.02, 0.01, 0.005, 0.001, 0.0005, 0.0001)
+
+
+# Diagnostic tolerances fixed before this benchmark is run. They are not the
+# frozen G1 gate threshold; they define an interpretable parameter-recovery
+# diagnostic for this synthetic generator (whose coefficients are O(1)).
+THRESHOLD_ABS_TOLERANCE = 0.1
+COEFFICIENT_ABS_TOLERANCE = 0.1
+
+
+def _matches_known_true_switch(candidate) -> bool:
+    """Check the full known synthetic mechanism, not just its gate feature."""
+    if candidate.context_feature != 0:
+        return False
+    threshold = float(candidate.threshold)
+    if not isfinite(threshold) or abs(threshold) > THRESHOLD_ABS_TOLERANCE:
+        return False
+    lower_rule = candidate.lower.outputs[0]
+    upper_rule = candidate.upper.outputs[0]
+    if lower_rule.features != (1, 3) or upper_rule.features != (2, 4):
+        return False
+    return bool(
+        np.allclose(lower_rule.coefficients, (1.2, 2.0, -0.5),
+                    rtol=0.0, atol=COEFFICIENT_ABS_TOLERANCE)
+        and np.allclose(upper_rule.coefficients, (-0.7, -1.5, 0.8),
+                        rtol=0.0, atol=COEFFICIENT_ABS_TOLERANCE)
+    )
 
 
 def _wilson(successes: int, total: int, z: float = 1.959963984540054) -> list[float] | None:
@@ -50,6 +76,8 @@ def run(
     for family in ("true_switch", "variance_only", "variance_distinct_correlated"):
         proposed = abstained = tested = unavailable = accepted = 0
         exact_feature = exact_feature_accepted = 0
+        full_mechanism_match = full_mechanism_recovered = 0
+        abstention_reasons: dict[str, int] = {}
         selected_features: list[int] = []
         p_values: list[float] = []
         per_seed = []
@@ -58,6 +86,8 @@ def run(
             rng = np.random.default_rng(seed)
             seed_proposed = seed_abstained = seed_tested = seed_unavailable = 0
             seed_accepted = seed_exact = seed_exact_accepted = 0
+            seed_full_match = seed_full_recovered = 0
+            seed_abstention_reasons: dict[str, int] = {}
             seed_features: list[int] = []
             seed_p_values: list[float] = []
 
@@ -65,13 +95,16 @@ def run(
                 x_train, _, y_train = _sample(rng, family, train_size, noise)
                 x_val, _, y_val = _sample(rng, family, validation_size, noise)
                 examples = [(row, (float(y),)) for row, y in zip(x_train, y_train)]
-                candidate = discover_contextual_sparse_affine_map(
+                candidate, abstention_reason = discover_contextual_sparse_affine_map_with_reason(
                     examples, max_features=2, minimum_improvement_bic=6.0
                 )
                 global_model = discover_noisy_sparse_affine_map(examples, max_features=2)
                 if candidate is None or global_model is None:
                     abstained += 1
                     seed_abstained += 1
+                    reason = abstention_reason if candidate is None else "global_model_recheck_failed"
+                    abstention_reasons[reason] = abstention_reasons.get(reason, 0) + 1
+                    seed_abstention_reasons[reason] = seed_abstention_reasons.get(reason, 0) + 1
                     continue
 
                 proposed += 1
@@ -83,6 +116,9 @@ def run(
                 is_exact = expected_feature is not None and feature == expected_feature
                 exact_feature += int(is_exact)
                 seed_exact += int(is_exact)
+                full_match = family == "true_switch" and _matches_known_true_switch(candidate)
+                full_mechanism_match += int(full_match)
+                seed_full_match += int(full_match)
 
                 result = verify_contextual_mean_change(
                     global_model, candidate, x_val, y_val,
@@ -104,17 +140,23 @@ def run(
                     if is_exact:
                         exact_feature_accepted += 1
                         seed_exact_accepted += 1
+                    if full_match:
+                        full_mechanism_recovered += 1
+                        seed_full_recovered += 1
 
             per_seed.append({
                 "seed": seed,
                 "tasks_requested": tasks_per_family,
                 "candidate_proposed": seed_proposed,
                 "discovery_abstained": seed_abstained,
+                "discovery_abstention_reasons": seed_abstention_reasons,
                 "p_values_tested": seed_tested,
                 "p_values_unavailable": seed_unavailable,
                 "verifier_accepted": seed_accepted,
                 "exact_true_gate_proposed": seed_exact if family == "true_switch" else None,
                 "exact_true_gate_accepted": seed_exact_accepted if family == "true_switch" else None,
+                "full_mechanism_matches": seed_full_match if family == "true_switch" else None,
+                "full_mechanism_recovered_after_verifier": seed_full_recovered if family == "true_switch" else None,
                 "selected_feature_counts": {
                     str(f): seed_features.count(f) for f in sorted(set(seed_features))
                 },
@@ -130,6 +172,7 @@ def run(
             "tasks_requested": tasks_per_family * len(seeds),
             "candidate_proposed": proposed,
             "discovery_abstained": abstained,
+            "discovery_abstention_reasons": abstention_reasons,
             "candidate_proposal_rate": proposed / (tasks_per_family * len(seeds)),
             "selected_feature_counts": {
                 str(f): selected_features.count(f) for f in sorted(set(selected_features))
@@ -143,6 +186,14 @@ def run(
             "verifier_acceptance_wilson_95_among_tested": _wilson(accepted, tested),
             "exact_true_gate_proposed": exact_feature if family == "true_switch" else None,
             "exact_true_gate_accepted": exact_feature_accepted if family == "true_switch" else None,
+            "full_mechanism_matches": full_mechanism_match if family == "true_switch" else None,
+            "full_mechanism_recovered_after_verifier": full_mechanism_recovered if family == "true_switch" else None,
+            "full_mechanism_match_rate_among_proposed": (
+                full_mechanism_match / proposed if proposed else None
+            ) if family == "true_switch" else None,
+            "full_mechanism_recovery_rate_among_requested": (
+                full_mechanism_recovered / (tasks_per_family * len(seeds))
+            ) if family == "true_switch" else None,
             "true_gate_detection_rate_among_exact_proposals": (
                 exact_feature_accepted / exact_feature if exact_feature else None
             ) if family == "true_switch" else None,
@@ -170,6 +221,17 @@ def run(
         "correlated_context_features": [0, 5],
         "correlation": 0.85,
         "alpha_predeclared": alpha,
+        "full_mechanism_diagnostic": {
+            "true_gate_feature": 0,
+            "true_threshold": 0.0,
+            "threshold_absolute_tolerance": THRESHOLD_ABS_TOLERANCE,
+            "lower_support": [1, 3],
+            "lower_coefficients": [1.2, 2.0, -0.5],
+            "upper_support": [2, 4],
+            "upper_coefficients": [-0.7, -1.5, 0.8],
+            "coefficient_absolute_tolerance": COEFFICIENT_ABS_TOLERANCE,
+            "definition": "Exact gate feature and supports, threshold within fixed absolute tolerance, and every coefficient within fixed absolute tolerance; full recovery additionally requires held-out verifier acceptance.",
+        },
         "validation_protocol": (
             "Candidate and global model fitted on training data only; one candidate "
             "split tested once on independently generated validation data; no test "
@@ -186,6 +248,7 @@ def run(
             "Five seed values and task-level Wilson intervals do not replace a broader domain-level replication.",
             "Welch calibration remains model-based; this benchmark tests one heavy-tailed correlated design.",
             "Alpha sensitivity reuses the same validation p-values and is exploratory calibration, not independent confirmation of a selected alpha.",
+            "Abstention reason labels are terminal diagnostic categories; they attribute the current implementation path, not a causal decomposition of all possible candidate failures.",
             "A false acceptance is a verifier acceptance on a known no-mean-switch family.",
         ],
     }

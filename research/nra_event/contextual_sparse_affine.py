@@ -40,33 +40,32 @@ def _map_bic(model: NoisySparseAffineMap) -> float:
     return sum(rule.bic for rule in model.outputs)
 
 
-def discover_contextual_sparse_affine_map(
+def discover_contextual_sparse_affine_map_with_reason(
     examples: Sequence[tuple[Sequence[float], Sequence[float]]],
     *,
     max_features: int = 2,
     min_region_samples: int | None = None,
     ambiguity_delta_bic: float = 2.0,
     minimum_improvement_bic: float = 6.0,
-) -> ContextualSparseAffineMap | None:
-    """Discover one context threshold and two sparse affine regimes.
+) -> tuple[ContextualSparseAffineMap | None, str]:
+    """Discover a contextual map and return an exclusive diagnostic outcome.
 
-    The context feature is allowed to participate in either local model. A
-    candidate must improve over a single global sparse-affine model by the
-    configured BIC margin. Near-equivalent distinct partitions cause abstention.
+    Diagnostic labels describe the first terminal stage of this discovery run;
+    they do not alter the search, scoring, or abstention thresholds.
     """
     if not examples or minimum_improvement_bic < 0 or ambiguity_delta_bic < 0:
-        return None
+        return None, "invalid_input"
     try:
         dimensions = len(examples[0][0])
         outputs = len(examples[0][1])
         x_rows = [tuple(float(v) for v in x) for x, _ in examples]
         y_rows = [tuple(float(v) for v in y) for _, y in examples]
-    except (TypeError, ValueError):
-        return None
+    except (TypeError, ValueError, OverflowError):
+        return None, "invalid_input"
     if dimensions < 1 or outputs < 1 or any(len(x) != dimensions for x in x_rows):
-        return None
+        return None, "invalid_input"
     if any(len(y) != outputs for y in y_rows):
-        return None
+        return None, "invalid_input"
 
     normalized = list(zip(x_rows, y_rows))
     global_model = discover_noisy_sparse_affine_map(
@@ -74,14 +73,19 @@ def discover_contextual_sparse_affine_map(
         ambiguity_delta_bic=ambiguity_delta_bic,
     )
     if global_model is None:
-        return None
+        return None, "global_fit_failed"
     global_bic = _map_bic(global_model)
 
     minimum = min_region_samples or max(12, 4 * (max_features + 1))
     if minimum < 2 * (max_features + 1):
-        return None
+        return None, "invalid_min_region_samples"
 
     candidates = []
+    eligible_partitions = 0
+    lower_fit_successes = 0
+    upper_fit_successes = 0
+    scored_partitions = 0
+    improvement_partitions = 0
     for feature in range(dimensions):
         values = sorted({row[feature] for row in x_rows})
         for left_value, right_value in zip(values, values[1:]):
@@ -90,26 +94,40 @@ def discover_contextual_sparse_affine_map(
             upper_rows = [pair for pair in normalized if pair[0][feature] > threshold]
             if len(lower_rows) < minimum or len(upper_rows) < minimum:
                 continue
+            eligible_partitions += 1
             lower = discover_noisy_sparse_affine_map(
                 lower_rows, max_features=max_features,
                 ambiguity_delta_bic=ambiguity_delta_bic,
             )
             if lower is None:
                 continue
+            lower_fit_successes += 1
             upper = discover_noisy_sparse_affine_map(
                 upper_rows, max_features=max_features,
                 ambiguity_delta_bic=ambiguity_delta_bic,
             )
             if upper is None:
                 continue
+            upper_fit_successes += 1
             # Separate local fits plus one additional threshold parameter.
             score = _map_bic(lower) + _map_bic(upper) + log(len(examples))
+            scored_partitions += 1
             if global_bic - score < minimum_improvement_bic:
                 continue
+            improvement_partitions += 1
             candidates.append((score, feature, threshold, lower, upper))
 
     if not candidates:
-        return None
+        if eligible_partitions == 0:
+            return None, "no_eligible_partition"
+        if lower_fit_successes == 0:
+            return None, "lower_fit_failed"
+        if upper_fit_successes == 0:
+            return None, "upper_fit_failed"
+        if scored_partitions and improvement_partitions == 0:
+            return None, "insufficient_bic_improvement"
+        return None, "no_candidate_after_scoring"
+
     candidates.sort(key=lambda item: (item[0], item[1], item[2]))
     best = candidates[0]
     near = [
@@ -118,7 +136,26 @@ def discover_contextual_sparse_affine_map(
         and (candidate[1], candidate[2]) != (best[1], best[2])
     ]
     if near:
-        return None
+        return None, "ambiguous_threshold"
     return ContextualSparseAffineMap(
         dimensions, best[1], best[2], best[3], best[4], best[0]
+    ), "accepted"
+
+
+def discover_contextual_sparse_affine_map(
+    examples: Sequence[tuple[Sequence[float], Sequence[float]]],
+    *,
+    max_features: int = 2,
+    min_region_samples: int | None = None,
+    ambiguity_delta_bic: float = 2.0,
+    minimum_improvement_bic: float = 6.0,
+) -> ContextualSparseAffineMap | None:
+    """Discover a context-gated map, preserving the original return contract."""
+    model, _reason = discover_contextual_sparse_affine_map_with_reason(
+        examples,
+        max_features=max_features,
+        min_region_samples=min_region_samples,
+        ambiguity_delta_bic=ambiguity_delta_bic,
+        minimum_improvement_bic=minimum_improvement_bic,
     )
+    return model
