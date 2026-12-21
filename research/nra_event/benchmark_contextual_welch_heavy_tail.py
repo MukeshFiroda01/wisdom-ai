@@ -16,7 +16,6 @@ import numpy as np
 from research.nra_event.benchmark_contextual_robustness import _sample, _predict
 from research.nra_event.contextual_mean_verification import verify_contextual_mean_change
 from research.nra_event.contextual_sparse_affine import _discover_contextual_sparse_affine_map_with_global_model
-from research.nra_event.noisy_sparse_affine_discovery import discover_noisy_sparse_affine_map
 
 
 # Predeclared sensitivity points; selecting one still requires a separate locked confirmation set.
