@@ -28,10 +28,10 @@ jobs:
           python -m pip install numpy scipy pytest
       - name: Run profiler regression tests
         run: python -m pytest tests/research/test_nra_event_profile_contextual_fit_cost.py -q
-      - name: Profile reduced-size smoke workload
+      - name: Profile full-size diagnostic workload
         run: |
           mkdir -p artifacts
-          python -m research.nra_event.profile_contextual_fit_cost --tasks-per-family 1 --seeds 20261231 --train-size 60 --noise 0.04 > artifacts/fit-cost-smoke.json
+          python -m research.nra_event.profile_contextual_fit_cost --tasks-per-family 1 --seeds 20261231 --train-size 500 --noise 0.04 > artifacts/fit-cost-smoke.json
       - name: Upload fit-cost smoke results
         uses: actions/upload-artifact@v4
         with:
