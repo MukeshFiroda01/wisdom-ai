@@ -17,16 +17,17 @@ def main() -> None:
         for d in args.dimensions for k in args.records for n in args.noise]
     import numpy as np
     storage = []
-    for seed in args.seeds:
-        for count in args.records:
-            if count > 32:
-                continue
-            rng = np.random.default_rng(seed)
-            roles = rng.choice(32, size=count, replace=False)
-            values = rng.integers(0, 64, size=count)
-            pairs = tuple((int(role), int(value)) for role, value in zip(roles, values))
-            memory = encode_bundled_memory(pairs, dimension=args.dimensions[0], seed=seed)
-            storage.append({"seed": seed, "records": count, **compare_serialized_storage(memory, pairs)})
+    for dimension in args.dimensions:
+        for seed in args.seeds:
+            for count in args.records:
+                if count > 32:
+                    continue
+                rng = np.random.default_rng(seed)
+                roles = rng.choice(32, size=count, replace=False)
+                values = rng.integers(0, 64, size=count)
+                pairs = tuple((int(role), int(value)) for role, value in zip(roles, values))
+                memory = encode_bundled_memory(pairs, dimension=dimension, seed=seed)
+                storage.append({"dimension": dimension, "seed": seed, "records": count, **compare_serialized_storage(memory, pairs)})
     print(json.dumps({"retrieval_sweep": results, "serialized_storage_comparison": storage}, indent=2))
 
 if __name__ == "__main__":
