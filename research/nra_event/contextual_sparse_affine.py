@@ -76,18 +76,18 @@ def _discover_contextual_sparse_affine_map_with_global_model(
     except (TypeError, ValueError, OverflowError):
         thresholds_valid = False
     if not examples or not thresholds_valid:
-        return None, "invalid_input", None
+        return None, "invalid_input", None, None
     try:
         dimensions = len(examples[0][0])
         outputs = len(examples[0][1])
         x_rows = [tuple(float(v) for v in x) for x, _ in examples]
         y_rows = [tuple(float(v) for v in y) for _, y in examples]
     except (TypeError, ValueError, OverflowError):
-        return None, "invalid_input"
+        return None, "invalid_input", None
     if dimensions < 1 or outputs < 1 or any(len(x) != dimensions for x in x_rows):
-        return None, "invalid_input"
+        return None, "invalid_input", None
     if any(len(y) != outputs for y in y_rows):
-        return None, "invalid_input"
+        return None, "invalid_input", None
 
     normalized = list(zip(x_rows, y_rows))
     global_model = discover_noisy_sparse_affine_map(
