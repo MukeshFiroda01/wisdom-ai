@@ -28,6 +28,22 @@ Core question:
    - https://arxiv.org/abs/2312.03580
    - Implication: G4 must state the observed variables, intervention targets, causal graph assumptions, and identifiability conditions. Prediction improvement under an intervention is not by itself causal graph discovery.
 
+
+### Dataset availability and licensing check (21 Dec 2026)
+
+5. Google DeepMind's ExeDec repository provides ready-to-use JSONL test sets for both DeepCoder and RobustFill. Each domain has six files: `NONE`, `LENGTH_GENERALIZATION`, `COMPOSE_DIFFERENT_CONCEPTS`, `SWITCH_CONCEPT_ORDER`, `COMPOSE_NEW_OP`, and `ADD_OP_FUNCTIONALITY`. The README describes five compositional generalization forms plus the no-generalization control. The test-data files are small (roughly 0.24–0.51 MB each), and the LLM-data files contain 200 test problems per file plus four few-shot training examples per test problem.
+   - Repository: https://github.com/google-deepmind/exedec
+   - Parser/format utilities: https://github.com/google-deepmind/exedec/blob/main/data/data_utils.py
+   - License stated by repository: code Apache-2.0; other materials CC-BY-4.0.
+   - Safety note: the upstream helper `run_python_program` uses `exec` and `eval` on generated programs. NRA integration must not execute untrusted benchmark programs in-process; use a restricted DSL interpreter or isolated sandbox and verify outputs against the published reference results.
+
+6. The ProgRES paper repository is public and its supporting code has an MIT license, but its large dataset is hosted separately on Google Drive. The code license does not by itself establish the dataset's redistribution/use license. Do not mirror or redistribute ProgRES data until the dataset terms are verified.
+   - Supporting code: https://github.com/javierlcontreras/ProgRES
+   - Dataset landing page: https://alet-etal.com/progres
+   - Dataset download: https://drive.google.com/drive/folders/1W22pFttN9BDkz16czSMfOoAv0V5FAkPA
+
+**Practical ordering:** ExeDec is the lower-friction first external G2/G3 benchmark because its JSONL test sets are directly available and the repository states the data license. ProgRES is a second-stage G2 benchmark after separate dataset licensing, provenance, and download integrity checks.
+
 ## Gate-by-gate parallel execution
 
 | Gate | Active evidence lane | Required next evidence | Main failure mode to guard against |
