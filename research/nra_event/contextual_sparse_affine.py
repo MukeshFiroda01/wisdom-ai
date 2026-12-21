@@ -40,6 +40,19 @@ def _map_bic(model: NoisySparseAffineMap) -> float:
     return sum(rule.bic for rule in model.outputs)
 
 
+def _split_threshold(left_value: float, right_value: float) -> float:
+    """Return a finite threshold separating adjacent finite float values.
+
+    Halving before addition avoids overflow for large same-sign values. If no
+    representable float lies strictly between the inputs, use the lower value;
+    the resulting <= / > partition still separates the two observed values.
+    """
+    threshold = left_value / 2.0 + right_value / 2.0
+    if threshold < left_value or threshold >= right_value:
+        return left_value
+    return threshold
+
+
 def discover_contextual_sparse_affine_map_with_reason(
     examples: Sequence[tuple[Sequence[float], Sequence[float]]],
     *,
@@ -98,7 +111,7 @@ def discover_contextual_sparse_affine_map_with_reason(
     for feature in range(dimensions):
         values = sorted({row[feature] for row in x_rows})
         for left_value, right_value in zip(values, values[1:]):
-            threshold = (left_value + right_value) / 2.0
+            threshold = _split_threshold(left_value, right_value)
             lower_rows = [pair for pair in normalized if pair[0][feature] <= threshold]
             upper_rows = [pair for pair in normalized if pair[0][feature] > threshold]
             if len(lower_rows) < minimum or len(upper_rows) < minimum:
