@@ -172,9 +172,17 @@ def verify_contextual_mean_change(
     )):
         return {"accepted": False, "p_value": None, "reason": "numerical_overflow"}
     if standard_error == 0.0:
-        statistic = float("inf") if mean_difference != 0.0 else 0.0
-        degrees_of_freedom = float(n_lower + n_upper - 2)
-        p_value = 0.0 if mean_difference != 0.0 else 1.0
+        # A zero estimated standard error makes the Welch reference test
+        # undefined: the sample provides no variance estimate for inference.
+        # Do not turn a deterministic sample mean difference into p=0.
+        return {
+            "accepted": False,
+            "p_value": None,
+            "reason": "zero_residual_variance",
+            "n_lower": n_lower,
+            "n_upper": n_upper,
+            "mean_residual_difference": mean_difference,
+        }
     else:
         statistic = mean_difference / standard_error
         if not isfinite(statistic):
