@@ -15,7 +15,7 @@ import numpy as np
 
 from research.nra_event.benchmark_contextual_robustness import _sample, _predict
 from research.nra_event.contextual_mean_verification import verify_contextual_mean_change
-from research.nra_event.contextual_sparse_affine import discover_contextual_sparse_affine_map
+from research.nra_event.contextual_sparse_affine import discover_contextual_sparse_affine_map_with_reason
 from research.nra_event.noisy_sparse_affine_discovery import discover_noisy_sparse_affine_map
 
 
@@ -77,6 +77,7 @@ def run(
         proposed = abstained = tested = unavailable = accepted = 0
         exact_feature = exact_feature_accepted = 0
         full_mechanism_match = full_mechanism_recovered = 0
+        abstention_reasons: dict[str, int] = {}
         selected_features: list[int] = []
         p_values: list[float] = []
         per_seed = []
@@ -86,6 +87,7 @@ def run(
             seed_proposed = seed_abstained = seed_tested = seed_unavailable = 0
             seed_accepted = seed_exact = seed_exact_accepted = 0
             seed_full_match = seed_full_recovered = 0
+            seed_abstention_reasons: dict[str, int] = {}
             seed_features: list[int] = []
             seed_p_values: list[float] = []
 
@@ -93,13 +95,16 @@ def run(
                 x_train, _, y_train = _sample(rng, family, train_size, noise)
                 x_val, _, y_val = _sample(rng, family, validation_size, noise)
                 examples = [(row, (float(y),)) for row, y in zip(x_train, y_train)]
-                candidate = discover_contextual_sparse_affine_map(
+                candidate, abstention_reason = discover_contextual_sparse_affine_map_with_reason(
                     examples, max_features=2, minimum_improvement_bic=6.0
                 )
                 global_model = discover_noisy_sparse_affine_map(examples, max_features=2)
                 if candidate is None or global_model is None:
                     abstained += 1
                     seed_abstained += 1
+                    reason = abstention_reason if candidate is None else "global_model_recheck_failed"
+                    abstention_reasons[reason] = abstention_reasons.get(reason, 0) + 1
+                    seed_abstention_reasons[reason] = seed_abstention_reasons.get(reason, 0) + 1
                     continue
 
                 proposed += 1
@@ -144,6 +149,7 @@ def run(
                 "tasks_requested": tasks_per_family,
                 "candidate_proposed": seed_proposed,
                 "discovery_abstained": seed_abstained,
+                "discovery_abstention_reasons": seed_abstention_reasons,
                 "p_values_tested": seed_tested,
                 "p_values_unavailable": seed_unavailable,
                 "verifier_accepted": seed_accepted,
@@ -166,6 +172,7 @@ def run(
             "tasks_requested": tasks_per_family * len(seeds),
             "candidate_proposed": proposed,
             "discovery_abstained": abstained,
+            "discovery_abstention_reasons": abstention_reasons,
             "candidate_proposal_rate": proposed / (tasks_per_family * len(seeds)),
             "selected_feature_counts": {
                 str(f): selected_features.count(f) for f in sorted(set(selected_features))
@@ -241,6 +248,7 @@ def run(
             "Five seed values and task-level Wilson intervals do not replace a broader domain-level replication.",
             "Welch calibration remains model-based; this benchmark tests one heavy-tailed correlated design.",
             "Alpha sensitivity reuses the same validation p-values and is exploratory calibration, not independent confirmation of a selected alpha.",
+            "Abstention reason labels are terminal diagnostic categories; they attribute the current implementation path, not a causal decomposition of all possible candidate failures.",
             "A false acceptance is a verifier acceptance on a known no-mean-switch family.",
         ],
     }
