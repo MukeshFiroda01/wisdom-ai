@@ -46,3 +46,39 @@ def test_heavy_tail_alpha_sensitivity_is_monotone_and_explicitly_calibrated():
         assert counts == sorted(counts, reverse=True)
         assert all(item["tested"] == row["p_values_tested"] for item in sensitivity)
         assert all(item["wilson_95"] is not None for item in sensitivity if item["tested"])
+
+
+
+def test_full_mechanism_metric_checks_gate_threshold_support_and_coefficients():
+    from types import SimpleNamespace
+
+    from research.nra_event.benchmark_contextual_welch_heavy_tail import (
+        _matches_known_true_switch,
+    )
+
+    def rule(features, coefficients):
+        return SimpleNamespace(features=features, coefficients=coefficients)
+
+    candidate = SimpleNamespace(
+        context_feature=0,
+        threshold=0.04,
+        lower=SimpleNamespace(outputs=(rule((1, 3), (1.19, 2.02, -0.49)),)),
+        upper=SimpleNamespace(outputs=(rule((2, 4), (-0.71, -1.48, 0.79)),)),
+    )
+    assert _matches_known_true_switch(candidate)
+
+    wrong_support = SimpleNamespace(
+        context_feature=0,
+        threshold=0.04,
+        lower=SimpleNamespace(outputs=(rule((1, 2), (1.2, 2.0, -0.5)),)),
+        upper=SimpleNamespace(outputs=(rule((2, 4), (-0.7, -1.5, 0.8)),)),
+    )
+    assert not _matches_known_true_switch(wrong_support)
+
+    wrong_threshold = SimpleNamespace(
+        context_feature=0,
+        threshold=0.11,
+        lower=SimpleNamespace(outputs=(rule((1, 3), (1.2, 2.0, -0.5)),)),
+        upper=SimpleNamespace(outputs=(rule((2, 4), (-0.7, -1.5, 0.8)),)),
+    )
+    assert not _matches_known_true_switch(wrong_threshold)
