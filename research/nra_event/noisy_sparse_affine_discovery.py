@@ -80,12 +80,13 @@ def discover_noisy_sparse_affine_map(
     within ambiguity_delta_bic of the best BIC, the output is not identified
     strongly enough and the whole map is rejected.
     """
-    if (
-        not examples
-        or max_features < 0
-        or not isfinite(ambiguity_delta_bic)
-        or ambiguity_delta_bic < 0
-    ):
+    try:
+        threshold_valid = (
+            isfinite(ambiguity_delta_bic) and ambiguity_delta_bic >= 0
+        )
+    except (TypeError, ValueError, OverflowError):
+        threshold_valid = False
+    if not examples or max_features < 0 or not threshold_valid:
         return None
     dimensions = len(examples[0][0])
     output_dimensions = len(examples[0][1])
