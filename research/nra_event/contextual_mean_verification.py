@@ -8,7 +8,7 @@ normal-reference approximation used by the earlier verifier.
 """
 from __future__ import annotations
 
-from math import exp, erfc, isfinite, lgamma, log, log1p, sqrt
+from math import exp, isfinite, isnan, lgamma, log, log1p, sqrt
 from typing import Sequence
 
 import numpy as np
@@ -83,6 +83,8 @@ def _student_t_two_sided_p(statistic: float, degrees_of_freedom: float) -> float
         raise ValueError("degrees of freedom must be finite and positive")
     if statistic == 0.0:
         return 1.0
+    if isnan(statistic):
+        raise ValueError("t statistic must not be NaN")
     if not isfinite(statistic):
         return 0.0
     x = degrees_of_freedom / (degrees_of_freedom + statistic * statistic)
@@ -139,16 +141,28 @@ def verify_contextual_mean_change(
             "n_lower": n_lower, "n_upper": n_upper,
         }
 
-    mean_difference = float(np.mean(lower) - np.mean(upper))
-    var_lower = float(np.var(lower, ddof=1))
-    var_upper = float(np.var(upper, ddof=1))
-    lower_component = var_lower / n_lower
-    upper_component = var_upper / n_upper
-    standard_error = sqrt(lower_component + upper_component)
-    denominator = (
-        lower_component * lower_component / (n_lower - 1)
-        + upper_component * upper_component / (n_upper - 1)
-    )
+    # Finite inputs can still overflow during subtraction, squaring, or
+    # variance aggregation. Treat these as unavailable evidence, never as a
+    # significant result.
+    if not np.isfinite(lower).all() or not np.isfinite(upper).all():
+        return {"accepted": False, "p_value": None, "reason": "numerical_overflow"}
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        mean_difference = float(np.mean(lower) - np.mean(upper))
+        var_lower = float(np.var(lower, ddof=1))
+        var_upper = float(np.var(upper, ddof=1))
+        lower_component = var_lower / n_lower
+        upper_component = var_upper / n_upper
+        variance_sum = lower_component + upper_component
+        standard_error = sqrt(variance_sum) if variance_sum >= 0.0 else float("nan")
+        denominator = (
+            lower_component * lower_component / (n_lower - 1)
+            + upper_component * upper_component / (n_upper - 1)
+        )
+    if not all(isfinite(value) for value in (
+        mean_difference, var_lower, var_upper, lower_component,
+        upper_component, standard_error, denominator,
+    )):
+        return {"accepted": False, "p_value": None, "reason": "numerical_overflow"}
     if standard_error == 0.0:
         statistic = float("inf") if mean_difference != 0.0 else 0.0
         degrees_of_freedom = float(n_lower + n_upper - 2)
