@@ -76,3 +76,22 @@ def test_heteroscedastic_heavy_tail_null_has_controlled_false_acceptance():
     # A deliberately loose Monte Carlo guard: this is a regression test,
     # not a claim that this one finite simulation proves universal calibration.
     assert accepted / repetitions < 0.09
+
+
+
+def test_student_t_probability_rejects_nan_statistic():
+    from research.nra_event.contextual_mean_verification import _student_t_two_sided_p
+
+    import pytest
+
+    with pytest.raises(ValueError, match="must not be NaN"):
+        _student_t_two_sided_p(float("nan"), 10.0)
+
+
+def test_verifier_reports_extreme_finite_inputs_as_unavailable_not_significant():
+    x = np.linspace(-1.0, 1.0, 200).reshape(-1, 1)
+    y = np.where(x[:, 0] <= 0.0, 1.0e200, -1.0e200)
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "numerical_overflow"
