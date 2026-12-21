@@ -120,6 +120,15 @@ def test_split_threshold_handles_adjacent_representable_values():
     assert (left <= threshold) != (right <= threshold)
 
 
+def test_sparse_affine_fit_abstains_when_residual_sum_squares_overflows():
+    from research.nra_event.noisy_sparse_affine_discovery import _fit_support
+
+    x = np.arange(4.0).reshape(-1, 1)
+    y = np.array([1.0e200, -1.0e200, 1.0e200, -1.0e200])
+    assert _fit_support(x, y, ()) is None
+
+
+
 def test_split_threshold_preserves_partitions_for_negative_and_subnormal_values():
     from research.nra_event.contextual_sparse_affine import _split_threshold
 
