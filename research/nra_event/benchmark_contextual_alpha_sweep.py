@@ -183,6 +183,7 @@ def run(
             "The verifier computes a two-sided Student-t reference p-value using Welch-Satterthwaite degrees of freedom; validity remains model-based and is not distribution-free.",
             "Candidates without a finite p-value are counted separately; proposal-level rates treat them as non-acceptances, while tested-only rates use only candidates with valid p-values.",
             "A single candidate split is tested per task; multi-candidate validation workflows need separate multiplicity control.",
+            "Choosing an alpha after inspecting this sweep requires a separate locked confirmatory dataset; the sweep itself is sensitivity analysis, not confirmatory evidence for the selected threshold.",
             "Passing this calibration experiment alone cannot pass G1 or establish performance on independent domains.",
         ],
         "results": families,
