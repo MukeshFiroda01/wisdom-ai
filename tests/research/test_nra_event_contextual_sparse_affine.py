@@ -81,3 +81,19 @@ def test_diagnostic_api_distinguishes_invalid_and_undersized_partitions():
     )
     assert model is None
     assert reason == "no_eligible_partition"
+
+
+def test_diagnostic_api_rejects_non_finite_thresholds():
+    examples = _make_examples()
+    for threshold in (float("nan"), float("inf"), float("-inf")):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, ambiguity_delta_bic=threshold
+        )
+        assert model is None
+        assert reason == "invalid_input"
+
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, minimum_improvement_bic=threshold
+        )
+        assert model is None
+        assert reason == "invalid_input"
