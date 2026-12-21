@@ -76,7 +76,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
     except (TypeError, ValueError, OverflowError):
         thresholds_valid = False
     if not examples or not thresholds_valid:
-        return None, "invalid_input", None, None
+        return None, "invalid_input", None
     try:
         dimensions = len(examples[0][0])
         outputs = len(examples[0][1])
