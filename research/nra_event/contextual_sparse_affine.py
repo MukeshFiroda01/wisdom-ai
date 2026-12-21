@@ -53,15 +53,15 @@ def _split_threshold(left_value: float, right_value: float) -> float:
     return threshold
 
 
-def discover_contextual_sparse_affine_map_with_reason(
+def _discover_contextual_sparse_affine_map_with_global_model(
     examples: Sequence[tuple[Sequence[float], Sequence[float]]],
     *,
     max_features: int = 2,
     min_region_samples: int | None = None,
     ambiguity_delta_bic: float = 2.0,
     minimum_improvement_bic: float = 6.0,
-) -> tuple[ContextualSparseAffineMap | None, str]:
-    """Discover a contextual map and return an exclusive diagnostic outcome.
+) -> tuple[ContextualSparseAffineMap | None, str, NoisySparseAffineMap | None]:
+    """Discover a contextual map and return its diagnostic outcome and global fit.
 
     Diagnostic labels describe the first terminal stage of this discovery run;
     they do not alter the search, scoring, or abstention thresholds.
@@ -76,7 +76,7 @@ def discover_contextual_sparse_affine_map_with_reason(
     except (TypeError, ValueError, OverflowError):
         thresholds_valid = False
     if not examples or not thresholds_valid:
-        return None, "invalid_input"
+        return None, "invalid_input", None
     try:
         dimensions = len(examples[0][0])
         outputs = len(examples[0][1])
@@ -95,12 +95,12 @@ def discover_contextual_sparse_affine_map_with_reason(
         ambiguity_delta_bic=ambiguity_delta_bic,
     )
     if global_model is None:
-        return None, "global_fit_failed"
+        return None, "global_fit_failed", None
     global_bic = _map_bic(global_model)
 
     minimum = min_region_samples or max(12, 4 * (max_features + 1))
     if minimum < 2 * (max_features + 1):
-        return None, "invalid_min_region_samples"
+        return None, "invalid_min_region_samples", global_model
 
     candidates = []
     eligible_partitions = 0
@@ -141,14 +141,14 @@ def discover_contextual_sparse_affine_map_with_reason(
 
     if not candidates:
         if eligible_partitions == 0:
-            return None, "no_eligible_partition"
+            return None, "no_eligible_partition", global_model
         if lower_fit_successes == 0:
-            return None, "lower_fit_failed"
+            return None, "lower_fit_failed", global_model
         if upper_fit_successes == 0:
-            return None, "upper_fit_failed"
+            return None, "upper_fit_failed", global_model
         if scored_partitions and improvement_partitions == 0:
-            return None, "insufficient_bic_improvement"
-        return None, "no_candidate_after_scoring"
+            return None, "insufficient_bic_improvement", global_model
+        return None, "no_candidate_after_scoring", global_model
 
     candidates.sort(key=lambda item: (item[0], item[1], item[2]))
     best = candidates[0]
@@ -158,10 +158,29 @@ def discover_contextual_sparse_affine_map_with_reason(
         and (candidate[1], candidate[2]) != (best[1], best[2])
     ]
     if near:
-        return None, "ambiguous_threshold"
+        return None, "ambiguous_threshold", global_model
     return ContextualSparseAffineMap(
         dimensions, best[1], best[2], best[3], best[4], best[0]
-    ), "accepted"
+    ), "accepted", global_model
+
+
+def discover_contextual_sparse_affine_map_with_reason(
+    examples: Sequence[tuple[Sequence[float], Sequence[float]]],
+    *,
+    max_features: int = 2,
+    min_region_samples: int | None = None,
+    ambiguity_delta_bic: float = 2.0,
+    minimum_improvement_bic: float = 6.0,
+) -> tuple[ContextualSparseAffineMap | None, str]:
+    """Discover a contextual map and return an exclusive diagnostic outcome."""
+    candidate, reason, _global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples,
+        max_features=max_features,
+        min_region_samples=min_region_samples,
+        ambiguity_delta_bic=ambiguity_delta_bic,
+        minimum_improvement_bic=minimum_improvement_bic,
+    )
+    return candidate, reason
 
 
 def discover_contextual_sparse_affine_map(
