@@ -154,10 +154,18 @@ def verify_contextual_mean_change(
         upper_component = var_upper / n_upper
         variance_sum = lower_component + upper_component
         standard_error = sqrt(variance_sum) if variance_sum >= 0.0 else float("nan")
-        denominator = (
-            lower_component * lower_component / (n_lower - 1)
-            + upper_component * upper_component / (n_upper - 1)
-        )
+        component_scale = max(lower_component, upper_component)
+        if component_scale > 0.0 and isfinite(component_scale):
+            scaled_lower = lower_component / component_scale
+            scaled_upper = upper_component / component_scale
+            denominator = (
+                scaled_lower * scaled_lower / (n_lower - 1)
+                + scaled_upper * scaled_upper / (n_upper - 1)
+            )
+        else:
+            scaled_lower = 0.0
+            scaled_upper = 0.0
+            denominator = 0.0
     if not all(isfinite(value) for value in (
         mean_difference, var_lower, var_upper, lower_component,
         upper_component, standard_error, denominator,
@@ -173,17 +181,8 @@ def verify_contextual_mean_change(
             # Normalize before squaring: finite variance components can have
             # a finite Welch denominator while their unscaled sum-of-squares
             # overflows. The ratio is invariant to this common rescaling.
-            component_scale = max(lower_component, upper_component)
-            scaled_lower = lower_component / component_scale
-            scaled_upper = upper_component / component_scale
             scaled_sum = scaled_lower + scaled_upper
-            scaled_denominator = (
-                scaled_lower * scaled_lower / (n_lower - 1)
-                + scaled_upper * scaled_upper / (n_upper - 1)
-            )
-            degrees_of_freedom = (
-                scaled_sum * scaled_sum / scaled_denominator
-            )
+            degrees_of_freedom = scaled_sum * scaled_sum / denominator
         else:
             degrees_of_freedom = float(n_lower + n_upper - 2)
         p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
