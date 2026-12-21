@@ -15,7 +15,7 @@ import numpy as np
 
 from research.nra_event.benchmark_contextual_robustness import _sample, _predict
 from research.nra_event.contextual_mean_verification import verify_contextual_mean_change
-from research.nra_event.contextual_sparse_affine import discover_contextual_sparse_affine_map_with_reason
+from research.nra_event.contextual_sparse_affine import _discover_contextual_sparse_affine_map_with_global_model
 from research.nra_event.noisy_sparse_affine_discovery import discover_noisy_sparse_affine_map
 
 
@@ -95,10 +95,9 @@ def run(
                 x_train, _, y_train = _sample(rng, family, train_size, noise)
                 x_val, _, y_val = _sample(rng, family, validation_size, noise)
                 examples = [(row, (float(y),)) for row, y in zip(x_train, y_train)]
-                candidate, abstention_reason = discover_contextual_sparse_affine_map_with_reason(
+                candidate, abstention_reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
                     examples, max_features=2, minimum_improvement_bic=6.0
                 )
-                global_model = discover_noisy_sparse_affine_map(examples, max_features=2)
                 if candidate is None or global_model is None:
                     abstained += 1
                     seed_abstained += 1
