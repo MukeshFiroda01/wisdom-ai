@@ -95,3 +95,14 @@ def test_verifier_reports_extreme_finite_inputs_as_unavailable_not_significant()
     assert not result["accepted"]
     assert result["p_value"] is None
     assert result["reason"] == "numerical_overflow"
+
+
+def test_welch_degrees_of_freedom_avoids_finite_intermediate_overflow():
+    # Each variance component is finite and the Welch denominator is finite,
+    # but squaring their unscaled sum overflows IEEE-754 float64.
+    x = np.concatenate((np.full(20, -1.0), np.full(20, 1.0))).reshape(-1, 1)
+    y = np.tile(np.array([-0.7e78, 0.7e78]), 20)
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert result["p_value"] == 1.0
+    assert np.isfinite(result["degrees_of_freedom"])
+    assert result["degrees_of_freedom"] > 0.0
