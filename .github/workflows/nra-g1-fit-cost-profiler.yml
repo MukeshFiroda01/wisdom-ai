@@ -1,0 +1,40 @@
+name: NRA G1 fit-cost profiler
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/profile_contextual_fit_cost.py"
+      - "research/nra_event/contextual_sparse_affine.py"
+      - "research/nra_event/noisy_sparse_affine_discovery.py"
+      - "tests/research/test_nra_event_profile_contextual_fit_cost.py"
+      - ".github/workflows/nra-g1-fit-cost-profiler.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run profiler regression tests
+        run: python -m pytest tests/research/test_nra_event_profile_contextual_fit_cost.py -q
+      - name: Profile reduced-size smoke workload
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.profile_contextual_fit_cost --tasks-per-family 1 --seeds 20261231 --train-size 60 --noise 0.04 > artifacts/fit-cost-smoke.json
+      - name: Upload fit-cost smoke results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-fit-cost-smoke
+          path: artifacts/fit-cost-smoke.json
+          if-no-files-found: error
