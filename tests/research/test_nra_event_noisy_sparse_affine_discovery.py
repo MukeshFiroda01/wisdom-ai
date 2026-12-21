@@ -40,3 +40,11 @@ def test_rejects_invalid_numeric_examples():
         [((1.0, float("nan")), (2.0,)), ((2.0, 3.0), (4.0,))],
         max_features=1,
     ) is None
+
+
+def test_rejects_non_finite_ambiguity_thresholds():
+    examples = [((0.0, 1.0), (2.0,)), ((1.0, 0.0), (3.0,)), ((2.0, 1.0), (4.0,))]
+    for threshold in (float("nan"), float("inf"), float("-inf"), None, 10**10000):
+        assert discover_noisy_sparse_affine_map(
+            examples, max_features=1, ambiguity_delta_bic=threshold
+        ) is None

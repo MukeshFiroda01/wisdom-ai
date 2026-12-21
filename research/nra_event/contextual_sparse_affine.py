@@ -7,7 +7,7 @@ conditional-computation architecture.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import log
+from math import isfinite, log
 from typing import Sequence
 
 from research.nra_event.noisy_sparse_affine_discovery import (
@@ -53,7 +53,16 @@ def discover_contextual_sparse_affine_map_with_reason(
     Diagnostic labels describe the first terminal stage of this discovery run;
     they do not alter the search, scoring, or abstention thresholds.
     """
-    if not examples or minimum_improvement_bic < 0 or ambiguity_delta_bic < 0:
+    try:
+        thresholds_valid = (
+            isfinite(minimum_improvement_bic)
+            and isfinite(ambiguity_delta_bic)
+            and minimum_improvement_bic >= 0
+            and ambiguity_delta_bic >= 0
+        )
+    except (TypeError, ValueError, OverflowError):
+        thresholds_valid = False
+    if not examples or not thresholds_valid:
         return None, "invalid_input"
     try:
         dimensions = len(examples[0][0])
