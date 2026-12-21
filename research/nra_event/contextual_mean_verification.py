@@ -169,10 +169,23 @@ def verify_contextual_mean_change(
         p_value = 0.0 if mean_difference != 0.0 else 1.0
     else:
         statistic = mean_difference / standard_error
-        degrees_of_freedom = (
-            (lower_component + upper_component) ** 2 / denominator
-            if denominator > 0.0 else float(n_lower + n_upper - 2)
-        )
+        if denominator > 0.0:
+            # Normalize before squaring: finite variance components can have
+            # a finite Welch denominator while their unscaled sum-of-squares
+            # overflows. The ratio is invariant to this common rescaling.
+            component_scale = max(lower_component, upper_component)
+            scaled_lower = lower_component / component_scale
+            scaled_upper = upper_component / component_scale
+            scaled_sum = scaled_lower + scaled_upper
+            scaled_denominator = (
+                scaled_lower * scaled_lower / (n_lower - 1)
+                + scaled_upper * scaled_upper / (n_upper - 1)
+            )
+            degrees_of_freedom = (
+                scaled_sum * scaled_sum / scaled_denominator
+            )
+        else:
+            degrees_of_freedom = float(n_lower + n_upper - 2)
         p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
     variance_ratio = (
         max(var_lower, var_upper) / min(var_lower, var_upper)
