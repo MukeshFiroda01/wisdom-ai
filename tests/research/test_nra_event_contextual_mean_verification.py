@@ -106,3 +106,20 @@ def test_welch_degrees_of_freedom_avoids_finite_intermediate_overflow():
     assert result["p_value"] == 1.0
     assert np.isfinite(result["degrees_of_freedom"])
     assert result["degrees_of_freedom"] > 0.0
+
+def test_verifier_abstains_when_both_residual_regions_have_zero_variance():
+    x = np.concatenate((np.full(40, -1.0), np.full(40, 1.0))).reshape(-1, 1)
+    y = np.concatenate((np.ones(40), -np.ones(40)))
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "zero_residual_variance"
+
+
+def test_verifier_abstains_on_zero_variance_even_when_region_means_match():
+    x = np.concatenate((np.full(40, -1.0), np.full(40, 1.0))).reshape(-1, 1)
+    y = np.zeros(80)
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "zero_residual_variance"
