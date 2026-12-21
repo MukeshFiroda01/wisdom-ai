@@ -123,3 +123,30 @@ def test_verifier_abstains_on_zero_variance_even_when_region_means_match():
     assert not result["accepted"]
     assert result["p_value"] is None
     assert result["reason"] == "zero_residual_variance"
+
+
+
+def test_verifier_abstains_on_infinite_context_feature():
+    class _InfiniteFeature:
+        context_feature = float("inf")
+        threshold = 0.0
+
+    x = np.linspace(-1.0, 1.0, 80).reshape(-1, 1)
+    y = np.ones(80)
+    result = verify_contextual_mean_change(_Zero(), _InfiniteFeature(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "invalid_input"
+
+
+def test_verifier_output_is_strict_json_when_one_region_variance_is_zero():
+    import json
+
+    rng = np.random.default_rng(20261221)
+    x = np.concatenate((np.full(40, -1.0), np.full(40, 1.0))).reshape(-1, 1)
+    y = np.concatenate((np.ones(40), rng.normal(size=40)))
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert result["lower_residual_variance"] == 0.0
+    assert result["upper_residual_variance"] > 0.0
+    assert result["residual_variance_ratio"] is None
+    json.dumps(result, allow_nan=False)
