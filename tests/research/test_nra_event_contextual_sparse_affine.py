@@ -3,6 +3,7 @@ import numpy as np
 from research.nra_event.contextual_sparse_affine import (
     discover_contextual_sparse_affine_map,
     discover_contextual_sparse_affine_map_with_reason,
+    _discover_contextual_sparse_affine_map_with_global_model,
 )
 
 
@@ -145,3 +146,28 @@ def test_split_threshold_preserves_partitions_for_negative_and_subnormal_values(
         assert left <= threshold < right
         assert left <= threshold
         assert not right <= threshold
+
+
+
+def test_internal_diagnostic_reuses_global_fit_and_preserves_public_result():
+    examples = _make_examples()
+    candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, max_features=2
+    )
+    public_candidate, public_reason = discover_contextual_sparse_affine_map_with_reason(
+        examples, max_features=2
+    )
+    assert reason == public_reason == "accepted"
+    assert candidate == public_candidate
+    assert global_model is not None
+    assert global_model.input_dimensions == 5
+
+
+def test_internal_diagnostic_returns_global_fit_on_late_abstention():
+    examples = _make_examples()
+    candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, min_region_samples=1000
+    )
+    assert candidate is None
+    assert reason == "no_eligible_partition"
+    assert global_model is not None
