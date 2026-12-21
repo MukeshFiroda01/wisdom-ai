@@ -177,6 +177,8 @@ def verify_contextual_mean_change(
         p_value = 0.0 if mean_difference != 0.0 else 1.0
     else:
         statistic = mean_difference / standard_error
+        if not isfinite(statistic):
+            return {"accepted": False, "p_value": None, "reason": "numerical_overflow"}
         if denominator > 0.0:
             # Normalize before squaring: finite variance components can have
             # a finite Welch denominator while their unscaled sum-of-squares
