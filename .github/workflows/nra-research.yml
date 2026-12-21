@@ -78,6 +78,21 @@ jobs:
           tests/research/test_nra_event_affine_transform_discovery.py
           tests/research/test_nra_event_transformation_identity_discovery.py
           tests/research/test_nra_event_vsa_memory.py
+      - name: Run five-seed VSA retrieval and full-payload storage sweep
+        run: >-
+          python -m research.nra_event.benchmark_vsa_memory
+          --dimensions 512 1024 2048
+          --records 2 4 8
+          --noise 0 0.01 0.05
+          --trials 50
+          --seeds 23 31 47 59 71
+          > /tmp/vsa-memory-results.json
+      - name: Upload VSA benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsa-memory-multiseed-results
+          path: /tmp/vsa-memory-results.json
+          if-no-files-found: error
       - name: Benchmark batch versus incremental concept formation
         run: |
           python -m research.nra_event.benchmark_concepts --categories 5 --members 100 --properties 5 --repeats 3
