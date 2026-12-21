@@ -34,3 +34,19 @@ def test_profiler_rejects_invalid_run_parameters():
     with pytest.raises(ValueError):
         from research.nra_event.profile_contextual_fit_cost import run
         run(tasks_per_family=0)
+
+
+def test_profiler_rejects_nonfinite_noise_and_invalid_sizes():
+    import pytest
+
+    from research.nra_event.profile_contextual_fit_cost import run
+
+    for noise in (float("nan"), float("inf"), float("-inf"), 0.0, -0.1):
+        with pytest.raises(ValueError):
+            run(noise=noise)
+    with pytest.raises(ValueError):
+        run(train_size=59)
+    with pytest.raises(ValueError):
+        run(train_size=60.5)
+    with pytest.raises(ValueError):
+        run(tasks_per_family=1.5)
