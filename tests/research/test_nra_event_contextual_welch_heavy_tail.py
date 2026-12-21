@@ -17,11 +17,14 @@ def test_heavy_tail_verifier_audit_accounts_for_proposals_and_verification():
     }
     for row in result["families"]:
         assert row["candidate_proposed"] + row["discovery_abstained"] == 3
+        assert sum(row["discovery_abstention_reasons"].values()) == row["discovery_abstained"]
+        assert all(reason != "accepted" for reason in row["discovery_abstention_reasons"])
         assert row["p_values_tested"] + row["p_values_unavailable"] == row["candidate_proposed"]
         assert row["verifier_accepted"] <= row["p_values_tested"]
         if row["candidate_proposed"]:
             assert 0.0 <= row["verifier_acceptance_rate_among_proposed"] <= 1.0
         assert len(row["per_seed"]) == 1
+        assert sum(row["per_seed"][0]["discovery_abstention_reasons"].values()) == row["per_seed"][0]["discovery_abstained"]
 
 
 def test_heavy_tail_verifier_audit_rejects_duplicate_seeds():
