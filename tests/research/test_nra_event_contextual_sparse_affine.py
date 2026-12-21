@@ -85,7 +85,7 @@ def test_diagnostic_api_distinguishes_invalid_and_undersized_partitions():
 
 def test_diagnostic_api_rejects_non_finite_thresholds():
     examples = _make_examples()
-    for threshold in (float("nan"), float("inf"), float("-inf")):
+    for threshold in (float("nan"), float("inf"), float("-inf"), None, 10**10000):
         model, reason = discover_contextual_sparse_affine_map_with_reason(
             examples, ambiguity_delta_bic=threshold
         )
