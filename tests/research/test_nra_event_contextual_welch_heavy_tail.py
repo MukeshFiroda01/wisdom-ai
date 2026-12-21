@@ -27,3 +27,22 @@ def test_heavy_tail_verifier_audit_accounts_for_proposals_and_verification():
 def test_heavy_tail_verifier_audit_rejects_duplicate_seeds():
     with pytest.raises(ValueError, match="unique seeds"):
         run(tasks_per_family=1, seeds=(7, 7))
+
+
+def test_heavy_tail_alpha_sensitivity_is_monotone_and_explicitly_calibrated():
+    from research.nra_event.benchmark_contextual_welch_heavy_tail import ALPHA_SENSITIVITY
+
+    result = run(
+        tasks_per_family=2,
+        seeds=(20261231,),
+        train_size=120,
+        validation_size=200,
+    )
+    assert ALPHA_SENSITIVITY == (0.05, 0.02, 0.01, 0.005, 0.001, 0.0005, 0.0001)
+    for row in result["families"]:
+        sensitivity = row["alpha_sensitivity"]
+        assert [item["alpha"] for item in sensitivity] == list(ALPHA_SENSITIVITY)
+        counts = [item["accepted"] for item in sensitivity]
+        assert counts == sorted(counts, reverse=True)
+        assert all(item["tested"] == row["p_values_tested"] for item in sensitivity)
+        assert all(item["wilson_95"] is not None for item in sensitivity if item["tested"])

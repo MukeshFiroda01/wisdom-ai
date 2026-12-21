@@ -19,6 +19,10 @@ from research.nra_event.contextual_sparse_affine import discover_contextual_spar
 from research.nra_event.noisy_sparse_affine_discovery import discover_noisy_sparse_affine_map
 
 
+# Predeclared sensitivity points; selecting one still requires a separate locked confirmation set.
+ALPHA_SENSITIVITY = (0.05, 0.02, 0.01, 0.005, 0.001, 0.0005, 0.0001)
+
+
 def _wilson(successes: int, total: int, z: float = 1.959963984540054) -> list[float] | None:
     if total <= 0:
         return None
@@ -115,6 +119,10 @@ def run(
                     str(f): seed_features.count(f) for f in sorted(set(seed_features))
                 },
                 "p_value_median": float(np.median(seed_p_values)) if seed_p_values else None,
+                "alpha_sensitivity": [
+                    {"alpha": alpha, "accepted": sum(p < alpha for p in seed_p_values)}
+                    for alpha in ALPHA_SENSITIVITY
+                ],
             })
 
         families.append({
@@ -139,6 +147,16 @@ def run(
                 exact_feature_accepted / exact_feature if exact_feature else None
             ) if family == "true_switch" else None,
             "p_value_median": float(np.median(p_values)) if p_values else None,
+            "alpha_sensitivity": [
+                {
+                    "alpha": alpha,
+                    "accepted": sum(p < alpha for p in p_values),
+                    "tested": len(p_values),
+                    "acceptance_rate": sum(p < alpha for p in p_values) / len(p_values) if p_values else None,
+                    "wilson_95": _wilson(sum(p < alpha for p in p_values), len(p_values)),
+                }
+                for alpha in ALPHA_SENSITIVITY
+            ],
             "per_seed": per_seed,
         })
 
@@ -167,6 +185,7 @@ def run(
             "Synthetic six-dimensional sparse-affine families only.",
             "Five seed values and task-level Wilson intervals do not replace a broader domain-level replication.",
             "Welch calibration remains model-based; this benchmark tests one heavy-tailed correlated design.",
+            "Alpha sensitivity reuses the same validation p-values and is exploratory calibration, not independent confirmation of a selected alpha.",
             "A false acceptance is a verifier acceptance on a known no-mean-switch family.",
         ],
     }
