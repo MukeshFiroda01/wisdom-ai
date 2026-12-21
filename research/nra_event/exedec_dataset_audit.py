@@ -26,9 +26,9 @@ ASSIGNMENT = re.compile(r"\bx\d+\s*=\s*([^|]+)")
 
 
 def _example_count(inputs, domain: str) -> int:
-    if domain == "deepcoder":
-        if not isinstance(inputs, dict) or not inputs:
-            raise ValueError("DeepCoder inputs must be a non-empty mapping")
+    if domain == "deepcoder" and isinstance(inputs, dict):
+        if not inputs:
+            raise ValueError("DeepCoder inputs mapping must not be empty")
         lengths = []
         for values in inputs.values():
             if not isinstance(values, list):
@@ -37,10 +37,14 @@ def _example_count(inputs, domain: str) -> int:
         if len(set(lengths)) != 1:
             raise ValueError("DeepCoder input columns have inconsistent lengths")
         return lengths[0]
-    if domain == "robustfill":
-        if not isinstance(inputs, list):
-            raise ValueError("RobustFill inputs must be a list")
+    if isinstance(inputs, list):
+        if not all(isinstance(value, str) for value in inputs):
+            raise ValueError("list-form inputs must contain strings")
         return len(inputs)
+    if domain == "deepcoder":
+        raise ValueError("DeepCoder inputs must be a mapping or list of strings")
+    if domain == "robustfill":
+        raise ValueError("RobustFill inputs must be a list of strings")
     raise ValueError(f"unknown domain: {domain}")
 
 
