@@ -76,3 +76,50 @@ def test_heteroscedastic_heavy_tail_null_has_controlled_false_acceptance():
     # A deliberately loose Monte Carlo guard: this is a regression test,
     # not a claim that this one finite simulation proves universal calibration.
     assert accepted / repetitions < 0.09
+
+
+
+def test_student_t_probability_rejects_nan_statistic():
+    from research.nra_event.contextual_mean_verification import _student_t_two_sided_p
+
+    import pytest
+
+    with pytest.raises(ValueError, match="must not be NaN"):
+        _student_t_two_sided_p(float("nan"), 10.0)
+
+
+def test_verifier_reports_extreme_finite_inputs_as_unavailable_not_significant():
+    x = np.linspace(-1.0, 1.0, 200).reshape(-1, 1)
+    y = 1.0e200 * (np.where(x[:, 0] <= 0.0, 1.0, -1.0) + 0.5 * x[:, 0])
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "numerical_overflow"
+
+
+def test_welch_degrees_of_freedom_avoids_finite_intermediate_overflow():
+    # Each variance component is finite and the Welch denominator is finite,
+    # but squaring their unscaled sum overflows IEEE-754 float64.
+    x = np.concatenate((np.full(20, -1.0), np.full(20, 1.0))).reshape(-1, 1)
+    y = np.tile(np.array([-0.5e78, 0.5e78]), 20)
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert result["p_value"] == 1.0
+    assert np.isfinite(result["degrees_of_freedom"])
+    assert result["degrees_of_freedom"] > 0.0
+
+def test_verifier_abstains_when_both_residual_regions_have_zero_variance():
+    x = np.concatenate((np.full(40, -1.0), np.full(40, 1.0))).reshape(-1, 1)
+    y = np.concatenate((np.ones(40), -np.ones(40)))
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "zero_residual_variance"
+
+
+def test_verifier_abstains_on_zero_variance_even_when_region_means_match():
+    x = np.concatenate((np.full(40, -1.0), np.full(40, 1.0))).reshape(-1, 1)
+    y = np.zeros(80)
+    result = verify_contextual_mean_change(_Zero(), _Candidate(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "zero_residual_variance"
