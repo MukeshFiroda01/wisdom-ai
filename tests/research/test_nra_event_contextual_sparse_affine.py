@@ -97,3 +97,24 @@ def test_diagnostic_api_rejects_non_finite_thresholds():
         )
         assert model is None
         assert reason == "invalid_input"
+
+
+def test_split_threshold_avoids_overflow_for_large_finite_values():
+    from research.nra_event.contextual_sparse_affine import _split_threshold
+
+    threshold = _split_threshold(1.0e308, 1.1e308)
+    assert np.isfinite(threshold)
+    assert 1.0e308 <= threshold < 1.1e308
+
+    threshold = _split_threshold(-1.0e308, 1.0e308)
+    assert threshold == 0.0
+
+
+def test_split_threshold_handles_adjacent_representable_values():
+    from research.nra_event.contextual_sparse_affine import _split_threshold
+
+    left = 1.0
+    right = np.nextafter(left, np.inf)
+    threshold = _split_threshold(left, right)
+    assert threshold == left
+    assert (left <= threshold) != (right <= threshold)
