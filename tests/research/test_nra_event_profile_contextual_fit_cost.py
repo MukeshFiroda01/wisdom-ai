@@ -41,7 +41,7 @@ def test_profiler_rejects_nonfinite_noise_and_invalid_sizes():
 
     from research.nra_event.profile_contextual_fit_cost import run
 
-    for noise in (float("nan"), float("inf"), float("-inf"), 0.0, -0.1):
+    for noise in (float("nan"), float("inf"), float("-inf"), 0.0, -0.1, None, "0.1", True):
         with pytest.raises(ValueError):
             run(noise=noise)
     with pytest.raises(ValueError):
