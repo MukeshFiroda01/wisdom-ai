@@ -58,14 +58,14 @@ def test_diagnostic_api_reports_acceptance_without_changing_map():
     assert diagnostic == original
 
 
-def test_diagnostic_api_distinguishes_global_fit_failure():
+def test_diagnostic_api_distinguishes_insufficient_contextual_bic_gain():
     rng = np.random.default_rng(5)
     x = rng.normal(size=(400, 5))
     y = 2.0 + 0.4*x[:, 1] - 1.1*x[:, 3] + rng.normal(scale=0.02, size=len(x))
     examples = [(row, (target,)) for row, target in zip(x, y)]
     model, reason = discover_contextual_sparse_affine_map_with_reason(examples)
     assert model is None
-    assert reason == "global_fit_failed"
+    assert reason == "insufficient_bic_improvement"
 
 
 def test_diagnostic_api_distinguishes_invalid_and_undersized_partitions():
