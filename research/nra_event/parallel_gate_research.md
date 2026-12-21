@@ -31,7 +31,12 @@ Core question:
 
 ### Dataset availability and licensing check (21 Dec 2026)
 
-5. Google DeepMind's ExeDec repository provides ready-to-use JSONL test sets for both DeepCoder and RobustFill. Each domain has six files: `NONE`, `LENGTH_GENERALIZATION`, `COMPOSE_DIFFERENT_CONCEPTS`, `SWITCH_CONCEPT_ORDER`, `COMPOSE_NEW_OP`, and `ADD_OP_FUNCTIONALITY`. The README describes five compositional generalization forms plus the no-generalization control. The test-data files are small (roughly 0.24–0.51 MB each), and the LLM-data files contain 200 test problems per file plus four few-shot training examples per test problem.
+5. Google DeepMind's ExeDec repository provides ready-to-use JSONL test sets for both DeepCoder and RobustFill. Each domain has six files: `NONE`, `LENGTH_GENERALIZATION`, `COMPOSE_DIFFERENT_CONCEPTS`, `SWITCH_CONCEPT_ORDER`, `COMPOSE_NEW_OP`, and `ADD_OP_FUNCTIONALITY`. The README describes five compositional generalization forms plus the no-generalization control. At pinned upstream commit `ef046ce2cc3fcd024e32f5dfe00e69700dac82ed`, I fetched and parsed all 24 JSONL files:
+   - `test_data`: 1,000 problems per domain/split × 2 domains × 6 splits = 12,000 problems.
+   - `llm_data`: 200 problems per domain/split × 2 domains × 6 splits = 2,400 problems, each with exactly four few-shot examples (9,600 example records).
+   - DeepCoder test-data records expose input strings, output strings and reference DSL programs; LLM records expose structured input/output objects and reference programs. RobustFill programs use token encodings separated by `|`, so they require a distinct parser.
+   - The five OOD split names are explicitly represented in files: `LENGTH_GENERALIZATION`, `COMPOSE_DIFFERENT_CONCEPTS`, `SWITCH_CONCEPT_ORDER`, `COMPOSE_NEW_OP`, and `ADD_OP_FUNCTIONALITY`; `NONE` is the no-generalization control.
+   - This is a dataset-format and count audit only; no NRA solver has yet been run on these tasks.
    - Repository: https://github.com/google-deepmind/exedec
    - Parser/format utilities: https://github.com/google-deepmind/exedec/blob/main/data/data_utils.py
    - License stated by repository: code Apache-2.0; other materials CC-BY-4.0.
