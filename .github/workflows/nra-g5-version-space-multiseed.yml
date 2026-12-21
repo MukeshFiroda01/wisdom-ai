@@ -1,0 +1,44 @@
+name: NRA G5 active version-space multi-seed cost audit
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/benchmark_active_version_space_multiseed.py"
+      - "tests/research/test_nra_event_active_version_space_multiseed.py"
+      - ".github/workflows/nra-g5-version-space-multiseed.yml"
+  push:
+    branches:
+      - "research/nra-g5-version-space-multiseed"
+    paths:
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/benchmark_active_version_space_multiseed.py"
+      - "tests/research/test_nra_event_active_version_space_multiseed.py"
+      - ".github/workflows/nra-g5-version-space-multiseed.yml"
+
+jobs:
+  g5-multiseed-cost-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: python -m pip install numpy pytest
+      - name: Run G5 benchmark regression tests
+        run: python -m pytest -q tests/research/test_nra_event_active_version_space_multiseed.py
+      - name: Run 30-seed paired end-to-end cost audit
+        run: |
+          python -m research.nra_event.benchmark_active_version_space_multiseed \
+            --seeds 20270111 20270112 20270113 20270114 20270115 20270116 20270117 20270118 20270119 20270120 \
+                    20270121 20270122 20270123 20270124 20270125 20270126 20270127 20270128 20270129 20270130 \
+                    20270131 20270132 20270133 20270134 20270135 20270136 20270137 20270138 20270139 20270140 \
+            --tasks 100 --bootstrap-replicates 10000 \
+            --output /tmp/nra-g5-version-space-multiseed.json
+      - name: Upload G5 multi-seed results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-g5-version-space-multiseed
+          path: /tmp/nra-g5-version-space-multiseed.json
+          if-no-files-found: error
