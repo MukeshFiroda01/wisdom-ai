@@ -87,8 +87,10 @@ def run(
         not isinstance(train_size, int)
         or isinstance(train_size, bool)
         or train_size < 60
-        or not math.isfinite(noise)
-        or noise <= 0
+        or isinstance(noise, (bool, np.bool_))
+        or not isinstance(noise, (int, float, np.integer, np.floating))
+        or not math.isfinite(float(noise))
+        or float(noise) <= 0
     ):
         raise ValueError("train_size must be an integer >=60 and noise must be finite and positive")
 
