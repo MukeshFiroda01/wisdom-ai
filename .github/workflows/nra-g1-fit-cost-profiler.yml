@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "research/nra_event/profile_contextual_fit_cost.py"
+      - "research/nra_event/benchmark_contextual_fit_reuse.py"
+      - "tests/research/test_nra_event_contextual_fit_reuse.py"
       - "research/nra_event/contextual_sparse_affine.py"
       - "research/nra_event/noisy_sparse_affine_discovery.py"
       - "tests/research/test_nra_event_profile_contextual_fit_cost.py"
@@ -32,6 +34,17 @@ jobs:
         run: |
           mkdir -p artifacts
           python -m research.nra_event.profile_contextual_fit_cost --tasks-per-family 1 --seeds 20261231 20270101 20270102 20270103 20270104 --train-size 500 --noise 0.04 > artifacts/fit-cost-smoke.json
+      - name: Run paired global-fit reuse regression tests
+        run: python -m pytest tests/research/test_nra_event_contextual_fit_reuse.py -q
+      - name: Profile paired legacy and optimized paths
+        run: |
+          python -m research.nra_event.benchmark_contextual_fit_reuse --tasks-per-family 1 --seeds 20261231 20270101 20270102 20270103 20270104 --train-size 500 --noise 0.04 > artifacts/fit-reuse-paired.json
+      - name: Upload paired fit-reuse results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-fit-reuse-paired
+          path: artifacts/fit-reuse-paired.json
+          if-no-files-found: error
       - name: Upload fit-cost smoke results
         uses: actions/upload-artifact@v4
         with:
