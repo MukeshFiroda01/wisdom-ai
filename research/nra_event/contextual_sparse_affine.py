@@ -96,7 +96,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
         outputs = len(examples[0][1])
         x_rows = [tuple(float(v) for v in x) for x, _ in examples]
         y_rows = [tuple(float(v) for v in y) for _, y in examples]
-    except (TypeError, ValueError, OverflowError):
+    except (TypeError, ValueError, OverflowError, IndexError, KeyError):
         return None, "invalid_input", None
     if (
         dimensions < 1
