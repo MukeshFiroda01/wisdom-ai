@@ -22,8 +22,9 @@ def test_intervention_supported_fit_improves_heldout_interventional_prediction()
     result = run_transfer(seed=31, observational_samples=2000,
                           intervention_samples=1000, test_samples=3000)
     assert result["baseline_interventional_rmse"] > 1.0
-    assert result["intervention_supported_rmse"] < result["baseline_interventional_rmse"]
-    assert result["relative_rmse_reduction"] > 0.4
+    assert result["matched_baseline_interventional_rmse"] > 1.0
+    assert result["intervention_supported_rmse"] < result["matched_baseline_interventional_rmse"]
+    assert result["matched_relative_rmse_reduction"] > 0.4
     assert np.allclose(result["intervention_supported_coefficients"], [0.7, 1.4], atol=0.08)
 
 
