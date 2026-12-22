@@ -61,6 +61,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
     ambiguity_delta_bic: float = 2.0,
     minimum_improvement_bic: float = 6.0,
     allow_ambiguous_global_baseline: bool = False,
+    separate_region_variance_penalty: bool = False,
 ) -> tuple[ContextualSparseAffineMap | None, str, NoisySparseAffineMap | None]:
     """Discover a contextual map and return its diagnostic outcome and global fit.
 
@@ -85,6 +86,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
         or not isinstance(max_features, int)
         or max_features < 0
         or not isinstance(allow_ambiguous_global_baseline, bool)
+        or not isinstance(separate_region_variance_penalty, bool)
         or (
             min_region_samples is not None
             and (
@@ -158,8 +160,21 @@ def _discover_contextual_sparse_affine_map_with_global_model(
             if upper is None:
                 continue
             upper_fit_successes += 1
-            # Separate local fits plus one additional threshold parameter.
-            score = _map_bic(lower) + _map_bic(upper) + log(len(examples))
+            # The baseline score includes the extra threshold parameter.
+            # The optional correction adds the incremental BIC cost of one
+            # additional residual-variance parameter per output when the two
+            # regimes estimate separate residual scales. It is off by default
+            # to preserve the original scoring rule during sensitivity tests.
+            variance_penalty = (
+                outputs * (
+                    log(len(lower_rows)) + log(len(upper_rows)) - log(len(examples))
+                )
+                if separate_region_variance_penalty else 0.0
+            )
+            score = (
+                _map_bic(lower) + _map_bic(upper)
+                + log(len(examples)) + variance_penalty
+            )
             scored_partitions += 1
             if global_bic - score < minimum_improvement_bic:
                 continue
