@@ -189,3 +189,22 @@ def test_verifier_rejects_non_integer_region_minimum():
         verify_contextual_mean_change(
             _Zero(), _Candidate(), x, y, minimum_region_samples=2.5
         )
+
+
+def test_verifier_rejects_boolean_or_non_numeric_alpha_and_boolean_feature():
+    import pytest
+
+    x = np.linspace(-1.0, 1.0, 80).reshape(-1, 1)
+    y = np.where(x[:, 0] <= 0.0, 1.0, -1.0)
+    for alpha in (True, float("nan"), "0.05"):
+        with pytest.raises(ValueError):
+            verify_contextual_mean_change(_Zero(), _Candidate(), x, y, alpha=alpha)
+
+    class _BooleanFeature:
+        context_feature = True
+        threshold = 0.0
+
+    result = verify_contextual_mean_change(_Zero(), _BooleanFeature(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "invalid_input"
