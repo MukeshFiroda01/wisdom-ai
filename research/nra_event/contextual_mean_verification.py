@@ -227,7 +227,7 @@ def verify_contextual_mean_change(
                 "n_lower": n_lower,
                 "n_upper": n_upper,
             }
-        if not isfinite(p_value):
+        if not isfinite(p_value) or not 0.0 <= p_value <= 1.0:
             return {
                 "accepted": False,
                 "p_value": None,
