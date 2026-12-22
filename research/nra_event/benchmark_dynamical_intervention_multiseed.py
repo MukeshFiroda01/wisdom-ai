@@ -42,7 +42,9 @@ def run_multiseed(
     summaries = []
     for intervention_n in sizes:
         reductions = []
+        matched_reductions = []
         baseline_errors = []
+        matched_baseline_errors = []
         supported_errors = []
         coefficient_errors = []
         for seed in seeds:
@@ -53,7 +55,9 @@ def run_multiseed(
                 test_samples=test_samples,
             )
             reductions.append(float(result["relative_rmse_reduction"]))
+            matched_reductions.append(float(result["matched_relative_rmse_reduction"]))
             baseline_errors.append(float(result["baseline_interventional_rmse"]))
+            matched_baseline_errors.append(float(result["matched_baseline_interventional_rmse"]))
             supported_errors.append(float(result["intervention_supported_rmse"]))
             coefficients = np.asarray(result["intervention_supported_coefficients"])
             coefficient_errors.append(float(np.linalg.norm(coefficients - np.array([0.7, 1.4]))))
@@ -61,19 +65,26 @@ def run_multiseed(
                 "seed": seed,
                 "intervention_samples": intervention_n,
                 "baseline_interventional_rmse": result["baseline_interventional_rmse"],
+                "matched_baseline_interventional_rmse": result["matched_baseline_interventional_rmse"],
                 "intervention_supported_rmse": result["intervention_supported_rmse"],
-                "relative_rmse_reduction": result["relative_rmse_reduction"],
+                "relative_rmse_reduction_unequal_training_sizes": result["relative_rmse_reduction"],
+                "matched_relative_rmse_reduction": result["matched_relative_rmse_reduction"],
                 "intervention_supported_coefficients": result["intervention_supported_coefficients"],
                 "coefficient_error_l2": coefficient_errors[-1],
             })
         summaries.append({
             "intervention_samples": intervention_n,
             "seed_count": len(seeds),
-            "mean_relative_rmse_reduction": float(np.mean(reductions)),
-            "relative_rmse_reduction_seed_bootstrap_95_ci": _bootstrap_mean_interval(
+            "mean_relative_rmse_reduction_unequal_training_sizes": float(np.mean(reductions)),
+            "unequal_training_sizes_seed_bootstrap_95_ci": _bootstrap_mean_interval(
                 reductions, 700_000 + intervention_n, bootstrap_replicates
             ),
-            "mean_baseline_interventional_rmse": float(np.mean(baseline_errors)),
+            "mean_matched_relative_rmse_reduction": float(np.mean(matched_reductions)),
+            "matched_relative_rmse_reduction_seed_bootstrap_95_ci": _bootstrap_mean_interval(
+                matched_reductions, 800_000 + intervention_n, bootstrap_replicates
+            ),
+            "mean_baseline_interventional_rmse_2000_observational_rows": float(np.mean(baseline_errors)),
+            "mean_matched_baseline_interventional_rmse": float(np.mean(matched_baseline_errors)),
             "mean_intervention_supported_rmse": float(np.mean(supported_errors)),
             "mean_coefficient_error_l2": float(np.mean(coefficient_errors)),
             "per_seed_relative_rmse_reductions": reductions,
@@ -86,8 +97,10 @@ def run_multiseed(
             "test_samples": test_samples,
             "bootstrap_replicates": bootstrap_replicates,
             "bootstrap_unit": "independent seed",
-            "baseline": "OLS on observational transitions only",
-            "intervention_supported": "same OLS estimator on randomized-control transitions only",
+            "baseline": "OLS on observational transitions only (2000 rows)",
+            "sample_matched_baseline": "OLS on observational transitions only, with same row count as intervention fit",
+            "intervention_supported": "same OLS estimator on randomized-control transitions only, same row count as matched baseline",
+            "primary_comparison": "sample-matched observational-only versus intervention-only OLS",
             "test": "separately seeded randomized-control transitions",
             "generator": "s[t+1]=0.7*s[t]+1.4*u[t]+2.0*z[t]+epsilon[t]",
         },
