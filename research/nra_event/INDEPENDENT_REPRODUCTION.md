@@ -62,7 +62,7 @@ External dataset:
 - DeepCoder and RobustFill.
 - Six official splits: NONE, LENGTH_GENERALIZATION, COMPOSE_DIFFERENT_CONCEPTS, SWITCH_CONCEPT_ORDER, COMPOSE_NEW_OP, ADD_OP_FUNCTIONALITY.
 
-The dataset provenance/schema audit covers all 24 `test_data` and `llm_data` files. A restricted DeepCoder interpreter has matched all 6,000 pinned DeepCoder `test_data` reference programs (18,000 I/O examples) with zero parse errors or mismatches. A separate RobustFill adapter is now in CI. Reference-program execution validates adapters only; it does not measure NRA synthesis accuracy. G2 requires an NRA solver and conventional baselines on untouched unseen tasks.
+The dataset provenance/schema audit covers all 24 `test_data` and `llm_data` files. At the pinned ExeDec commit, the restricted DeepCoder interpreter matched all 6,000 `test_data` reference programs (18,000 I/O examples); the RobustFill adapter matched all 6,000 reference programs (24,000 I/O examples). Both reported zero parse errors and zero runtime mismatches. These are adapter compatibility results only; they do not measure NRA synthesis accuracy. G2 still requires an NRA solver and conventional baselines on untouched unseen tasks.
 
 ### G3 — composition
 
@@ -70,7 +70,7 @@ Current evidence is limited to the bounded nine-operator DSL, composition depths
 
 ### G4 — cross-domain transfer
 
-Current causal-intervention results are synthetic. They show transfer under the tested intervention design, not three independent domains. A qualifying reproduction must predeclare domain-specific tasks, train/test boundaries, baselines, and shared primitive definitions before evaluation.
+Current causal-intervention results are synthetic and constitute one domain only. A second temporal system-identification domain has been added in draft PR #27 (`research/nra-g4-dynamical-intervention-domain`): a latent disturbance confounds an observed control input, and randomized-control transitions identify a one-step state-transition rule. Its CI is pending; it is not counted as validated domain evidence yet. The two domains share linear estimation but have different task/data-generating semantics. A third independently defined domain and multi-seed held-out confidence intervals remain required.
 
 ### G5 — efficiency
 
@@ -124,3 +124,35 @@ Open implementation/statistical questions that must be tested rather than assume
 6. **Coverage denominator:** report exact recovery among all requested tasks, among proposed candidates, and among verifier-accepted candidates separately. Never let abstentions disappear from the end-to-end denominator.
 
 No threshold or acceptance floor is changed by these findings.
+
+
+## G1 latest 30-seed heavy-tail verifier audit
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51014102576  
+Commit: `bf59c318df021463f1e3c2d1b5c3b5cd97576f19`  
+Execution: 30/30 per-seed jobs succeeded; 30 raw seed artifacts were uploaded. Seeds: 20261231 and 20270101–20270129. Each seed contains 20 tasks per family; train size 500; validation size 2,000; standardized Student-t noise (df=3); correlated context features with correlation 0.85; predeclared alpha 0.05.
+
+| Family | Requested | Proposed/tested | Verifier accepts | Rate among proposals |
+|---|---:|---:|---:|---:|
+| True contextual switch | 600 | 551 | 551 | 100% accepted conditional on proposal |
+| Variance-only null | 600 | 462 | 18 | 3.90% |
+| Correlated variance-distinct null | 600 | 462 | 20 | 4.33% |
+| Combined nulls | 1,200 | 924 | 38 | 4.11% |
+
+The true-switch discovery pipeline abstained on 49/600 tasks (8.17%). Full-mechanism recovery after verification was 551/600 = 91.83%; seed-cluster bootstrap 95% interval for mean per-seed recovery was 89.17%–94.33%. Conditional verifier acceptance of proposed true-switch candidates was 551/551, but this must not be confused with end-to-end recovery.
+
+For combined nulls, the pooled false acceptance was 38/924 = 4.11%. Seed-cluster bootstrap 95% interval for mean per-seed false acceptance was 2.82%–5.62%. Separate seed-bootstrap intervals were 2.46%–6.14% for variance-only and 2.73%–5.78% for correlated variance-distinct nulls. These intervals are based on 30 seed-level rates; pooled Wilson intervals answer a different question and should not be substituted for the cluster bootstrap.
+
+**Interpretation: G1 remains failed.** The false-acceptance rate exceeds the 1% floor, and full-mechanism recovery is below the 99% floor. The run's successful CI completion validates execution and artifact generation, not the scientific acceptance criteria.
+
+## G1 alternative-null audit execution status
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51014092962  
+Commit: `62abca1684dc055523ba2f6c9f009b6a1d45aad9`
+
+Regression tests and the one-task workload profile succeeded, but all 30 seed shards were ultimately cancelled. There are no complete alternative-null aggregate results from this run. Do not count it as a completed audit or silently combine partial output with the heavy-tail run.
+
+## G4 additional domain work
+
+Draft PR #27: https://github.com/MukeshFiroda01/wisdom-ai/pull/27  
+The added temporal transition benchmark is pending CI validation. It is not merged and is not a G4 pass. If CI passes, it supplies a second synthetic domain design; the third domain and multi-seed confirmatory evidence are still outstanding.
