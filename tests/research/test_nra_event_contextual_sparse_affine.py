@@ -193,3 +193,13 @@ def test_contextual_discovery_rejects_invalid_search_controls_and_malformed_rows
         model, reason = discover_contextual_sparse_affine_map_with_reason(malformed)
         assert model is None
         assert reason == "invalid_input"
+
+
+def test_contextual_discovery_rejects_boolean_bic_thresholds():
+    examples = _make_examples()
+    for keyword in ("ambiguity_delta_bic", "minimum_improvement_bic"):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, **{keyword: True}
+        )
+        assert model is None
+        assert reason == "invalid_input"
