@@ -85,30 +85,41 @@ def discover_noisy_sparse_affine_map(
     *,
     max_features: int = 2,
     ambiguity_delta_bic: float = 2.0,
+    allow_ambiguous: bool = False,
 ) -> NoisySparseAffineMap | None:
     """Fit sparse affine outputs; return None when best supports are ambiguous.
 
-    BIC compares support sizes and fit quality. If a different support lies
-    within ambiguity_delta_bic of the best BIC, the output is not identified
-    strongly enough and the whole map is rejected.
+    BIC compares support sizes and fit quality. By default, a different
+    support within ambiguity_delta_bic of the best BIC causes abstention.
+    allow_ambiguous=True is reserved for diagnostic baselines that need the
+    minimum BIC score even when the corresponding support is not identified.
     """
     try:
         threshold_valid = (
-            isfinite(ambiguity_delta_bic) and ambiguity_delta_bic >= 0
+            not isinstance(ambiguity_delta_bic, bool)
+            and isfinite(ambiguity_delta_bic)
+            and ambiguity_delta_bic >= 0
         )
     except (TypeError, ValueError, OverflowError):
         threshold_valid = False
-    if not examples or max_features < 0 or not threshold_valid:
-        return None
-    dimensions = len(examples[0][0])
-    output_dimensions = len(examples[0][1])
-    if dimensions < 1 or output_dimensions < 1 or max_features > dimensions:
+    if (
+        not examples
+        or not threshold_valid
+        or isinstance(max_features, bool)
+        or not isinstance(max_features, int)
+        or max_features < 0
+        or not isinstance(allow_ambiguous, bool)
+    ):
         return None
 
     try:
+        dimensions = len(examples[0][0])
+        output_dimensions = len(examples[0][1])
+        if dimensions < 1 or output_dimensions < 1 or max_features > dimensions:
+            return None
         x = np.asarray([row[0] for row in examples], dtype=float)
         y = np.asarray([row[1] for row in examples], dtype=float)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, IndexError, KeyError):
         return None
     if x.ndim != 2 or y.ndim != 2 or x.shape[1] != dimensions:
         return None
@@ -134,7 +145,7 @@ def discover_noisy_sparse_affine_map(
             if candidate.features != best.features
             and candidate.bic - best.bic <= ambiguity_delta_bic
         ]
-        if near_ties:
+        if near_ties and not allow_ambiguous:
             return None
         rules.append(best)
 

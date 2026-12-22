@@ -15,8 +15,7 @@ import numpy as np
 
 from research.nra_event.benchmark_contextual_robustness import _sample, _predict
 from research.nra_event.contextual_mean_verification import verify_contextual_mean_change
-from research.nra_event.contextual_sparse_affine import discover_contextual_sparse_affine_map_with_reason
-from research.nra_event.noisy_sparse_affine_discovery import discover_noisy_sparse_affine_map
+from research.nra_event.contextual_sparse_affine import _discover_contextual_sparse_affine_map_with_global_model
 
 
 # Predeclared sensitivity points; selecting one still requires a separate locked confirmation set.
@@ -80,6 +79,11 @@ def run(
         abstention_reasons: dict[str, int] = {}
         selected_features: list[int] = []
         p_values: list[float] = []
+        fallback_attempted = fallback_proposed = fallback_tested = 0
+        fallback_unavailable = fallback_accepted = 0
+        fallback_full_matches = fallback_full_recovered = 0
+        fallback_reasons: dict[str, int] = {}
+        fallback_p_values: list[float] = []
         per_seed = []
 
         for seed in seeds:
@@ -90,21 +94,73 @@ def run(
             seed_abstention_reasons: dict[str, int] = {}
             seed_features: list[int] = []
             seed_p_values: list[float] = []
+            seed_fallback_attempted = seed_fallback_proposed = seed_fallback_tested = 0
+            seed_fallback_unavailable = seed_fallback_accepted = 0
+            seed_fallback_full_matches = seed_fallback_full_recovered = 0
+            seed_fallback_reasons: dict[str, int] = {}
+            seed_fallback_p_values: list[float] = []
 
             for _ in range(tasks_per_family):
                 x_train, _, y_train = _sample(rng, family, train_size, noise)
                 x_val, _, y_val = _sample(rng, family, validation_size, noise)
                 examples = [(row, (float(y),)) for row, y in zip(x_train, y_train)]
-                candidate, abstention_reason = discover_contextual_sparse_affine_map_with_reason(
+                candidate, abstention_reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
                     examples, max_features=2, minimum_improvement_bic=6.0
                 )
-                global_model = discover_noisy_sparse_affine_map(examples, max_features=2)
                 if candidate is None or global_model is None:
                     abstained += 1
                     seed_abstained += 1
                     reason = abstention_reason if candidate is None else "global_model_recheck_failed"
                     abstention_reasons[reason] = abstention_reasons.get(reason, 0) + 1
                     seed_abstention_reasons[reason] = seed_abstention_reasons.get(reason, 0) + 1
+
+                    # Diagnostic-only fallback: if the global sparse model
+                    # abstained solely because equally good supports were
+                    # ambiguous, retain the deterministic minimum-BIC model
+                    # for the global baseline and retry contextual discovery.
+                    # Local-region support ambiguity and all frozen thresholds
+                    # remain unchanged.
+                    if reason == "global_fit_failed":
+                        fallback_attempted += 1
+                        seed_fallback_attempted += 1
+                        fallback_candidate, fallback_reason, fallback_global = (
+                            _discover_contextual_sparse_affine_map_with_global_model(
+                                examples,
+                                max_features=2,
+                                minimum_improvement_bic=6.0,
+                                allow_ambiguous_global_baseline=True,
+                            )
+                        )
+                        fallback_reasons[fallback_reason] = fallback_reasons.get(fallback_reason, 0) + 1
+                        seed_fallback_reasons[fallback_reason] = seed_fallback_reasons.get(fallback_reason, 0) + 1
+                        if fallback_candidate is not None and fallback_global is not None:
+                            fallback_proposed += 1
+                            seed_fallback_proposed += 1
+                            fallback_full = (
+                                family == "true_switch"
+                                and _matches_known_true_switch(fallback_candidate)
+                            )
+                            fallback_full_matches += int(fallback_full)
+                            seed_fallback_full_matches += int(fallback_full)
+                            fallback_result = verify_contextual_mean_change(
+                                fallback_global, fallback_candidate, x_val, y_val,
+                                alpha=alpha, minimum_region_samples=20,
+                            )
+                            fallback_p = fallback_result.get("p_value")
+                            if fallback_p is None or not np.isfinite(float(fallback_p)):
+                                fallback_unavailable += 1
+                                seed_fallback_unavailable += 1
+                            else:
+                                fallback_tested += 1
+                                seed_fallback_tested += 1
+                                fallback_p_values.append(float(fallback_p))
+                                seed_fallback_p_values.append(float(fallback_p))
+                                if bool(fallback_result["accepted"]):
+                                    fallback_accepted += 1
+                                    seed_fallback_accepted += 1
+                                    if fallback_full:
+                                        fallback_full_recovered += 1
+                                        seed_fallback_full_recovered += 1
                     continue
 
                 proposed += 1
@@ -161,6 +217,20 @@ def run(
                     str(f): seed_features.count(f) for f in sorted(set(seed_features))
                 },
                 "p_value_median": float(np.median(seed_p_values)) if seed_p_values else None,
+                "global_ambiguity_fallback": {
+                    "attempted": seed_fallback_attempted,
+                    "candidate_proposed": seed_fallback_proposed,
+                    "p_values_tested": seed_fallback_tested,
+                    "p_values_unavailable": seed_fallback_unavailable,
+                    "verifier_accepted_at_predeclared_alpha": seed_fallback_accepted,
+                    "full_mechanism_matches": seed_fallback_full_matches if family == "true_switch" else None,
+                    "full_mechanism_recovered": seed_fallback_full_recovered if family == "true_switch" else None,
+                    "terminal_reasons": seed_fallback_reasons,
+                    "alpha_sensitivity": [
+                        {"alpha": a, "accepted": sum(p < a for p in seed_fallback_p_values)}
+                        for a in ALPHA_SENSITIVITY
+                    ],
+                },
                 "alpha_sensitivity": [
                     {"alpha": alpha, "accepted": sum(p < alpha for p in seed_p_values)}
                     for alpha in ALPHA_SENSITIVITY
@@ -198,6 +268,31 @@ def run(
                 exact_feature_accepted / exact_feature if exact_feature else None
             ) if family == "true_switch" else None,
             "p_value_median": float(np.median(p_values)) if p_values else None,
+            "global_ambiguity_fallback": {
+                "attempted": fallback_attempted,
+                "candidate_proposed": fallback_proposed,
+                "p_values_tested": fallback_tested,
+                "p_values_unavailable": fallback_unavailable,
+                "verifier_accepted_at_predeclared_alpha": fallback_accepted,
+                "verifier_acceptance_rate_among_tested": fallback_accepted / fallback_tested if fallback_tested else None,
+                "verifier_acceptance_wilson_95_among_tested": _wilson(fallback_accepted, fallback_tested),
+                "full_mechanism_matches": fallback_full_matches if family == "true_switch" else None,
+                "full_mechanism_recovered": fallback_full_recovered if family == "true_switch" else None,
+                "full_mechanism_recovery_rate_among_fallback_attempts": (
+                    fallback_full_recovered / fallback_attempted if fallback_attempted else None
+                ) if family == "true_switch" else None,
+                "terminal_reasons": fallback_reasons,
+                "alpha_sensitivity": [
+                    {
+                        "alpha": a,
+                        "accepted": sum(p < a for p in fallback_p_values),
+                        "tested": len(fallback_p_values),
+                        "acceptance_rate": sum(p < a for p in fallback_p_values) / len(fallback_p_values) if fallback_p_values else None,
+                        "wilson_95": _wilson(sum(p < a for p in fallback_p_values), len(fallback_p_values)),
+                    }
+                    for a in ALPHA_SENSITIVITY
+                ],
+            },
             "alpha_sensitivity": [
                 {
                     "alpha": alpha,
@@ -248,7 +343,7 @@ def run(
             "Five seed values and task-level Wilson intervals do not replace a broader domain-level replication.",
             "Welch calibration remains model-based; this benchmark tests one heavy-tailed correlated design.",
             "Alpha sensitivity reuses the same validation p-values and is exploratory calibration, not independent confirmation of a selected alpha.",
-            "Abstention reason labels are terminal diagnostic categories; they attribute the current implementation path, not a causal decomposition of all possible candidate failures.",
+            "The opt-in ambiguous-global-baseline fallback is exploratory only; it retains the minimum-BIC global support but does not resolve support identifiability. Its results are not used in the strict candidate metrics.",
             "A false acceptance is a verifier acceptance on a known no-mean-switch family.",
         ],
     }

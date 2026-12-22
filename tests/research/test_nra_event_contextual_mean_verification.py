@@ -164,3 +164,47 @@ def test_verifier_output_is_strict_json_when_variance_ratio_overflows():
     assert result["upper_residual_variance"] > 0.0
     assert result["residual_variance_ratio"] is None
     json.dumps(result, allow_nan=False)
+
+
+def test_student_t_probability_matches_scipy_over_seeded_reference_grid():
+    import pytest
+    student_t = pytest.importorskip("scipy.stats").t
+    from research.nra_event.contextual_mean_verification import _student_t_two_sided_p
+
+    statistics = (0.0, 0.1, 1.0, 2.0, 5.0, 12.0, 40.0)
+    degrees = (1.0, 2.0, 3.0, 5.0, 10.0, 30.0, 100.0, 1000.0)
+    for df in degrees:
+        for statistic in statistics:
+            expected = float(2.0 * student_t.sf(abs(statistic), df))
+            actual = _student_t_two_sided_p(statistic, df)
+            assert abs(actual - expected) <= max(2e-10, expected * 2e-8)
+
+
+def test_verifier_rejects_non_integer_region_minimum():
+    import pytest
+
+    x = np.linspace(-1.0, 1.0, 100).reshape(-1, 1)
+    y = np.where(x[:, 0] <= 0.0, 1.0, -1.0)
+    with pytest.raises(ValueError, match="minimum_region_samples"):
+        verify_contextual_mean_change(
+            _Zero(), _Candidate(), x, y, minimum_region_samples=2.5
+        )
+
+
+def test_verifier_rejects_boolean_or_non_numeric_alpha_and_boolean_feature():
+    import pytest
+
+    x = np.linspace(-1.0, 1.0, 80).reshape(-1, 1)
+    y = np.where(x[:, 0] <= 0.0, 1.0, -1.0)
+    for alpha in (True, float("nan"), "0.05"):
+        with pytest.raises(ValueError):
+            verify_contextual_mean_change(_Zero(), _Candidate(), x, y, alpha=alpha)
+
+    class _BooleanFeature:
+        context_feature = True
+        threshold = 0.0
+
+    result = verify_contextual_mean_change(_Zero(), _BooleanFeature(), x, y)
+    assert not result["accepted"]
+    assert result["p_value"] is None
+    assert result["reason"] == "invalid_input"

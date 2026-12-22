@@ -113,3 +113,20 @@ def test_full_mechanism_metric_rejects_non_finite_threshold():
         upper=SimpleNamespace(outputs=(rule((2, 4), (-0.7, -1.5, 0.8)),)),
     )
     assert not _matches_known_true_switch(candidate)
+
+
+def test_global_ambiguity_fallback_is_reported_separately_from_strict_metrics():
+    result = run(
+        tasks_per_family=4,
+        seeds=(20261231, 20270101),
+        train_size=120,
+        validation_size=200,
+    )
+    for family in result["families"]:
+        fallback = family["global_ambiguity_fallback"]
+        assert fallback["attempted"] <= family["discovery_abstention_reasons"].get("global_fit_failed", 0)
+        assert fallback["candidate_proposed"] <= fallback["attempted"]
+        assert fallback["p_values_tested"] + fallback["p_values_unavailable"] == fallback["candidate_proposed"]
+        counts = [item["accepted"] for item in fallback["alpha_sensitivity"]]
+        assert counts == sorted(counts, reverse=True)
+        assert fallback["verifier_accepted_at_predeclared_alpha"] <= fallback["p_values_tested"]

@@ -110,14 +110,33 @@ def verify_contextual_mean_change(
     not a distribution-free guarantee or a correction for testing multiple
     validation candidates.
     """
-    if not 0.0 < alpha < 1.0 or minimum_region_samples < 2:
-        raise ValueError("alpha must be in (0, 1) and minimum_region_samples >= 2")
+    try:
+        alpha_valid = (
+            not isinstance(alpha, bool)
+            and isfinite(alpha)
+            and 0.0 < alpha < 1.0
+        )
+    except (TypeError, ValueError, OverflowError):
+        alpha_valid = False
+    if (
+        not alpha_valid
+        or isinstance(minimum_region_samples, bool)
+        or not isinstance(minimum_region_samples, int)
+        or minimum_region_samples < 2
+    ):
+        raise ValueError("alpha must be in (0, 1) and minimum_region_samples must be an integer >= 2")
     try:
         x = np.asarray(x_validation, dtype=float)
         y = np.asarray(y_validation, dtype=float)
         feature_value = float(candidate.context_feature)
         threshold = float(candidate.threshold)
-        if not isfinite(feature_value) or not feature_value.is_integer() or not isfinite(threshold):
+        if (
+            isinstance(candidate.context_feature, bool)
+            or isinstance(candidate.threshold, bool)
+            or not isfinite(feature_value)
+            or not feature_value.is_integer()
+            or not isfinite(threshold)
+        ):
             return {"accepted": False, "p_value": None, "reason": "invalid_input"}
         feature = int(feature_value)
     except (TypeError, ValueError, AttributeError, OverflowError):
@@ -129,7 +148,7 @@ def verify_contextual_mean_change(
 
     try:
         baseline = np.asarray([global_model.apply(row)[0] for row in x], dtype=float)
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, AttributeError, OverflowError, FloatingPointError):
         return {"accepted": False, "p_value": None, "reason": "prediction_failed"}
     if baseline.shape != y.shape or not np.isfinite(baseline).all():
         return {"accepted": False, "p_value": None, "reason": "invalid_predictions"}
@@ -198,7 +217,24 @@ def verify_contextual_mean_change(
             degrees_of_freedom = scaled_sum * scaled_sum / denominator
         else:
             degrees_of_freedom = float(n_lower + n_upper - 2)
-        p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
+        try:
+            p_value = _student_t_two_sided_p(statistic, degrees_of_freedom)
+        except (ArithmeticError, OverflowError, ValueError, FloatingPointError):
+            return {
+                "accepted": False,
+                "p_value": None,
+                "reason": "p_value_numerical_failure",
+                "n_lower": n_lower,
+                "n_upper": n_upper,
+            }
+        if not isfinite(p_value) or not 0.0 <= p_value <= 1.0:
+            return {
+                "accepted": False,
+                "p_value": None,
+                "reason": "p_value_numerical_failure",
+                "n_lower": n_lower,
+                "n_upper": n_upper,
+            }
     # The ratio is undefined when either sample variance is zero. Use JSON-safe
     # null rather than Infinity, which is not part of the JSON standard.
     variance_ratio = None

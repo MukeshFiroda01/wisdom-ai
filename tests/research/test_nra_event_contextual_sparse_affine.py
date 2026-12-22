@@ -3,6 +3,7 @@ import numpy as np
 from research.nra_event.contextual_sparse_affine import (
     discover_contextual_sparse_affine_map,
     discover_contextual_sparse_affine_map_with_reason,
+    _discover_contextual_sparse_affine_map_with_global_model,
 )
 
 
@@ -145,3 +146,76 @@ def test_split_threshold_preserves_partitions_for_negative_and_subnormal_values(
         assert left <= threshold < right
         assert left <= threshold
         assert not right <= threshold
+
+
+
+def test_internal_diagnostic_reuses_global_fit_and_preserves_public_result():
+    examples = _make_examples()
+    candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, max_features=2
+    )
+    public_candidate, public_reason = discover_contextual_sparse_affine_map_with_reason(
+        examples, max_features=2
+    )
+    assert reason == public_reason == "accepted"
+    assert candidate == public_candidate
+    assert global_model is not None
+    assert global_model.input_dimensions == 5
+
+
+def test_internal_diagnostic_returns_global_fit_on_late_abstention():
+    examples = _make_examples()
+    candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, min_region_samples=1000
+    )
+    assert candidate is None
+    assert reason == "no_eligible_partition"
+    assert global_model is not None
+
+
+def test_contextual_discovery_rejects_invalid_search_controls_and_malformed_rows():
+    examples = _make_examples()
+    for max_features in (-1, 2.5, True, "2"):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, max_features=max_features
+        )
+        assert model is None
+        assert reason == "invalid_input"
+
+    for minimum in (0, -1, 2.5, True):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, min_region_samples=minimum
+        )
+        assert model is None
+        assert reason == "invalid_input"
+
+    for malformed in ([((),)], [(1.0,)], [None]):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(malformed)
+        assert model is None
+        assert reason == "invalid_input"
+
+
+def test_contextual_discovery_rejects_boolean_bic_thresholds():
+    examples = _make_examples()
+    for keyword in ("ambiguity_delta_bic", "minimum_improvement_bic"):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, **{keyword: True}
+        )
+        assert model is None
+        assert reason == "invalid_input"
+
+
+def test_separate_region_variance_penalty_is_opt_in_and_default_is_unchanged():
+    examples = _make_examples()
+    default = _discover_contextual_sparse_affine_map_with_global_model(examples)
+    explicit_default = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, separate_region_variance_penalty=False
+    )
+    assert default == explicit_default
+
+    candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, separate_region_variance_penalty="yes"
+    )
+    assert candidate is None
+    assert reason == "invalid_input"
+    assert global_model is None

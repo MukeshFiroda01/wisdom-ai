@@ -48,3 +48,34 @@ def test_rejects_non_finite_ambiguity_thresholds():
         assert discover_noisy_sparse_affine_map(
             examples, max_features=1, ambiguity_delta_bic=threshold
         ) is None
+
+
+def test_sparse_discovery_rejects_invalid_max_features_and_malformed_rows():
+    examples = [((0.0,), (1.0,)), ((1.0,), (2.0,)), ((2.0,), (3.0,))]
+    for max_features in (-1, 1.5, True, "1"):
+        assert discover_noisy_sparse_affine_map(examples, max_features=max_features) is None
+    for malformed in ([((),)], [(1.0,)], [None]):
+        assert discover_noisy_sparse_affine_map(malformed) is None
+
+
+def test_ambiguous_global_baseline_mode_returns_deterministic_minimum_bic_model():
+    rng = np.random.default_rng(20261222)
+    x0 = rng.normal(size=120)
+    x = np.column_stack((x0, x0))
+    y = 1.5 + 2.0 * x0 + rng.normal(scale=0.05, size=len(x0))
+    examples = [(row, (float(target),)) for row, target in zip(x, y)]
+
+    assert discover_noisy_sparse_affine_map(examples, max_features=1) is None
+    permissive = discover_noisy_sparse_affine_map(
+        examples, max_features=1, allow_ambiguous=True
+    )
+    assert permissive is not None
+    assert permissive.outputs[0].features in {(0,), (1,)}
+    assert discover_noisy_sparse_affine_map(
+        examples, max_features=1, allow_ambiguous="yes"
+    ) is None
+
+
+def test_sparse_discovery_rejects_boolean_ambiguity_threshold():
+    examples = [((0.0,), (1.0,)), ((1.0,), (2.0,)), ((2.0,), (3.0,))]
+    assert discover_noisy_sparse_affine_map(examples, ambiguity_delta_bic=True) is None
