@@ -77,11 +77,18 @@ def profile_pair(examples: Sequence[tuple[Sequence[float], Sequence[float]]], *,
     same_reason = legacy_result[1] == optimized_result[1]
     # When discovery abstains, the old benchmark never performed the
     # caller-side re-fit; only compare global models on proposed candidates.
-    same_global_model = (
+    same_global_model_for_candidate = (
         legacy_result[2] == optimized_result[2]
-        if legacy_result[0] is not None else optimized_result[2] is not None
+        if legacy_result[0] is not None else None
     )
-    if not (same_candidate and same_reason and same_global_model):
+    same_observable_result = (
+        same_candidate and same_reason
+        and (
+            same_global_model_for_candidate is None
+            or same_global_model_for_candidate
+        )
+    )
+    if not same_observable_result:
         raise AssertionError("legacy and optimized paths returned different discovery results")
 
     legacy_fits = measured["legacy"]["fit_attempts"]
@@ -94,7 +101,8 @@ def profile_pair(examples: Sequence[tuple[Sequence[float], Sequence[float]]], *,
         "optimized_elapsed_seconds": measured["optimized"]["elapsed_seconds"],
         "same_candidate": same_candidate,
         "same_reason": same_reason,
-        "same_global_model": same_global_model,
+        "same_global_model_for_candidate": same_global_model_for_candidate,
+        "same_observable_result": same_observable_result,
         "discovery_reason": optimized_result[1],
         "candidate_found": optimized_result[0] is not None,
     }
@@ -143,7 +151,7 @@ def run(*, tasks_per_family: int = 1, seeds: tuple[int, ...] = (20261231, 202701
         "total_optimized_elapsed_seconds": float(sum(optimized_time)),
         "mean_legacy_elapsed_seconds_per_task": float(np.mean(legacy_time)),
         "mean_optimized_elapsed_seconds_per_task": float(np.mean(optimized_time)),
-        "all_candidate_results_identical": all(r["same_candidate"] and r["same_reason"] and r["same_global_model"] for r in records),
+        "all_candidate_results_identical": all(r["same_observable_result"] for r in records),
         "records": records,
         "limitations": [
             "Synthetic six-dimensional sparse-affine workloads only.",
