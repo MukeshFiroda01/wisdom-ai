@@ -1,0 +1,104 @@
+# NRA Independent Reproduction Package
+
+## Purpose
+
+This package is intended to let a researcher outside the authoring group reproduce the current NRA gate evidence. It is a protocol and evidence index, not a claim that independent reproduction has already happened.
+
+Repository: `MukeshFiroda01/wisdom-ai`
+
+The seven-gate question is:
+
+> Can NRA discover useful computational structures from demonstrations and outperform conventional methods on unseen tasks, when discovery and reuse costs are included?
+
+NRA is a research candidate. Results on bounded synthetic workloads do not establish general intelligence or broad superiority.
+
+## Frozen acceptance floors
+
+| Gate | Acceptance floor |
+|---|---|
+| G1 Primitive discovery | At least 99% exact correctness and at most 1% false discoveries |
+| G2 Generalization | At least 95% exact performance on 200 unseen tasks |
+| G3 Composition | At least 90% exact performance on 200 unseen compositions at depths 2–5 |
+| G4 Cross-domain transfer | At least 3 independent domains |
+| G5 Efficiency | At least 10% end-to-end cost reduction, with 95% CI lower bound above 5% |
+| G6 Robustness | Retain at least 80% of clean-condition advantage under stress |
+| G7 Independent reproduction | Independent reproduction within ±20%; target two independent groups |
+
+Do not change these floors after inspecting results. Report failed, inconclusive, and passed-within-scope outcomes separately.
+
+## Reproduction rules
+
+1. Record the exact repository commit, Python version, OS, NumPy/SciPy versions, CPU model, and BLAS implementation.
+2. Use the exact seeds, task counts, train/validation/test sizes, and thresholds recorded by each workflow.
+3. Preserve untouched test/validation data. Do not tune alpha, BIC margins, thresholds, or model choices against the confirmatory split.
+4. Include discovery, setup, serialization/storage, and reuse costs in efficiency comparisons.
+5. Preserve all abstentions and failures in denominators. Report proposal coverage separately from accuracy conditional on a proposal.
+6. Report seed-level results. Task-level confidence intervals alone do not account for clustered tasks generated from shared seeds.
+7. Retain raw JSON artifacts and SHA-256 hashes. A green CI workflow is not a gate pass.
+
+## Evidence index and present limitations
+
+### G1 — primitive discovery
+
+Primary code:
+- `research/nra_event/contextual_sparse_affine.py`
+- `research/nra_event/noisy_sparse_affine_discovery.py`
+- `research/nra_event/contextual_mean_verification.py`
+- `research/nra_event/benchmark_contextual_welch_heavy_tail.py`
+
+Required evidence:
+- Exact gate, threshold, supports, and coefficients.
+- Discovery proposal and abstention rates.
+- Held-out verifier acceptance on independent validation observations.
+- Null-family false acceptance and uncertainty.
+- Seed-level replication and broad null families.
+
+Known limitation: the current heavy-tail study is synthetic. The observed 5% nominal-alpha false acceptance is above the 1% floor. Stricter alpha sensitivity is exploratory until a locked confirmatory set is run. Ambiguous-global-baseline fallback is diagnostic only and must not be silently substituted for the strict result.
+
+### G2 — unseen-task generalization
+
+External dataset:
+- ExeDec, pinned at commit `ef046ce2cc3fcd024e32f5dfe00e69700dac82ed`.
+- DeepCoder and RobustFill.
+- Six official splits: NONE, LENGTH_GENERALIZATION, COMPOSE_DIFFERENT_CONCEPTS, SWITCH_CONCEPT_ORDER, COMPOSE_NEW_OP, ADD_OP_FUNCTIONALITY.
+
+The dataset provenance/schema audit covers all 24 `test_data` and `llm_data` files. Safe reference interpreters are being added for both domains. Reference-program execution validates adapters only; it does not measure NRA synthesis accuracy. G2 requires an NRA solver and conventional baselines on untouched unseen tasks.
+
+### G3 — composition
+
+Current evidence is limited to the bounded nine-operator DSL, composition depths 2–5, and the tested held-out task set. The observed 100% exact composition result is not evidence of arbitrary open-ended composition. Independent reproduction and external task families remain required.
+
+### G4 — cross-domain transfer
+
+Current causal-intervention results are synthetic. They show transfer under the tested intervention design, not three independent domains. A qualifying reproduction must predeclare domain-specific tasks, train/test boundaries, baselines, and shared primitive definitions before evaluation.
+
+### G5 — efficiency
+
+The 30-seed active version-space experiment measured approximately 0.585% mean end-to-end wall-time reduction, with a 95% interval approximately [0.164%, 0.972%]. This is below the 10% floor and its lower-bound requirement. Query-count savings must not be substituted for end-to-end cost savings.
+
+### G6 — robustness
+
+Existing evidence includes heavy-tailed/correlated contextual controls, stateful structural-robustness sweeps, and truncated-observation experiments. Short prefixes materially reduce exact state-machine recovery. A qualifying pass must quantify clean-condition advantage and its retention under predeclared stress conditions; robustness is not established by a few successful smoke tests.
+
+### G7 — independent reproduction
+
+No independent external group has yet reproduced the complete result. To qualify, the reproducer should:
+- Work from a clean clone at a recorded commit.
+- Run the locked protocol without author intervention.
+- Publish raw artifacts, environment details, and failures.
+- Compare exact metrics and uncertainty with the author-run artifacts.
+- Report deviations rather than patching them silently.
+
+## Required final report format
+
+For every gate, publish:
+- Exact commit and artifact hashes.
+- Dataset provenance, license, split, and preprocessing.
+- Task and seed counts.
+- Baselines and their configurations.
+- Point estimates and uncertainty.
+- Abstention/failure counts.
+- Discovery/setup/storage/reuse costs where applicable.
+- Known limitations and the exact scope of any pass.
+
+A gate is not passed merely because tests pass, a benchmark script runs, or a result is promising.
