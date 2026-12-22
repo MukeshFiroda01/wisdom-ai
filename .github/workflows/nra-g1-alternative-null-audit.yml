@@ -1,6 +1,18 @@
 name: NRA G1 alternative null and selection-bias audit
 
 on:
+  push:
+    branches:
+      - research/nra-g1-sharded-audits
+    paths:
+      - "research/nra_event/benchmark_contextual_alternative_nulls.py"
+      - "research/nra_event/benchmark_contextual_g1_workload.py"
+      - "research/nra_event/contextual_mean_verification.py"
+      - "research/nra_event/contextual_sparse_affine.py"
+      - "research/nra_event/noisy_sparse_affine_discovery.py"
+      - "tests/research/test_nra_event_contextual_alternative_nulls.py"
+      - "tests/research/test_nra_event_contextual_g1_workload.py"
+      - ".github/workflows/nra-g1-alternative-null-audit.yml"
   pull_request:
     paths:
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
