@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from research.nra_event.vendor.exedec_robustfill import dsl, tokens
@@ -97,7 +98,6 @@ def audit_robustfill_test_data(data_root: Path) -> dict:
 
 
 if __name__ == "__main__":
-    import re
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
