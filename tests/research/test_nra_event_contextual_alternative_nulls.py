@@ -1,0 +1,15 @@
+from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES, run
+
+
+def test_alternative_null_audit_accounts_for_every_task_and_keeps_primary_holdout():
+    result = run(tasks_per_family=2, seeds=(20261231, 20270101),
+                 train_size=120, validation_size=200, noise=0.04)
+    assert result["protocol"]["candidate_selection_uses_training_only"]
+    assert result["protocol"]["primary_verification_uses_independent_validation"]
+    assert result["protocol"]["train_reuse_is_invalid_selection_bias_diagnostic_only"]
+    assert len(result["results"]) == len(FAMILIES)
+    for family in result["results"]:
+        assert family["tasks_requested"] == 4
+        assert family["candidate_proposed"] + family["discovery_abstained"] == 4
+        assert family["independent_verifier_accepts"] <= family["p_values_tested"]
+        assert family["invalid_train_reuse_accepts"] <= family["invalid_train_reuse_tested"]
