@@ -42,6 +42,7 @@ jobs:
         run: python -m pytest -q tests/research/test_nra_event_contextual_alternative_nulls.py tests/research/test_nra_event_contextual_g1_workload.py
 
   workload-profile:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -64,6 +65,7 @@ jobs:
           if-no-files-found: warn
 
   alternative-null-shards:
+    if: github.event_name == 'push'
     needs: regression-tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
