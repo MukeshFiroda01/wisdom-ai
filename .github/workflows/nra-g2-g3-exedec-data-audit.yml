@@ -4,14 +4,22 @@ on:
   pull_request:
     paths:
       - "research/nra_event/exedec_dataset_audit.py"
+      - "research/nra_event/exedec_deepcoder_interpreter.py"
+      - "research/nra_event/exedec_robustfill_interpreter.py"
       - "tests/research/test_nra_event_exedec_dataset_audit.py"
+      - "tests/research/test_nra_event_exedec_deepcoder_interpreter.py"
+      - "tests/research/test_nra_event_exedec_robustfill_interpreter.py"
       - ".github/workflows/nra-g2-g3-exedec-data-audit.yml"
   push:
     branches:
-      - "research/nra-g2-g3-exedec-data-audit"
+      - "research/nra-g2-deepcoder-safe-interpreter"
     paths:
       - "research/nra_event/exedec_dataset_audit.py"
+      - "research/nra_event/exedec_deepcoder_interpreter.py"
+      - "research/nra_event/exedec_robustfill_interpreter.py"
       - "tests/research/test_nra_event_exedec_dataset_audit.py"
+      - "tests/research/test_nra_event_exedec_deepcoder_interpreter.py"
+      - "tests/research/test_nra_event_exedec_robustfill_interpreter.py"
       - ".github/workflows/nra-g2-g3-exedec-data-audit.yml"
 
 jobs:
@@ -26,6 +34,10 @@ jobs:
         run: python -m pip install pytest
       - name: Run local schema and provenance tests
         run: python -m pytest -q tests/research/test_nra_event_exedec_dataset_audit.py
+      - name: Run safe DeepCoder interpreter tests
+        run: python -m pytest -q tests/research/test_nra_event_exedec_deepcoder_interpreter.py
+      - name: Run safe RobustFill interpreter tests
+        run: python -m pytest -q tests/research/test_nra_event_exedec_robustfill_interpreter.py
       - name: Download pinned ExeDec JSONL test data
         run: |
           set -euo pipefail
@@ -47,6 +59,26 @@ jobs:
           python -m research.nra_event.exedec_dataset_audit \
             --data-root /tmp/exedec/data \
             --output /tmp/exedec/exedec-dataset-audit.json
+      - name: Execute all pinned DeepCoder reference programs with restricted interpreter
+        run: |
+          python -m research.nra_event.exedec_deepcoder_interpreter \
+            --data-root /tmp/exedec/data \
+            --output /tmp/exedec/deepcoder-reference-audit.json
+      - name: Execute all pinned RobustFill reference programs with restricted interpreter
+        run: |
+          python -m research.nra_event.exedec_robustfill_interpreter --data-root /tmp/exedec/data --output /tmp/exedec/robustfill-reference-audit.json
+      - name: Upload RobustFill reference execution audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-exedec-robustfill-reference-audit
+          path: /tmp/exedec/robustfill-reference-audit.json
+          if-no-files-found: error
+      - name: Upload DeepCoder reference execution audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-exedec-deepcoder-reference-audit
+          path: /tmp/exedec/deepcoder-reference-audit.json
+          if-no-files-found: error
       - name: Upload dataset audit manifest
         uses: actions/upload-artifact@v4
         with:
