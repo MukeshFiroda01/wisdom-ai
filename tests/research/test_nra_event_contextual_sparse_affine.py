@@ -203,3 +203,19 @@ def test_contextual_discovery_rejects_boolean_bic_thresholds():
         )
         assert model is None
         assert reason == "invalid_input"
+
+
+def test_separate_region_variance_penalty_is_opt_in_and_default_is_unchanged():
+    examples = _make_examples()
+    default = _discover_contextual_sparse_affine_map_with_global_model(examples)
+    explicit_default = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, separate_region_variance_penalty=False
+    )
+    assert default == explicit_default
+
+    candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
+        examples, separate_region_variance_penalty="yes"
+    )
+    assert candidate is None
+    assert reason == "invalid_input"
+    assert global_model is None
