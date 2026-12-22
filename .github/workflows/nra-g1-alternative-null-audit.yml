@@ -24,6 +24,8 @@ on:
       - "research/nra_event/noisy_sparse_affine_discovery.py"
       - "tests/research/test_nra_event_contextual_alternative_nulls.py"
       - "tests/research/test_nra_event_contextual_g1_workload.py"
+      - "research/nra_event/aggregate_contextual_alternative_null_shards.py"
+      - "tests/research/test_nra_event_aggregate_contextual_alternative_null_shards.py"
       - ".github/workflows/nra-g1-alternative-null-audit.yml"
 
 permissions:
