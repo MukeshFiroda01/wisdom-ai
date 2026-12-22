@@ -85,6 +85,7 @@ def discover_noisy_sparse_affine_map(
     *,
     max_features: int = 2,
     ambiguity_delta_bic: float = 2.0,
+    allow_ambiguous: bool = False,
 ) -> NoisySparseAffineMap | None:
     """Fit sparse affine outputs; return None when best supports are ambiguous.
 
@@ -140,7 +141,7 @@ def discover_noisy_sparse_affine_map(
             if candidate.features != best.features
             and candidate.bic - best.bic <= ambiguity_delta_bic
         ]
-        if near_ties:
+        if near_ties and not allow_ambiguous:
             return None
         rules.append(best)
 
