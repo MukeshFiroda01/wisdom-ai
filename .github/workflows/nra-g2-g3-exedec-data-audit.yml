@@ -13,7 +13,9 @@ on:
       - "research/nra-g2-g3-exedec-data-audit"
     paths:
       - "research/nra_event/exedec_dataset_audit.py"
+      - "research/nra_event/exedec_deepcoder_interpreter.py"
       - "tests/research/test_nra_event_exedec_dataset_audit.py"
+      - "tests/research/test_nra_event_exedec_deepcoder_interpreter.py"
       - ".github/workflows/nra-g2-g3-exedec-data-audit.yml"
 
 jobs:
