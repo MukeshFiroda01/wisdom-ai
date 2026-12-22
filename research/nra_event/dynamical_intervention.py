@@ -124,6 +124,11 @@ def run_transfer(
     observed = generate_transitions(
         observational_samples, seed, intervention_rate=0.0
     )
+    # Sample-size-matched observational control: same number of training rows
+    # as the intervention-supported estimator, but still confounded.
+    matched_observed = generate_transitions(
+        intervention_samples, seed + 300_000, intervention_rate=0.0
+    )
     interventions = generate_transitions(
         intervention_samples, seed + 100_000, intervention_rate=1.0
     )
@@ -131,10 +136,14 @@ def run_transfer(
         test_samples, seed + 200_000, intervention_rate=1.0
     )
     baseline = fit_transition_model(observed)
+    matched_baseline = fit_transition_model(matched_observed)
     # Use randomized transitions alone for the intervention-identified fit;
     # pooling confounded observational rows would reintroduce omitted-variable bias.
     supported = fit_transition_model(interventions)
     baseline_error = rmse(baseline.predict(test.state, test.control), test.next_state)
+    matched_baseline_error = rmse(
+        matched_baseline.predict(test.state, test.control), test.next_state
+    )
     supported_error = rmse(supported.predict(test.state, test.control), test.next_state)
     return {
         "seed": seed,
@@ -143,12 +152,18 @@ def run_transfer(
         "test_samples": test_samples,
         "true_coefficients": [0.7, 1.4],
         "observational_coefficients": baseline.coefficients.tolist(),
+        "matched_observational_coefficients": matched_baseline.coefficients.tolist(),
         "intervention_supported_coefficients": supported.coefficients.tolist(),
         "baseline_interventional_rmse": baseline_error,
+        "matched_baseline_interventional_rmse": matched_baseline_error,
         "intervention_supported_rmse": supported_error,
         "relative_rmse_reduction": (
             (baseline_error - supported_error) / baseline_error
             if baseline_error else 0.0
+        ),
+        "matched_relative_rmse_reduction": (
+            (matched_baseline_error - supported_error) / matched_baseline_error
+            if matched_baseline_error else 0.0
         ),
         "scope": (
             "Synthetic one-step temporal system-identification domain with a "
