@@ -16,10 +16,12 @@ where current state `s[t]` and latent disturbance `z[t]` are independently sampl
 
 ## Locked comparison
 
-- Baseline: ordinary least squares fitted only on observational transitions.
-- Intervention-supported model: the same OLS estimator fitted on randomized-control transitions only. Pooling the confounded observational rows would reintroduce omitted-variable bias in this generator.
+- Primary matched baseline: ordinary least squares fitted only on an observational sample with exactly the same number of rows as the intervention training sample.
+- Intervention-supported model: the same OLS estimator fitted on randomized-control transitions only, with exactly the same number of training rows as the matched baseline. Pooling the confounded observational rows would reintroduce omitted-variable bias in this generator.
+- A 2,000-row observational-only baseline is also retained as a secondary descriptive reference; it is not the primary comparison when intervention sample sizes differ.
 - Test: a separately seeded, fully randomized-control transition set.
-- Primary metric: relative held-out interventional RMSE reduction.
+- Primary metric: relative held-out interventional RMSE reduction versus the sample-size-matched observational-only baseline.
+- Secondary diagnostic: comparison against the fixed 2,000-row observational baseline.
 - Secondary metric: coefficient recovery against the known transition coefficients.
 - Seeds and sample sizes are explicit command/API inputs; the initial regression tests use fixed seeds.
 - No model-selection or hyperparameter tuning is performed on the test set.
@@ -31,4 +33,9 @@ This is a synthetic system-identification domain, not a real robot, industrial p
 
 ## Multi-seed confirmation run
 
-The accompanying `benchmark_dynamical_intervention_multiseed.py` evaluates 30 independent seeds at 250, 1,000, and 4,000 randomized transitions, with 2,000 observational transitions and 2,000 separately generated interventional test transitions per seed. It reports per-seed RMSE reductions, coefficient error, and a seed-level bootstrap 95% interval. The GitHub Actions workflow runs this fixed configuration and uploads the raw JSON artifact. This is still one synthetic temporal domain; the result must not be counted as a G4 pass or as real-world control validation.
+The accompanying `benchmark_dynamical_intervention_multiseed.py` evaluates 30 independent seeds at 250, 1,000, and 4,000 randomized transitions, with 2,000 observational transitions and 2,000 separately generated interventional test transitions per seed. For the primary comparison, it additionally fits a same-size observational-only control for each intervention sample size. It reports per-seed matched RMSE reductions, coefficient error, and seed-level bootstrap 95% intervals. The GitHub Actions workflow runs this fixed configuration and uploads the raw JSON artifact. This is still one synthetic temporal domain; the result must not be counted as a G4 pass or as real-world control validation.
+
+
+## Exploratory first-run result and correction
+
+The first 30-seed run (workflow run 51066274974) reported roughly 43–44% RMSE reduction against a fixed 2,000-row observational baseline while the intervention model used 250, 1,000, or 4,000 rows. That comparison had unequal training sample sizes and is therefore exploratory, not the confirmatory primary result. The benchmark has been revised to add a sample-size-matched observational-only baseline. The revised 30-seed run must replace the first result for any primary claim.
