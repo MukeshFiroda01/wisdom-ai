@@ -74,3 +74,8 @@ def test_ambiguous_global_baseline_mode_returns_deterministic_minimum_bic_model(
     assert discover_noisy_sparse_affine_map(
         examples, max_features=1, allow_ambiguous="yes"
     ) is None
+
+
+def test_sparse_discovery_rejects_boolean_ambiguity_threshold():
+    examples = [((0.0,), (1.0,)), ((1.0,), (2.0,)), ((2.0,), (3.0,))]
+    assert discover_noisy_sparse_affine_map(examples, ambiguity_delta_bic=True) is None
