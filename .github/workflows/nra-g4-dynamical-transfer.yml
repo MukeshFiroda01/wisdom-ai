@@ -37,7 +37,6 @@ jobs:
             tests/research/test_nra_event_dynamical_intervention_multiseed.py
 
   multi-seed-audit:
-    if: github.event_name == 'push'
     needs: regression-tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
