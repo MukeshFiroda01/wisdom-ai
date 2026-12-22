@@ -89,9 +89,10 @@ def discover_noisy_sparse_affine_map(
 ) -> NoisySparseAffineMap | None:
     """Fit sparse affine outputs; return None when best supports are ambiguous.
 
-    BIC compares support sizes and fit quality. If a different support lies
-    within ambiguity_delta_bic of the best BIC, the output is not identified
-    strongly enough and the whole map is rejected.
+    BIC compares support sizes and fit quality. By default, a different
+    support within ambiguity_delta_bic of the best BIC causes abstention.
+    allow_ambiguous=True is reserved for diagnostic baselines that need the
+    minimum BIC score even when the corresponding support is not identified.
     """
     try:
         threshold_valid = (
@@ -105,6 +106,7 @@ def discover_noisy_sparse_affine_map(
         or isinstance(max_features, bool)
         or not isinstance(max_features, int)
         or max_features < 0
+        or not isinstance(allow_ambiguous, bool)
     ):
         return None
 
