@@ -69,7 +69,9 @@ def _discover_contextual_sparse_affine_map_with_global_model(
     """
     try:
         thresholds_valid = (
-            isfinite(minimum_improvement_bic)
+            not isinstance(minimum_improvement_bic, bool)
+            and not isinstance(ambiguity_delta_bic, bool)
+            and isfinite(minimum_improvement_bic)
             and isfinite(ambiguity_delta_bic)
             and minimum_improvement_bic >= 0
             and ambiguity_delta_bic >= 0
