@@ -167,7 +167,8 @@ def test_verifier_output_is_strict_json_when_variance_ratio_overflows():
 
 
 def test_student_t_probability_matches_scipy_over_seeded_reference_grid():
-    from scipy.stats import t as student_t
+    import pytest
+    student_t = pytest.importorskip("scipy.stats").t
     from research.nra_event.contextual_mean_verification import _student_t_two_sided_p
 
     statistics = (0.0, 0.1, 1.0, 2.0, 5.0, 12.0, 40.0)
