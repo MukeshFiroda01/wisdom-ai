@@ -102,3 +102,25 @@ For every gate, publish:
 - Known limitations and the exact scope of any pass.
 
 A gate is not passed merely because tests pass, a benchmark script runs, or a result is promising.
+
+## G1 source-level audit findings (open)
+
+The previous five-seed heavy-tail artifact is a diagnostic baseline, not confirmatory evidence:
+
+- True-switch tasks: 469/500 proposals; 31 abstentions. All 469 proposals matched the known full mechanism before verification.
+- True-switch abstentions: 22 `global_fit_failed`, 9 `ambiguous_threshold`.
+- Variance-only null: 20/385 verifier accepts at alpha 0.05 (5.19%).
+- Correlated variance-distinct null: 20/394 accepts at alpha 0.05 (5.08%).
+- At alpha 0.001: zero observed accepts in either null family (0/385 and 0/394); the task-level Wilson upper bounds were approximately 0.988% and 0.966%. Those intervals do not account for seed clustering.
+- At alpha 0.001, 468/469 proposed true-switch candidates passed verification, but only 468/500 requested true-switch tasks were fully recovered (93.6%). Abstentions count as missed discoveries for end-to-end coverage.
+
+Open implementation/statistical questions that must be tested rather than assumed away:
+
+1. **Global support ambiguity:** the strict global sparse-affine fitter abstains when distinct supports are within the BIC ambiguity margin. The contextual search then stops before trying a local regime split. An opt-in diagnostic fallback now retains the deterministic minimum-BIC global support for the baseline only; it must be compared against the strict path on untouched tasks before any default changes.
+2. **Threshold near-ties:** every adjacent unique context value is a candidate split. The current ambiguity rule abstains when a different threshold lies within the BIC margin, including nearby thresholds on the same feature. The threshold profile and near-optimal interval should be reported to distinguish feature ambiguity from a narrow threshold plateau.
+3. **BIC model accounting:** local regime fits each estimate their own residual scale, while the current split score adds one threshold-parameter penalty. The incremental penalty for an additional regime-specific variance parameter is not explicit. Compare shared-variance and separate-variance likelihood formulations before changing the score.
+4. **Heavy-tail misspecification:** support selection uses least squares and Gaussian BIC while the stress generator uses Student-t noise with three degrees of freedom. Robust-loss or Student-t likelihood alternatives need paired comparisons and exact mechanism checks.
+5. **Multiplicity and prevalence:** the validation split is independent of training-time feature/threshold search, but only a small set of synthetic null families has been tested. Null acceptance conditional on a proposed candidate is not the deployment false-discovery proportion, which also depends on the true/null prevalence mixture.
+6. **Coverage denominator:** report exact recovery among all requested tasks, among proposed candidates, and among verifier-accepted candidates separately. Never let abstentions disappear from the end-to-end denominator.
+
+No threshold or acceptance floor is changed by these findings.
