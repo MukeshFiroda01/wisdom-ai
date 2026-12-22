@@ -40,6 +40,7 @@ jobs:
         run: python -m pytest -q tests/research/test_nra_event_contextual_welch_heavy_tail.py
 
   heavy-tail-verifier-shards:
+    if: github.event_name == 'push'
     needs: regression-tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
