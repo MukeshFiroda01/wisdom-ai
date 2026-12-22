@@ -75,7 +75,21 @@ def _discover_contextual_sparse_affine_map_with_global_model(
         )
     except (TypeError, ValueError, OverflowError):
         thresholds_valid = False
-    if not examples or not thresholds_valid:
+    if (
+        not examples
+        or not thresholds_valid
+        or isinstance(max_features, bool)
+        or not isinstance(max_features, int)
+        or max_features < 0
+        or (
+            min_region_samples is not None
+            and (
+                isinstance(min_region_samples, bool)
+                or not isinstance(min_region_samples, int)
+                or min_region_samples < 1
+            )
+        )
+    ):
         return None, "invalid_input", None
     try:
         dimensions = len(examples[0][0])
@@ -84,7 +98,12 @@ def _discover_contextual_sparse_affine_map_with_global_model(
         y_rows = [tuple(float(v) for v in y) for _, y in examples]
     except (TypeError, ValueError, OverflowError):
         return None, "invalid_input", None
-    if dimensions < 1 or outputs < 1 or any(len(x) != dimensions for x in x_rows):
+    if (
+        dimensions < 1
+        or outputs < 1
+        or max_features > dimensions
+        or any(len(x) != dimensions for x in x_rows)
+    ):
         return None, "invalid_input", None
     if any(len(y) != outputs for y in y_rows):
         return None, "invalid_input", None
@@ -98,7 +117,10 @@ def _discover_contextual_sparse_affine_map_with_global_model(
         return None, "global_fit_failed", None
     global_bic = _map_bic(global_model)
 
-    minimum = min_region_samples or max(12, 4 * (max_features + 1))
+    minimum = (
+        max(12, 4 * (max_features + 1))
+        if min_region_samples is None else min_region_samples
+    )
     if minimum < 2 * (max_features + 1):
         return None, "invalid_min_region_samples", global_model
 
