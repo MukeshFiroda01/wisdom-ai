@@ -62,7 +62,7 @@ External dataset:
 - DeepCoder and RobustFill.
 - Six official splits: NONE, LENGTH_GENERALIZATION, COMPOSE_DIFFERENT_CONCEPTS, SWITCH_CONCEPT_ORDER, COMPOSE_NEW_OP, ADD_OP_FUNCTIONALITY.
 
-The dataset provenance/schema audit covers all 24 `test_data` and `llm_data` files. Safe reference interpreters are being added for both domains. Reference-program execution validates adapters only; it does not measure NRA synthesis accuracy. G2 requires an NRA solver and conventional baselines on untouched unseen tasks.
+The dataset provenance/schema audit covers all 24 `test_data` and `llm_data` files. A restricted DeepCoder interpreter has matched all 6,000 pinned DeepCoder `test_data` reference programs (18,000 I/O examples) with zero parse errors or mismatches. A separate RobustFill adapter is now in CI. Reference-program execution validates adapters only; it does not measure NRA synthesis accuracy. G2 requires an NRA solver and conventional baselines on untouched unseen tasks.
 
 ### G3 — composition
 
@@ -120,7 +120,7 @@ Open implementation/statistical questions that must be tested rather than assume
 2. **Threshold near-ties:** every adjacent unique context value is a candidate split. The current ambiguity rule abstains when a different threshold lies within the BIC margin, including nearby thresholds on the same feature. The threshold profile and near-optimal interval should be reported to distinguish feature ambiguity from a narrow threshold plateau.
 3. **BIC model accounting:** local regime fits each estimate their own residual scale, while the current split score adds one threshold-parameter penalty. The incremental penalty for an additional regime-specific variance parameter is not explicit. Compare shared-variance and separate-variance likelihood formulations before changing the score.
 4. **Heavy-tail misspecification:** support selection uses least squares and Gaussian BIC while the stress generator uses Student-t noise with three degrees of freedom. Robust-loss or Student-t likelihood alternatives need paired comparisons and exact mechanism checks.
-5. **Multiplicity and prevalence:** the validation split is independent of training-time feature/threshold search, but only a small set of synthetic null families has been tested. Null acceptance conditional on a proposed candidate is not the deployment false-discovery proportion, which also depends on the true/null prevalence mixture.
+5. **Multiplicity and prevalence:** the validation split is independent of training-time feature/threshold search, but only a small set of synthetic null families has been tested. Null acceptance conditional on a proposed candidate is not the deployment false-discovery proportion, which also depends on the true/null prevalence mixture. A paired BIC sensitivity experiment now tests the incremental penalty for a second regime-specific residual variance; it is exploratory and leaves the default score unchanged.
 6. **Coverage denominator:** report exact recovery among all requested tasks, among proposed candidates, and among verifier-accepted candidates separately. Never let abstentions disappear from the end-to-end denominator.
 
 No threshold or acceptance floor is changed by these findings.
