@@ -27,3 +27,8 @@ where current state `s[t]` and latent disturbance `z[t]` are independently sampl
 ## Interpretation limits
 
 This is a synthetic system-identification domain, not a real robot, industrial process, physical plant, or general causal-discovery result. It shares a linear estimator with the first domain, so the domain distinction is in the temporal transition task and intervention semantics, not in the estimator family. A third domain must be independently defined and evaluated before G4 can pass. Final G4 evidence must include multi-seed confidence intervals and held-out tasks, not only unit tests.
+
+
+## Multi-seed confirmation run
+
+The accompanying `benchmark_dynamical_intervention_multiseed.py` evaluates 30 independent seeds at 250, 1,000, and 4,000 randomized transitions, with 2,000 observational transitions and 2,000 separately generated interventional test transitions per seed. It reports per-seed RMSE reductions, coefficient error, and a seed-level bootstrap 95% interval. The GitHub Actions workflow runs this fixed configuration and uploads the raw JSON artifact. This is still one synthetic temporal domain; the result must not be counted as a G4 pass or as real-world control validation.
