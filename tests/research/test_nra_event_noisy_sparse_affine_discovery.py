@@ -48,3 +48,11 @@ def test_rejects_non_finite_ambiguity_thresholds():
         assert discover_noisy_sparse_affine_map(
             examples, max_features=1, ambiguity_delta_bic=threshold
         ) is None
+
+
+def test_sparse_discovery_rejects_invalid_max_features_and_malformed_rows():
+    examples = [((0.0,), (1.0,)), ((1.0,), (2.0,)), ((2.0,), (3.0,))]
+    for max_features in (-1, 1.5, True, "1"):
+        assert discover_noisy_sparse_affine_map(examples, max_features=max_features) is None
+    for malformed in ([((),)], [(1.0,)], [None]):
+        assert discover_noisy_sparse_affine_map(malformed) is None
