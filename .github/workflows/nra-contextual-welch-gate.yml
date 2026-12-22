@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install benchmark dependencies
-        run: python -m pip install numpy pytest
+        run: python -m pip install numpy scipy pytest
       - name: Run Welch verifier and calibration tests
         run: python -m pytest -q tests/research/test_nra_event_contextual_mean_verification.py tests/research/test_nra_event_contextual_welch_gate.py
       - name: Run five-seed contextual validation comparison
