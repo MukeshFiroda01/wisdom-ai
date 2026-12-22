@@ -16,7 +16,7 @@ def test_multiseed_benchmark_reports_seed_cluster_uncertainty():
     assert len(result["summaries"]) == 2
     for summary in result["summaries"]:
         assert summary["seed_count"] == 5
-        assert len(summary["relative_rmse_reduction_seed_bootstrap_95_ci"]) == 2
+        assert len(summary["matched_relative_rmse_reduction_seed_bootstrap_95_ci"]) == 2
         assert len(summary["per_seed_relative_rmse_reductions"]) == 5
 
 
