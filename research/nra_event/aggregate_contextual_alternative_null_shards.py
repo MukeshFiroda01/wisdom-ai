@@ -127,11 +127,11 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                 "abstained": sum(row["abstained"] for row in selected),
                 "tested": denominator,
                 "accepted": sum(row["accepted"] for row in selected),
-                "false_acceptance_among_tested": (
+                "verifier_acceptance_rate_among_tested": (
                     sum(row["accepted"] for row in selected) / denominator
                     if denominator else None
                 ),
-                "false_acceptance_among_requested": (
+                "verifier_acceptance_rate_among_requested": (
                     sum(row["accepted"] for row in selected) / (20 * len(families))
                 ),
                 "invalid_train_reuse_rate": (
@@ -140,7 +140,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                     if sum(row["train_reuse_tested"] for row in selected) else None
                 ),
             })
-        rates = [row["false_acceptance_among_tested"] for row in per_seed]
+        rates = [row["verifier_acceptance_rate_among_tested"] for row in per_seed]
         if any(rate is None for rate in rates):
             raise ValueError("at least one seed has no independently tested null proposals")
         pooled_tested = totals["tested"]
@@ -154,9 +154,9 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             "p_values_tested": pooled_tested,
             "p_values_unavailable": totals["unavailable"],
             "independent_verifier_accepts": pooled_accepted,
-            "false_acceptance_among_tested_pooled": pooled_accepted / pooled_tested,
-            "false_acceptance_among_requested_pooled": pooled_accepted / requested,
-            "mean_seed_false_acceptance_among_tested": float(np.mean(rates)),
+            "verifier_acceptance_rate_among_tested_pooled": pooled_accepted / pooled_tested,
+            "verifier_acceptance_rate_among_requested_pooled": pooled_accepted / requested,
+            "mean_seed_verifier_acceptance_rate_among_tested": float(np.mean(rates)),
             "seed_cluster_bootstrap_95_ci": _bootstrap(
                 rates, bootstrap_replicates,
                 20261222 + sum(map(ord, "+".join(families))),
@@ -204,7 +204,7 @@ def main() -> None:
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps({
         "shards": result["shard_count"],
-        "combined_null_false_acceptance": result["combined_nulls"]["false_acceptance_among_tested_pooled"],
+        "combined_null_false_acceptance": result["combined_nulls"]["verifier_acceptance_rate_among_tested_pooled"],
         "combined_null_seed_bootstrap_95_ci": result["combined_nulls"]["seed_cluster_bootstrap_95_ci"],
     }, indent=2))
 
