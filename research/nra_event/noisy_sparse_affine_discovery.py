@@ -96,7 +96,9 @@ def discover_noisy_sparse_affine_map(
     """
     try:
         threshold_valid = (
-            isfinite(ambiguity_delta_bic) and ambiguity_delta_bic >= 0
+            not isinstance(ambiguity_delta_bic, bool)
+            and isfinite(ambiguity_delta_bic)
+            and ambiguity_delta_bic >= 0
         )
     except (TypeError, ValueError, OverflowError):
         threshold_valid = False
