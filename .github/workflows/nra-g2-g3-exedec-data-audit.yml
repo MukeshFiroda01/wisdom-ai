@@ -5,12 +5,12 @@ on:
     paths:
       - "research/nra_event/exedec_dataset_audit.py"
       - "research/nra_event/exedec_deepcoder_interpreter.py"
-      - "tests/research/test_nra_event_exedec_deepcoder_interpreter.py"
       - "tests/research/test_nra_event_exedec_dataset_audit.py"
+      - "tests/research/test_nra_event_exedec_deepcoder_interpreter.py"
       - ".github/workflows/nra-g2-g3-exedec-data-audit.yml"
   push:
     branches:
-      - "research/nra-g2-g3-exedec-data-audit"
+      - "research/nra-g2-deepcoder-safe-interpreter"
     paths:
       - "research/nra_event/exedec_dataset_audit.py"
       - "research/nra_event/exedec_deepcoder_interpreter.py"
@@ -55,7 +55,9 @@ jobs:
             --output /tmp/exedec/exedec-dataset-audit.json
       - name: Execute all pinned DeepCoder reference programs with restricted interpreter
         run: |
-          python -m research.nra_event.exedec_deepcoder_interpreter \\\n            --data-root /tmp/exedec/data \\\n            --output /tmp/exedec/deepcoder-reference-audit.json
+          python -m research.nra_event.exedec_deepcoder_interpreter \
+            --data-root /tmp/exedec/data \
+            --output /tmp/exedec/deepcoder-reference-audit.json
       - name: Upload DeepCoder reference execution audit
         uses: actions/upload-artifact@v4
         with:
