@@ -12,12 +12,12 @@ The known generator is:
 
 `s[t+1] = 0.7 s[t] + 1.4 u[t] + 2.0 z[t] + epsilon[t]`
 
-where current state `s[t]` and latent disturbance `z[t]` are independently sampled. In observational transitions, `u[t] = z[t] + small measurement noise`; in intervention transitions, `u[t]` is randomized independently of `z[t]`. The target is the next state. The fitted predictor observes only current state and control, not the latent disturbance.
+where current state `s[t]` and latent disturbance `z[t]` are independently sampled. In observational transitions, `u[t] = z[t] + small measurement noise`; in intervention transitions, `u[t]` is randomized independently of `z[t]`. The target is the next state. The fitted predictor observes only current state and control, not the latent disturbance. The supported estimator is trained on intervention rows only; observational data are retained for the baseline, not pooled into the identified fit.
 
 ## Locked comparison
 
 - Baseline: ordinary least squares fitted only on observational transitions.
-- Intervention-supported model: the same OLS estimator fitted on observational plus randomized-control transitions.
+- Intervention-supported model: the same OLS estimator fitted on randomized-control transitions only. Pooling the confounded observational rows would reintroduce omitted-variable bias in this generator.
 - Test: a separately seeded, fully randomized-control transition set.
 - Primary metric: relative held-out interventional RMSE reduction.
 - Secondary metric: coefficient recovery against the known transition coefficients.
