@@ -98,17 +98,23 @@ def discover_noisy_sparse_affine_map(
         )
     except (TypeError, ValueError, OverflowError):
         threshold_valid = False
-    if not examples or max_features < 0 or not threshold_valid:
-        return None
-    dimensions = len(examples[0][0])
-    output_dimensions = len(examples[0][1])
-    if dimensions < 1 or output_dimensions < 1 or max_features > dimensions:
+    if (
+        not examples
+        or not threshold_valid
+        or isinstance(max_features, bool)
+        or not isinstance(max_features, int)
+        or max_features < 0
+    ):
         return None
 
     try:
+        dimensions = len(examples[0][0])
+        output_dimensions = len(examples[0][1])
+        if dimensions < 1 or output_dimensions < 1 or max_features > dimensions:
+            return None
         x = np.asarray([row[0] for row in examples], dtype=float)
         y = np.asarray([row[1] for row in examples], dtype=float)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, IndexError, KeyError):
         return None
     if x.ndim != 2 or y.ndim != 2 or x.shape[1] != dimensions:
         return None
