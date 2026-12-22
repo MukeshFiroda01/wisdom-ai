@@ -110,8 +110,13 @@ def verify_contextual_mean_change(
     not a distribution-free guarantee or a correction for testing multiple
     validation candidates.
     """
-    if not 0.0 < alpha < 1.0 or minimum_region_samples < 2:
-        raise ValueError("alpha must be in (0, 1) and minimum_region_samples >= 2")
+    if (
+        not 0.0 < alpha < 1.0
+        or isinstance(minimum_region_samples, bool)
+        or not isinstance(minimum_region_samples, int)
+        or minimum_region_samples < 2
+    ):
+        raise ValueError("alpha must be in (0, 1) and minimum_region_samples must be an integer >= 2")
     try:
         x = np.asarray(x_validation, dtype=float)
         y = np.asarray(y_validation, dtype=float)
@@ -129,7 +134,7 @@ def verify_contextual_mean_change(
 
     try:
         baseline = np.asarray([global_model.apply(row)[0] for row in x], dtype=float)
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, AttributeError, OverflowError, FloatingPointError):
         return {"accepted": False, "p_value": None, "reason": "prediction_failed"}
     if baseline.shape != y.shape or not np.isfinite(baseline).all():
         return {"accepted": False, "p_value": None, "reason": "invalid_predictions"}
