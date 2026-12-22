@@ -60,6 +60,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
     min_region_samples: int | None = None,
     ambiguity_delta_bic: float = 2.0,
     minimum_improvement_bic: float = 6.0,
+    allow_ambiguous_global_baseline: bool = False,
 ) -> tuple[ContextualSparseAffineMap | None, str, NoisySparseAffineMap | None]:
     """Discover a contextual map and return its diagnostic outcome and global fit.
 
@@ -81,6 +82,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
         or isinstance(max_features, bool)
         or not isinstance(max_features, int)
         or max_features < 0
+        or not isinstance(allow_ambiguous_global_baseline, bool)
         or (
             min_region_samples is not None
             and (
@@ -112,6 +114,7 @@ def _discover_contextual_sparse_affine_map_with_global_model(
     global_model = discover_noisy_sparse_affine_map(
         normalized, max_features=max_features,
         ambiguity_delta_bic=ambiguity_delta_bic,
+        allow_ambiguous=allow_ambiguous_global_baseline,
     )
     if global_model is None:
         return None, "global_fit_failed", None
