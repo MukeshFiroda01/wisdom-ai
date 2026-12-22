@@ -22,7 +22,7 @@ def test_official_deepcoder_sample_programs_execute_exactly():
 
 def test_deepcoder_interpreter_supports_scan_zip_and_floor_division():
     program = "x0 = INPUT | x1 = Map (/3) x0 | x2 = Scanl1 (+) x1 | x3 = ZipWith (*) x1 x2 | x4 = Sum x3"
-    assert run_program(program, {"x0": [1, 4, -4]}) == 1
+    assert run_program(program, {"x0": [1, 4, -4]}) == 3
 
 
 def test_parser_rejects_untrusted_python_and_unknown_operations():
