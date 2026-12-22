@@ -37,7 +37,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install numpy pytest
       - name: Run audit regression tests
-        run: python -m pytest -q tests/research/test_nra_event_contextual_welch_heavy_tail.py
+        run: python -m pytest -q tests/research/test_nra_event_contextual_welch_heavy_tail.py tests/research/test_nra_event_aggregate_contextual_seed_audits.py
 
   heavy-tail-verifier-shards:
     if: github.event_name == 'push'
