@@ -131,14 +131,9 @@ def run_transfer(
         test_samples, seed + 200_000, intervention_rate=1.0
     )
     baseline = fit_transition_model(observed)
-    combined = TransitionData(
-        state=np.concatenate((observed.state, interventions.state)),
-        control=np.concatenate((observed.control, interventions.control)),
-        next_state=np.concatenate((observed.next_state, interventions.next_state)),
-        disturbance=np.concatenate((observed.disturbance, interventions.disturbance)),
-        intervened=np.concatenate((observed.intervened, interventions.intervened)),
-    )
-    supported = fit_transition_model(combined)
+    # Use randomized transitions alone for the intervention-identified fit;
+    # pooling confounded observational rows would reintroduce omitted-variable bias.
+    supported = fit_transition_model(interventions)
     baseline_error = rmse(baseline.predict(test.state, test.control), test.next_state)
     supported_error = rmse(supported.predict(test.state, test.control), test.next_state)
     return {
