@@ -48,7 +48,12 @@ def profile_pair(examples: Sequence[tuple[Sequence[float], Sequence[float]]], *,
         candidate, reason = discover_contextual_sparse_affine_map_with_reason(
             examples, max_features=2, minimum_improvement_bic=6.0
         )
-        global_model = discover_noisy_sparse_affine_map(examples, max_features=2)
+        # The pre-optimization benchmark only performed the caller-side
+        # global re-fit when contextual discovery proposed a candidate.
+        global_model = (
+            discover_noisy_sparse_affine_map(examples, max_features=2)
+            if candidate is not None else None
+        )
         return candidate, reason, global_model
 
     def optimized():
@@ -70,7 +75,12 @@ def profile_pair(examples: Sequence[tuple[Sequence[float], Sequence[float]]], *,
     optimized_result = measured["optimized"]["result"]
     same_candidate = legacy_result[0] == optimized_result[0]
     same_reason = legacy_result[1] == optimized_result[1]
-    same_global_model = legacy_result[2] == optimized_result[2]
+    # When discovery abstains, the old benchmark never performed the
+    # caller-side re-fit; only compare global models on proposed candidates.
+    same_global_model = (
+        legacy_result[2] == optimized_result[2]
+        if legacy_result[0] is not None else optimized_result[2] is not None
+    )
     if not (same_candidate and same_reason and same_global_model):
         raise AssertionError("legacy and optimized paths returned different discovery results")
 
