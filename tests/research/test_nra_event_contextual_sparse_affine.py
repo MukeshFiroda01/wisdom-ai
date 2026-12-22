@@ -171,3 +171,25 @@ def test_internal_diagnostic_returns_global_fit_on_late_abstention():
     assert candidate is None
     assert reason == "no_eligible_partition"
     assert global_model is not None
+
+
+def test_contextual_discovery_rejects_invalid_search_controls_and_malformed_rows():
+    examples = _make_examples()
+    for max_features in (-1, 2.5, True, "2"):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, max_features=max_features
+        )
+        assert model is None
+        assert reason == "invalid_input"
+
+    for minimum in (0, -1, 2.5, True):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(
+            examples, min_region_samples=minimum
+        )
+        assert model is None
+        assert reason == "invalid_input"
+
+    for malformed in ([((),)], [(1.0,)], [None]):
+        model, reason = discover_contextual_sparse_affine_map_with_reason(malformed)
+        assert model is None
+        assert reason == "invalid_input"
