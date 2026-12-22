@@ -68,12 +68,13 @@ jobs:
     if: github.event_name == 'push'
     needs: regression-tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 10
       matrix:
         seed: [20261231, 20270101, 20270102, 20270103, 20270104, 20270105, 20270106, 20270107, 20270108, 20270109, 20270110, 20270111, 20270112, 20270113, 20270114, 20270115, 20270116, 20270117, 20270118, 20270119, 20270120, 20270121, 20270122, 20270123, 20270124, 20270125, 20270126, 20270127, 20270128, 20270129]
+        family: [true_switch, homoskedastic_correlated, heteroskedastic_independent, heteroskedastic_correlated, smooth_nonlinear, heavy_tail_contamination, high_dimensional_selection]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,14 +82,14 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install numpy
-      - name: Run all seven predeclared families for this seed
+      - name: Run one predeclared family for this seed
         run: |
           mkdir -p artifacts
-          python -m research.nra_event.benchmark_contextual_alternative_nulls --tasks-per-family 20 --seeds ${{ matrix.seed }} --train-size 500 --validation-size 2000 --alpha 0.05 > artifacts/g1-alternative-null-${{ matrix.seed }}.json
-      - name: Upload this seed's raw audit
+          python -m research.nra_event.benchmark_contextual_alternative_nulls --tasks-per-family 20 --seeds ${{ matrix.seed }} --families ${{ matrix.family }} --train-size 500 --validation-size 2000 --alpha 0.05 > artifacts/g1-alternative-null-${{ matrix.family }}-${{ matrix.seed }}.json
+      - name: Upload this family-seed raw audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nra-g1-alternative-null-seed-${{ matrix.seed }}
-          path: artifacts/g1-alternative-null-${{ matrix.seed }}.json
+          name: nra-g1-alternative-null-${{ matrix.family }}-seed-${{ matrix.seed }}
+          path: artifacts/g1-alternative-null-${{ matrix.family }}-${{ matrix.seed }}.json
           if-no-files-found: warn
