@@ -26,7 +26,9 @@ def test_even_vote_tie_uses_first_observation():
         def __init__(self):
             self.i = 0
         def random(self):
-            value = 0.0 if self.i % 2 == 0 else 0.9
+            # build_design consumes one full eight-symbol trace per repeat.
+            # First repeat flips every symbol; second repeat flips none.
+            value = 0.0 if self.i < 8 else 0.9
             self.i += 1
             return value
     truth = lambda xs: tuple(0 for _ in xs)
