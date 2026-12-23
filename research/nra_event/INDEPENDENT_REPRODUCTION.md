@@ -180,7 +180,7 @@ The audit uses 204 distinct held-out three-operator programs per seed, 102 separ
 | Conventional BFS | 97.745% | 97.157%–98.382% |
 | Shared learned library | 86.765% | 86.275%–87.255% |
 
-The paired seed-bootstrap interval for shared-library minus BFS is −11.765 to −10.196 percentage points. No seed's shared-library exact rate reached 95%. The shared library learned a median of 19 motifs, yet reduced held-out generalization and increased mean search nodes. **This G2 method fails the frozen 95% floor.** The workflow was then expanded to 30 seeds for a stronger confirmatory estimate; that expanded run is pending. This bounded DSL experiment does not test unknown primitive invention.
+The paired seed-bootstrap interval for shared-library minus BFS is −11.765 to −10.196 percentage points. No seed's shared-library exact rate reached 95%. The shared library learned a median of 19 motifs, yet reduced held-out generalization and increased mean search nodes. The failure is primarily coverage/search failure rather than wrong execution among solved tasks: mean solved coverage was 181.5/204 (88.97%) for the library versus 204/204 for BFS; exactness conditional on a solved candidate was 97.53% for the library and 97.75% for BFS. Mean search nodes were 221.24 for the library versus 161.35 for BFS (+37.0%). This points to insufficient candidate coverage and higher search cost as the immediate failure modes. **This G2 method fails the frozen 95% floor.** The workflow was then expanded to 30 seeds for a stronger confirmatory estimate; that expanded run is pending. This bounded DSL experiment does not test unknown primitive invention.
 
 ### G4 third-domain dispatch policy audit (pending corrected CI)
 
