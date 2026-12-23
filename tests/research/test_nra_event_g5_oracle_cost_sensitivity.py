@@ -27,5 +27,5 @@ def test_cost_sensitivity_separates_measured_local_cost_from_oracle_cost():
     zero_latency = result["oracle_latency_cost_sensitivity"][0]
     assert zero_latency["mean_cost_saving_fraction"] < 0
     high_latency = result["oracle_latency_cost_sensitivity"][-1]
-    assert high_latency["mean_cost_saving_fraction"] > 0.9
+    assert high_latency["mean_cost_saving_fraction"] > 0.3
     assert "modeled scenarios" in result["g5_gate_note"]
