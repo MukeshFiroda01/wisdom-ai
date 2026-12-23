@@ -12,3 +12,10 @@ def test_paired_abstention_diagnostic_keeps_true_and_null_families():
     assert result["protocol"]["only_changed_parameter"].startswith(
         "allow_ambiguous_global_baseline"
     )
+
+
+def test_paired_abstention_diagnostic_supports_single_seed_shards():
+    result = run(seeds=(20271201,), tasks_per_family=1)
+    assert result["protocol"]["seeds"] == [20271201]
+    assert len(result["per_seed"]) == 7
+    assert all(row["seed"] == 20271201 for row in result["per_seed"])
