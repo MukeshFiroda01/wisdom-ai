@@ -37,18 +37,25 @@ BOOTSTRAP_REPLICATES = 10_000
 
 
 def _heldout_motif_coverage(programs, candidate_phrases, selected_phrases):
-    """Audit whether true adjacent motifs are identifiable and selected.
-
-    This is a post-selection diagnostic over the frozen held-out programs; it
-    never feeds held-out information back into discovery or selection.
-    """
+    """Post-selection motif audit; held-out programs never affect selection."""
     candidate = {tuple(p) for p in candidate_phrases}
     selected = {tuple(p) for p in selected_phrases}
     rows = []
+    occurrence_total = candidate_occurrences = selected_occurrences = 0
+    unique_total = candidate_unique = selected_unique = 0
     for program in programs:
         true_phrases = [tuple(program[i:i + 2]) for i in range(len(program) - 1)]
+        unique_phrases = set(true_phrases)
         candidate_hits = [p for p in true_phrases if p in candidate]
         selected_hits = [p for p in true_phrases if p in selected]
+        candidate_unique_hits = unique_phrases & candidate
+        selected_unique_hits = unique_phrases & selected
+        occurrence_total += len(true_phrases)
+        candidate_occurrences += len(candidate_hits)
+        selected_occurrences += len(selected_hits)
+        unique_total += len(unique_phrases)
+        candidate_unique += len(candidate_unique_hits)
+        selected_unique += len(selected_unique_hits)
         rows.append({
             "program": list(program),
             "true_adjacent_phrases": [list(p) for p in true_phrases],
@@ -56,15 +63,24 @@ def _heldout_motif_coverage(programs, candidate_phrases, selected_phrases):
             "selected_library_hits": [list(p) for p in selected_hits],
             "identifiable": bool(candidate_hits),
             "selected": bool(selected_hits),
+            "candidate_unique_motif_fraction": len(candidate_unique_hits) / len(unique_phrases) if unique_phrases else 0.0,
+            "selected_unique_motif_fraction": len(selected_unique_hits) / len(unique_phrases) if unique_phrases else 0.0,
         })
+    n = len(rows)
     return {
-        "heldout_programs": len(rows),
+        "heldout_programs": n,
         "programs_with_candidate_pool_hit": sum(r["identifiable"] for r in rows),
-        "candidate_pool_coverage_rate": sum(r["identifiable"] for r in rows) / len(rows) if rows else 0.0,
+        "candidate_pool_coverage_rate": sum(r["identifiable"] for r in rows) / n if n else 0.0,
         "programs_with_selected_library_hit": sum(r["selected"] for r in rows),
-        "selected_library_coverage_rate": sum(r["selected"] for r in rows) / len(rows) if rows else 0.0,
+        "selected_library_coverage_rate": sum(r["selected"] for r in rows) / n if n else 0.0,
+        "candidate_occurrence_weighted_motif_recall": candidate_occurrences / occurrence_total if occurrence_total else 0.0,
+        "selected_occurrence_weighted_motif_recall": selected_occurrences / occurrence_total if occurrence_total else 0.0,
+        "candidate_unique_motif_recall": candidate_unique / unique_total if unique_total else 0.0,
+        "selected_unique_motif_recall": selected_unique / unique_total if unique_total else 0.0,
+        "mean_candidate_unique_motif_fraction_per_program": statistics.mean(r["candidate_unique_motif_fraction"] for r in rows) if rows else 0.0,
+        "mean_selected_unique_motif_fraction_per_program": statistics.mean(r["selected_unique_motif_fraction"] for r in rows) if rows else 0.0,
         "per_program": rows,
-        "interpretation": "Candidate-pool misses indicate a discovery/identifiability limitation; candidate-pool hits not selected indicate a selector limitation. A selected adjacent phrase is only a structural coverage signal, not proof that library synthesis will find or correctly reuse it.",
+        "interpretation": "Program any-hit rates are coarse. Occurrence-weighted and unique-motif recall quantify coverage more fully. These are structural diagnostics, not proof that synthesis will correctly reuse a motif.",
     }
 
 
