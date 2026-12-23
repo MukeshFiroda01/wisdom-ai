@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/nra-g5-peak-memory-profile
+      - research/nra-g5-oracle-cost-sensitivity
     paths:
       - "research/nra_event/benchmark_active_version_space.py"
       - "research/nra_event/benchmark_active_version_space_multiseed.py"
@@ -31,7 +32,7 @@ jobs:
       - run: python -m pytest -q tests/research/test_nra_event_active_version_space_memory.py
 
   heap-profile:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 30
