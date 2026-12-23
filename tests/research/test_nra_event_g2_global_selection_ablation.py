@@ -22,13 +22,13 @@ def test_selector_summary_keeps_bfs_phrase_and_primitive_budgets_separate():
             "global_selection_by_budget": {
                 "8": {"true_motif_selection_rate": 0.20, "elapsed_ms": 50.0,
                       "candidate_evaluations": 1000, "library_size": 8,
-                      "library_definition_tokens": 30},
+                      "library_definition_tokens": 30, "global_total_elapsed_ms": 150},
                 "16": {"true_motif_selection_rate": 0.40, "elapsed_ms": 60.0,
                        "candidate_evaluations": 1100, "library_size": 16,
-                       "library_definition_tokens": 50},
+                       "library_definition_tokens": 50, "global_total_elapsed_ms": 160},
                 "34": {"true_motif_selection_rate": 0.60, "elapsed_ms": 70.0,
                        "candidate_evaluations": 1200, "library_size": 24,
-                       "library_definition_tokens": 70},
+                       "library_definition_tokens": 70, "global_total_elapsed_ms": 170},
             },
         })
     result = summarize(rows, bootstrap_replicates=1000)
@@ -36,3 +36,4 @@ def test_selector_summary_keeps_bfs_phrase_and_primitive_budgets_separate():
     assert result["global_16"]["mean_exact_rate"] < result["global_34"]["mean_exact_rate"]
     assert result["bfs"]["mean_exact_rate"] > result["global_34"]["mean_exact_rate"]
     assert result["global_selection_by_budget"]["34"]["library_size"] == pytest.approx(24)
+    assert result["global_selection_by_budget"]["34"]["global_total_elapsed_ms"] == pytest.approx(170.0)
