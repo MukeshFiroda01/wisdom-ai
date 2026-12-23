@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import tracemalloc
 from time import perf_counter, process_time
 from pathlib import Path
 from statistics import mean, median
@@ -35,7 +36,9 @@ def _inputs(rng: random.Random, count: int) -> list[tuple[int, ...]]:
 def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         query_pool_size: int = 40, heldout_size: int = 100, max_depth: int = 3,
         signature_probe_size: int = 16, target_depth: int = 2,
-        redundant_aliases: int = 0):
+        redundant_aliases: int = 0, measure_memory: bool = False):
+    if not isinstance(measure_memory, bool):
+        raise ValueError("measure_memory must be a bool")
     if redundant_aliases < 0:
         raise ValueError("redundant_aliases must be non-negative")
     if target_depth < 1 or target_depth > max_depth:
@@ -52,8 +55,12 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
     policy_order_counts = {name: [0] * len(policies) for name in policies}
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
-        "elapsed": [], "end_to_end_wall": [], "end_to_end_cpu": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [],
+        "elapsed": [], "end_to_end_wall": [], "end_to_end_cpu": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [], "peak_python_heap_bytes": [],
     } for name in policies}
+
+    tracing_started_here = measure_memory and not tracemalloc.is_tracing()
+    if tracing_started_here:
+        tracemalloc.start()
 
     for task_index in range(tasks):
         hidden = tuple(rng.choice(names) for _ in range(target_depth))
@@ -75,6 +82,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         for position, policy in enumerate(task_policy_order):
             policy_order_counts[policy][position] += 1
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
+            if measure_memory:
+                tracemalloc.reset_peak()
             wall_started = perf_counter()
             cpu_started = process_time()
             result = synthesize_by_version_space_queries(
@@ -83,6 +92,9 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
                 operator_library=library, **kwargs,
             )
             row = records[policy]
+            if measure_memory:
+                _current_bytes, _peak_bytes = tracemalloc.get_traced_memory()
+                row["peak_python_heap_bytes"].append(_peak_bytes)
             row["queries"].append(result.oracle_queries)
             row["resolved"] += int(result.resolved_on_query_pool)
             heldout_evaluations = 0
@@ -102,6 +114,9 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             row["examined"].append(result.programs_examined)
             row["signature_evaluations"].append(result.signature_evaluations)
             row["program_evaluations"].append(result.program_evaluations)
+
+    if tracing_started_here:
+        tracemalloc.stop()
 
     summary = {}
     for policy, row in records.items():
@@ -123,6 +138,9 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             "total_program_evaluations": sum(row["program_evaluations"]),
             "mean_program_evaluations_per_task": mean(row["program_evaluations"]),
             "total_heldout_evaluations": sum(row["heldout_evaluations"]),
+            "mean_peak_python_heap_bytes_per_task": (mean(row["peak_python_heap_bytes"]) if row["peak_python_heap_bytes"] else None),
+            "median_peak_python_heap_bytes_per_task": (median(row["peak_python_heap_bytes"]) if row["peak_python_heap_bytes"] else None),
+            "max_peak_python_heap_bytes": (max(row["peak_python_heap_bytes"]) if row["peak_python_heap_bytes"] else None),
             "total_measured_candidate_and_heldout_evaluations": sum(row["program_evaluations"]) + sum(row["heldout_evaluations"]),
             "per_task_oracle_queries": row["queries"],
         }
@@ -141,6 +159,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "heldout_examples_per_task": heldout_size,
         "operator_count": len(names), "grammar_operator_count": len(library),
         "redundant_aliases": redundant_aliases, "max_program_depth": max_depth,
+        "memory_profiling_enabled": measure_memory,
+        "memory_measurement_scope": "Python tracemalloc peak; excludes native NumPy allocations and OS-level RSS" if measure_memory else None,
         "target_composition_depth": target_depth,
         "policies": summary,
         "policy_order_counts_by_position": policy_order_counts,
@@ -164,11 +184,13 @@ if __name__ == "__main__":
     parser.add_argument("--target-depth", type=int, default=2)
     parser.add_argument("--signature-probe-size", type=int, default=16)
     parser.add_argument("--redundant-aliases", type=int, default=0)
+    parser.add_argument("--measure-memory", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result = run(args.seed, args.tasks, args.train_examples,
                  args.query_pool_size, args.heldout_size, args.max_depth,
-                 args.signature_probe_size, args.target_depth, args.redundant_aliases)
+                 args.signature_probe_size, args.target_depth, args.redundant_aliases,
+                 args.measure_memory)
     rendered = json.dumps(result, indent=2)
     print(rendered)
     if args.output:
