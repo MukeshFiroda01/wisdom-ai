@@ -47,8 +47,28 @@ def summarize_condition(rows, train_examples, bootstrap_replicates):
         motif_counts.append(row["learned_motif_count"])
 
     delta = np.asarray(library_rates) - np.asarray(baseline_rates)
+    diagnostics = [row["training_identifiability"] for row in rows]
+    training_task_count = diagnostics[0]["training_tasks"]
+    exact_program_candidate_rates = [
+        item["exact_true_program_present_in_candidate_set"] / training_task_count
+        for item in diagnostics
+    ]
+    motif_candidate_rates = [
+        item["true_motif_prefix_present_in_candidate_set"] / training_task_count
+        for item in diagnostics
+    ]
+    motif_selected_rates = [
+        item["true_motif_prefix_selected"] / training_task_count
+        for item in diagnostics
+    ]
     return {
         "training_demonstrations_per_task": train_examples,
+        "mean_exact_true_program_candidate_rate": float(np.mean(exact_program_candidate_rates)),
+        "mean_true_motif_candidate_rate": float(np.mean(motif_candidate_rates)),
+        "mean_true_motif_selection_rate": float(np.mean(motif_selected_rates)),
+        "mean_exact_fit_candidates_per_training_task": float(np.mean([
+            item["mean_exact_fit_candidates_per_training_task"] for item in diagnostics
+        ])),
         "independent_seeds": len(rows),
         "heldout_programs_per_seed": rows[0]["heldout_unique_programs"],
         "mean_exact_heldout_rate_library": float(np.mean(library_rates)),
