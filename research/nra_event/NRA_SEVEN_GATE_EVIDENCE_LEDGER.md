@@ -820,3 +820,20 @@ Positive-only training produced 5/5 programs with 100% accuracy on 10,000 positi
 - **G7:** CI and artifact validation remain internal reproducibility checks. No independent external reproduction occurred; remains open.
 
 **Overall decision unchanged: 1/7 passed (G3, bounded known-DSL scope).** No threshold or gate status is changed by this workflow.
+
+
+## 2026-12-23 G6 audit correction — incomplete-episode held-out overlap
+
+A source-level audit of `benchmark_stateful_truncation.py` found that the previously reported incomplete-episode artifact used independent sampling with replacement for the 64 training episodes and 100 held-out sequences from a binary length-8 input space (256 possible sequences). The expected number of distinct full-sequence intersections is approximately 18 per task under that sampling design. This does not make the artifact useless as a truncation stress diagnostic, but it means the previous artifact is not a strict unseen-full-input evaluation. Its held-out accuracy must not be described as fully disjoint generalisation.
+
+A corrective implementation was committed on this branch:
+- `benchmark_stateful_truncation.py` now has an explicit `--disjoint-sequences` mode that samples unique full training and held-out sequences without replacement and asserts zero intersection.
+- It records the split protocol and per-task train/test full-sequence overlap count.
+- It rejects requests exceeding the finite sequence-space capacity.
+- The default IID mode preserves the original random-number draw order so historical outputs remain comparable.
+- `test_nra_event_stateful_truncation.py` adds strict-disjoint and capacity-overflow regression tests.
+- `.github/workflows/nra-research.yml` now runs the truncation stress benchmark in strict-disjoint mode and uploads it under the distinct artifact name `stateful-truncation-disjoint`; the earlier IID artifact remains historical evidence.
+
+**Corrected benchmark is implemented but not yet executed/validated by CI at this ledger entry.** Do not report new disjoint truncation metrics until the corresponding workflow run completes and its artifact is downloaded, hash-checked, and inspected. The earlier IID truncation results remain exploratory only. This correction does not change G6's official status or frozen 80% retention threshold.
+
+The strict-disjoint training/held-out full-sequence split still permits natural overlap among observed short prefixes and held-out prefixes; this is expected partial-information structure, not exact full-sequence leakage. Report full-sequence overlap separately from prefix overlap if a future analysis quantifies the latter.
