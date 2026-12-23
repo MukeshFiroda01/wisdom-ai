@@ -71,8 +71,8 @@ def run(
         raise ValueError("seeds must be non-empty and unique")
     if tasks_per_seed < 1 or train_episodes < 1 or train_length < 1 or test_sequences < 1:
         raise ValueError("all task and sequence dimensions must be positive")
-    if not noise_rates or any(not 0.0 <= rate <= 1.0 for rate in noise_rates):
-        raise ValueError("noise rates must be in [0,1]")
+    if not noise_rates or 0.0 not in noise_rates or any(not 0.0 <= rate <= 1.0 for rate in noise_rates):
+        raise ValueError("noise rates must include clean 0.0 and remain in [0,1]")
     if bootstrap_replicates < 1000:
         raise ValueError("bootstrap_replicates must be >=1000")
 
@@ -160,11 +160,64 @@ def run(
                         values, 20270211 + int(rate * 10000) + len(metric), bootstrap_replicates
                     ),
                 }
+            advantage = None
+            if learner_name != "prefix_tree":
+                clean_deltas = []
+                stress_deltas = []
+                retention = []
+                for seed in seeds:
+                    target_stress = [
+                        row["exact_rate"] for row in per_task
+                        if row["seed"] == seed and row["noise_rate"] == float(rate)
+                        and row["learner"] == learner_name
+                    ]
+                    baseline_stress = [
+                        row["exact_rate"] for row in per_task
+                        if row["seed"] == seed and row["noise_rate"] == float(rate)
+                        and row["learner"] == "prefix_tree"
+                    ]
+                    target_clean = [
+                        row["exact_rate"] for row in per_task
+                        if row["seed"] == seed and row["noise_rate"] == 0.0
+                        and row["learner"] == learner_name
+                    ]
+                    baseline_clean = [
+                        row["exact_rate"] for row in per_task
+                        if row["seed"] == seed and row["noise_rate"] == 0.0
+                        and row["learner"] == "prefix_tree"
+                    ]
+                    clean_delta = (
+                        sum(target_clean) / max(len(target_clean), 1)
+                        - sum(baseline_clean) / max(len(baseline_clean), 1)
+                    )
+                    stress_delta = (
+                        sum(target_stress) / max(len(target_stress), 1)
+                        - sum(baseline_stress) / max(len(baseline_stress), 1)
+                    )
+                    clean_deltas.append(clean_delta)
+                    stress_deltas.append(stress_delta)
+                    if clean_delta > 0.0:
+                        retention.append(stress_delta / clean_delta)
+                advantage = {
+                    "comparison_baseline": "prefix_tree",
+                    "mean_clean_advantage": float(np.mean(clean_deltas)),
+                    "mean_stress_advantage": float(np.mean(stress_deltas)),
+                    "positive_clean_advantage_seeds": len(retention),
+                    "advantage_retention_mean_on_positive_clean_seeds": (
+                        float(np.mean(retention)) if retention else None
+                    ),
+                    "advantage_retention_seed_bootstrap_95_ci": (
+                        _bootstrap_ci(retention, 20270219 + int(rate * 10000), bootstrap_replicates)
+                        if len(retention) >= 2 else None
+                    ),
+                    "gate_floor": 0.80,
+                }
             summary.append({
                 "noise_rate": float(rate),
                 "learner": learner_name,
                 "task_count": len(selected),
                 "seed_count": len(seeds),
+                "advantage_retention": advantage,
                 **metric_summary,
             })
 
