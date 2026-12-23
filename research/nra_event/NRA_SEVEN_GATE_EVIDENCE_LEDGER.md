@@ -615,3 +615,35 @@ For EDSM, median exact-machine recovery (median across seed-level task medians; 
 At budget 16, the 8-state exact rate rises from 3% at prefix cap 2 to 51% at cap 8; the 4-state rate rises from 18.5% to 100%. Thus, longer training episodes substantially improve exact recovery, while short-prefix truncation is a severe stressor even with 64 episodes. These are descriptive medians/MADs across only three seed clusters, not confidence intervals.
 
 **Decision:** retain this as supplemental G6 stress evidence only. It does not report the frozen clean-condition advantage-retention calculation against a matched baseline, and it is not the strict-disjoint sequence sweep. It cannot pass G6 or replace the required ≥80% retention test. The PR #59 workflow was still running when this artifact was inspected; treat the artifact as an available partial result, not final workflow completion.
+
+
+## 2026-12-23 continuation — completed stateful stress artifacts
+
+The available artifacts from workflow run [51369595819](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595819) were downloaded and parsed. These are supplemental synthetic Mealy-machine evaluations; they do not satisfy the frozen G6 clean-versus-stress advantage-retention test.
+
+### Structural-complexity sweep
+
+Artifact: `stateful-structural-robustness`, artifact ID `17679708262`. Configuration: three seeds (20261225–20261227), nominal state sizes 4/8, input alphabet sizes 2/3/4, output alphabet sizes 2/4, budgets 4/16/32, eight tasks per configuration per seed, and 100 held-out sequences/task. The evaluation uses the same horizon for training and held-out sequences.
+
+For EDSM at budget 32, median exact-machine recovery across seed-level task medians was:
+
+| Input alphabet | Output alphabet | 4 states | 8 states |
+|---:|---:|---:|---:|
+| 2 | 2 | 100% | 99.5% |
+| 2 | 4 | 100% | 100% |
+| 3 | 2 | 100% | 86% |
+| 3 | 4 | 100% | 88.5% |
+| 4 | 2 | 98.5% | 40.5% |
+| 4 | 4 | 100% | 76.5% |
+
+Across all EDSM rows in the sweep, median exact recovery ranged from 0% to 100%. At budget 4, increasing input alphabet and state complexity caused substantial degradation; at budget 32, the 8-state / four-symbol-input / two-symbol-output cell remained at 40.5%. This is evidence of sample-complexity sensitivity, not a clean-to-stress retention estimate. The three-seed medians/MADs are descriptive and must not be presented as confidence intervals.
+
+### Truncated-prefix stress
+
+Artifact: `stateful-truncation`, artifact ID `17680408612`; three seeds (20261228–20261230), 12 tasks/state size/seed, budgets 16/32/64, 64 training episodes, random prefix truncation, and 100 full-length held-out sequences/task. The previously recorded budget-64 table remains the relevant descriptive summary: EDSM exact recovery for 4-state machines was 22% at prefix cap 2 and 100% at caps 6/8; for 8-state machines it was 7% at cap 2 and 95% at cap 8.
+
+**Decision:** both artifacts strengthen the negative robustness characterization: larger input alphabets, larger machines, and short observed prefixes can sharply reduce exact recovery. Neither artifact computes the frozen ≥80% clean-condition advantage-retention statistic against a matched baseline under the predeclared stress suite. G6 remains NOT PASSED. The artifact scope is synthetic deterministic Mealy machines; no noisy labels or internal missing events are included.
+
+### Workflow status boundary
+
+At inspection, the associated research primitive-test job and the PR #55 strict-disjoint workflow were still in progress; the full strict-disjoint artifact was not yet available. Do not infer its result from these separate same-horizon or truncation artifacts.
