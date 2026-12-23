@@ -25,7 +25,7 @@ def test_disjoint_sweep_uses_zero_overlap_and_preserves_seed_level_results():
 
 
 def test_disjoint_sweep_rejects_capacity_overflow_and_duplicate_seeds():
-    with pytest.raises(ValueError, match="sequence space"):
+    with pytest.raises(ValueError, match="strict binary split"):
         run_disjoint_sweep(
             tasks=1, seeds=(1,), state_sizes=(2,), budgets=(4,),
             train_length=2, test_sequences=2,
