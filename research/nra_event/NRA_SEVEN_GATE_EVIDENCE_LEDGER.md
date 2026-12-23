@@ -740,3 +740,23 @@ The strict-disjoint results for the nominal-8 tier at budget 16, by horizon, are
 These are same-horizon, strict-unseen-input synthetic evaluations with three seeds and descriptive median/MAD aggregation. They are not a clean-versus-stress retention experiment, do not establish generalisation to unseen machine-generation families, and do not pass G6. State-merging is a defined-prediction comparator for these results; whether it is the appropriate frozen clean-condition baseline for the G6 stress-retention endpoint must be predeclared before any confirmatory rerun. Do not retrofit the baseline after examining stress results.
 
 **Recommended next G6 protocol correction:** freeze a task-matched comparator that has nonzero defined coverage in both clean and stress conditions; report paired per-machine differences, exact recovery, event accuracy, event coverage, abstentions and model size; define the clean advantage denominator before generating stress outcomes; and keep the 80% retention threshold unchanged. Prefix-tree remains a separate memorization/coverage control rather than the advantage denominator.
+
+
+## G1–G7 implementation follow-up (2026-12-23)
+
+### G1 — calibration execution boundary
+Inspected the exact PR #56 calibration workflow and implementation. The workflow is intentionally manual for the full run: it uses `workflow_dispatch` with `tasks_per_family` defaulting to 10,000; pull-request events run only the 20-task-per-family smoke test. The full workflow has a six-hour job timeout. The calibration harness defaults to seven null families, 500 training examples and 4,000 independent validation examples per task, and evaluates three bandwidths. The smoke workflow completing successfully therefore does not mean the full calibration ran. The connected GitHub actions interface available in this session exposes run inspection and artifact download but no workflow-dispatch action; no full calibration dispatch is claimed. Keep the diagnostic uncalibrated until a full artifact is available.
+
+### G2 — external benchmark remains blocked before confirmatory use
+The PSB2 adapter source uses a local seeded RNG and a single reservoir sample to create disjoint train/test random pools, with edge cases assigned to training. This is a sound project-defined split-control improvement over independently sampling both sets. It still computes local SHA-256 digests rather than validating against an independently pinned trusted release digest, and the dataset license remains unresolved. Do not launch or report PSB2 as a confirmatory benchmark until provenance, license and canonical task-file integrity are resolved. The adapter is not evidence of unseen-primitive performance by itself.
+
+### G5 — measurement scope remains bounded
+The PR #59 source confirms randomized policy order per task, a separately measured shared setup interval, and a reported equal amortized setup share. The measured policy interval still excludes process startup, environment setup, external oracle/network latency, and library learning/maintenance. Preserve the reported counterbalanced timings under their declared boundary; do not relabel them as full lifecycle cost.
+
+### G7 — status
+The validator branch's prior CI success remains a schema/integrity result only. No external clean-room reproduction has been performed or claimed.
+
+### CI note
+After the latest evidence-ledger update, PR #39's ordinary pytest run was cancelled and its research-primitive run was queued at the time of inspection. The previous PR #55 strict-disjoint research job remained in progress, while the corresponding tests workflow had passed. A queued, cancelled or still-running workflow is not a pass; recheck the latest commit's own runs before reporting final CI status.
+
+No thresholds or gate statuses are changed by this source-level follow-up.
