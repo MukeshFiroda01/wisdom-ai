@@ -24,7 +24,7 @@ def build_design(truth,inputs,factor,rng,rate):
     denoised=[]
     for g in groups:
         seq=g[0][0]
-        y=tuple(1 if sum(x[1][i] for x in g)*2>=len(g) else 0 for i in range(LENGTH))
+        y=tuple((1 if sum(x[1][i] for x in g)*2>len(g) else 0 if sum(x[1][i] for x in g)*2<len(g) else g[0][1][i]) for i in range(LENGTH))
         denoised.append((seq,y))
     assert len(raw)==EPISODES and len(denoised)==EPISODES//factor
     return raw,denoised
