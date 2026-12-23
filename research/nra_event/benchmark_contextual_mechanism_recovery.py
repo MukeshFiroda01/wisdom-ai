@@ -67,8 +67,10 @@ def mechanism_recovery(candidate) -> dict:
             "lower_max_absolute_coefficient_error": None,
             "upper_max_absolute_coefficient_error": None,
         }
-    lower = _rule_recovery(candidate.lower, EXPECTED["lower_support"], EXPECTED["lower_coefficients"])
-    upper = _rule_recovery(candidate.upper, EXPECTED["upper_support"], EXPECTED["upper_coefficients"])
+    if len(candidate.lower.outputs) != 1 or len(candidate.upper.outputs) != 1:
+        raise ValueError("ground-truth audit expects exactly one output rule per region")
+    lower = _rule_recovery(candidate.lower.outputs[0], EXPECTED["lower_support"], EXPECTED["lower_coefficients"])
+    upper = _rule_recovery(candidate.upper.outputs[0], EXPECTED["upper_support"], EXPECTED["upper_coefficients"])
     threshold_error = abs(float(candidate.threshold) - EXPECTED["threshold"])
     context_ok = candidate.context_feature == EXPECTED["context_feature"]
     threshold_ok = isfinite(threshold_error) and threshold_error <= THRESHOLD_ABS_TOLERANCE
