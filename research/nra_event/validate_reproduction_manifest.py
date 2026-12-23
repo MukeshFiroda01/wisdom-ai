@@ -48,7 +48,7 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
     if errors:
         return errors
 
-    if manifest["schema_version"] != 1:
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
         errors.append("schema_version must equal 1")
     if not isinstance(manifest["gate"], str) or manifest["gate"] not in {f"G{i}" for i in range(1, 8)}:
         errors.append("gate must be one of G1 through G7")
