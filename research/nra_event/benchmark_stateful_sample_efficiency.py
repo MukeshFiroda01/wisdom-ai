@@ -20,6 +20,7 @@ from typing import Sequence
 
 from research.nra_event.stateful_primitives import discover_stateful_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
+from research.nra_event.sequence_split import sample_disjoint_sequences
 
 Trace = tuple[tuple[int, ...], tuple[int, ...]]
 
@@ -198,6 +199,7 @@ def run(
     test_length: int | None = None,
     seed: int = 20261217,
     random_mealy_states: int = 4,
+    disjoint_sequences: bool = False,
 ) -> dict:
     if tasks < 1 or not budgets or any(budget < 1 for budget in budgets):
         raise ValueError("tasks and all budgets must be positive")
@@ -227,14 +229,32 @@ def run(
                 "reachable_states": oracle.reachable_states,
                 "minimal_states": oracle.minimal_states,
             }
-            episodes = []
-            for _ in range(max(budgets)):
-                inputs = tuple(data_rng.randrange(2) for _ in range(train_length))
-                episodes.append((inputs, oracle(inputs)))
-            heldout = []
-            for _ in range(test_sequences):
-                inputs = tuple(data_rng.randrange(2) for _ in range(test_length))
-                heldout.append((inputs, oracle(inputs)))
+            if disjoint_sequences:
+                if test_length != train_length:
+                    raise ValueError(
+                        "strict disjoint sequence mode requires equal train/test horizons"
+                    )
+                train_inputs, heldout_inputs = sample_disjoint_sequences(
+                    data_rng,
+                    train_count=max(budgets),
+                    test_count=test_sequences,
+                    sequence_length=train_length,
+                    alphabet_size=2,
+                )
+            else:
+                train_inputs = [
+                    tuple(data_rng.randrange(2) for _ in range(train_length))
+                    for _ in range(max(budgets))
+                ]
+                heldout_inputs = [
+                    tuple(data_rng.randrange(2) for _ in range(test_length))
+                    for _ in range(test_sequences)
+                ]
+            episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
+            heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
+            sequence_overlap_count = len(
+                set(train_inputs).intersection(heldout_inputs)
+            )
 
             for budget in budgets:
                 training = episodes[:budget]
@@ -266,6 +286,7 @@ def run(
                         "serialized_bytes": _model_bytes(model),
                         "build_seconds": build_seconds,
                         "heldout_prediction_seconds": prediction_seconds,
+                        "train_test_sequence_overlap_count": sequence_overlap_count,
                         **score,
                     })
 
@@ -309,7 +330,14 @@ def run(
             "state_counts": "per task: nominal, reachable, and minimized states; learners are scored against the minimized equivalent machine",
             "seed": seed,
             "random_mealy_nominal_states": random_mealy_states,
-            "random_streams": "machine generation and episode inputs use independent deterministic streams; input sequences are paired across complexity tiers for the same seed/task",
+            "random_streams": "machine generation and episode inputs use independent deterministic streams",
+            "sequence_split_protocol": (
+                "strict_unique_disjoint" if disjoint_sequences else "iid_with_replacement"
+            ),
+            "train_test_sequence_overlap_count_by_task": (
+                "zero by construction" if disjoint_sequences else "measured per learner row"
+            ),
+            "finite_sequence_space_capacity": 2 ** train_length if test_length == train_length else None,
         },
         "summary": summary,
         "scope": "synthetic deterministic Mealy machines; not a general intelligence benchmark",
@@ -325,12 +353,17 @@ def main() -> None:
     parser.add_argument("--random-mealy-states", type=int, default=4)
     parser.add_argument("--budgets", type=int, nargs="+", default=[4, 8, 16, 32, 64, 128])
     parser.add_argument("--test-sequences", type=int, default=100)
+    parser.add_argument(
+        "--disjoint-sequences", action="store_true",
+        help="Use unique train/test sequences with zero overlap; requires equal horizons and enough binary sequences.",
+    )
     args = parser.parse_args()
     print(json.dumps(run(
         tasks=args.tasks, budgets=tuple(args.budgets), seed=args.seed,
         train_length=args.train_length, test_length=args.test_length,
         test_sequences=args.test_sequences,
         random_mealy_states=args.random_mealy_states,
+        disjoint_sequences=args.disjoint_sequences,
     ), indent=2))
 
 
