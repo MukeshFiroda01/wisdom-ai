@@ -55,6 +55,7 @@ jobs:
           tests/research/test_nra_event_stateful_primitives.py
           tests/research/test_nra_event_stateful_edsm.py
           tests/research/test_nra_event_stateful_sample_efficiency.py
+          tests/research/test_nra_crossgate_split_characterization.py
           tests/research/test_nra_event_stateful_sample_efficiency_sweep.py
           tests/research/test_nra_event_stateful_composition.py
           tests/research/test_nra_event_stateful_truncation.py
@@ -148,6 +149,11 @@ jobs:
         run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
       - name: Compare stateful learning sample efficiency across generator families
         run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 100
+      - name: Smoke-test strict-disjoint stateful sequence evaluation
+        run: >-
+          python -m research.nra_event.benchmark_stateful_sample_efficiency
+          --tasks 2 --budgets 4 8 --train-length 8 --test-sequences 10
+          --seed 20261223 --disjoint-sequences
       - name: Smoke-test paired multi-seed stateful benchmark aggregation
         run: >-
           python -m research.nra_event.benchmark_stateful_sample_efficiency_sweep
