@@ -142,7 +142,7 @@ def run_many(
         "bootstrap_unit": "independent seed; paired active-vs-fixed within seed",
         "comparison": "active policy versus fixed-order policy",
         "memory_profiling_enabled": measure_memory,
-        "memory_measurement_scope": "Python tracemalloc peak; excludes native NumPy allocations and OS-level RSS" if measure_memory else None,
+        "memory_measurement_scope": "incremental Python tracemalloc peak above pre-call baseline; excludes native NumPy allocations and OS-level RSS" if measure_memory else None,
         "summary": summary,
         "per_seed_policy_order_counts": [
             result["policy_order_counts_by_position"] for result in results
