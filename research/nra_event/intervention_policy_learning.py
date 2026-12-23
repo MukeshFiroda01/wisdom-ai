@@ -73,7 +73,7 @@ def _policy_regret(model_a, model_b, test_x):
     predicted_b = design @ model_b
     choose_a = predicted_a <= predicted_b
     true_a = 1.0 + 1.4 * test_x
-    true_b = 2.0 + 0.6 * test_x
+    true_b = 2.0 + 0.8 * test_x
     chosen = np.where(choose_a, true_a, true_b)
     oracle = np.minimum(true_a, true_b)
     regret = float(np.mean(chosen - oracle))
