@@ -1,0 +1,57 @@
+name: NRA G2 demonstration-count and motif-recovery sensitivity
+
+on:
+  push:
+    branches:
+      - research/nra-g2-demonstration-sensitivity
+    paths:
+      - "research/nra_event/benchmark_g2_demo_sensitivity.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
+      - "tests/research/test_nra_event_g2_demo_sensitivity.py"
+      - ".github/workflows/nra-g2-demo-sensitivity.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g2_demo_sensitivity.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
+      - "tests/research/test_nra_event_g2_demo_sensitivity.py"
+      - ".github/workflows/nra-g2-demo-sensitivity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g2_demo_sensitivity.py tests/research/test_nra_event_g2_unseen_compositions.py
+
+  sensitivity:
+    if: github.event_name == 'push'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Compare 6, 12 and 24 demonstrations without changing primary protocol
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g2_demo_sensitivity \
+            --seeds 20270101 20270102 20270103 20270104 20270105 \
+                    20270106 20270107 20270108 20270109 20270110 \
+            --demonstrations 6 12 24 --bootstrap-replicates 5000 \
+            --output artifacts/g2-demo-count-sensitivity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g2-demo-count-sensitivity
+          path: artifacts/g2-demo-count-sensitivity.json
+          if-no-files-found: warn
