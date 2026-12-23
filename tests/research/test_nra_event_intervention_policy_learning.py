@@ -35,7 +35,7 @@ def test_policy_regret_is_nonnegative_for_oracle_policy():
     x = np.linspace(0, 2, 1000)
     # True expected cost curves cross at x=5/3.
     model_a = np.array([1.0, 1.4])
-    model_b = np.array([2.0, 0.6])
+    model_b = np.array([2.0, 0.8])
     regret, accuracy = _policy_regret(model_a, model_b, x)
     assert regret == 0.0
     assert accuracy == 1.0
