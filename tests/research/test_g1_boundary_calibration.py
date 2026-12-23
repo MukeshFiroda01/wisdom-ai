@@ -33,3 +33,22 @@ def test_calibration_rejects_unregistered_null_family():
             tasks_per_family=1, train_size=120, validation_size=400,
             families=("made_up_null",),
         )
+
+
+
+def test_calibration_reports_joint_false_acceptance_across_bandwidths():
+    result = run_calibration(
+        tasks_per_family=3,
+        train_size=120,
+        validation_size=400,
+        seed=29,
+        families=("smooth_nonlinear",),
+        bandwidths=(0.25, 0.35, 0.50),
+    )
+    family = result["families"][0]
+    per_bandwidth = family["per_bandwidth"]
+    individual = [row["false_accepts"] for row in per_bandwidth.values()]
+    joint = family["any_bandwidth_false_accepts"]
+    assert max(individual, default=0) <= joint <= sum(individual)
+    assert 0 <= family["any_bandwidth_false_acceptance_rate_all_tasks"] <= 1
+    assert len(family["any_bandwidth_false_acceptance_wilson_95"]) == 2
