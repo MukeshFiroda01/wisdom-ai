@@ -1,0 +1,60 @@
+name: NRA G2 cross-task utility held-out audit
+
+on:
+  push:
+    branches:
+      - research/nra-g2-cross-task-utility-audit
+    paths:
+      - "research/nra_event/benchmark_g2_cross_task_utility_generalization.py"
+      - "research/nra_event/benchmark_cross_task_utility_library.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
+      - "tests/research/test_nra_event_g2_cross_task_utility_generalization.py"
+      - ".github/workflows/nra-g2-cross-task-utility-audit.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g2_cross_task_utility_generalization.py"
+      - "research/nra_event/benchmark_cross_task_utility_library.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
+      - "tests/research/test_nra_event_g2_cross_task_utility_generalization.py"
+      - ".github/workflows/nra-g2-cross-task-utility-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g2_cross_task_utility_generalization.py
+
+  confirmatory-scale-audit:
+    if: github.event_name != 'pull_request'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Run 30-seed, 204-program held-out audit
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g2_cross_task_utility_generalization \
+            --seeds 20280101 20280102 20280103 20280104 20280105 20280106 20280107 20280108 20280109 20280110 \
+                    20280111 20280112 20280113 20280114 20280115 20280116 20280117 20280118 20280119 20280120 \
+                    20280121 20280122 20280123 20280124 20280125 20280126 20280127 20280128 20280129 20280130 \
+            --output artifacts/g2-cross-task-utility-generalization.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g2-cross-task-utility-generalization
+          path: artifacts/g2-cross-task-utility-generalization.json
+          if-no-files-found: warn
