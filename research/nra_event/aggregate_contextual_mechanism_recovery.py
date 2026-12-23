@@ -51,7 +51,13 @@ def _load(path: Path) -> dict:
         value = counts.get(field)
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 20:
             raise ValueError(f"{path}: invalid count for {field}")
-    if counts["candidate_present"] + data.get("abstention_total", 20-counts["candidate_present"]) != 20:
+    reasons = data.get("abstention_reasons")
+    if not isinstance(reasons, dict) or any(
+        isinstance(value, bool) or not isinstance(value, int) or value < 0
+        for value in reasons.values()
+    ):
+        raise ValueError(f"{path}: invalid abstention reasons")
+    if counts["candidate_present"] + sum(reasons.values()) != 20:
         raise ValueError(f"{path}: candidate/abstention count mismatch")
     for field in FIELDS[1:]:
         if counts[field] > counts["candidate_present"]:
