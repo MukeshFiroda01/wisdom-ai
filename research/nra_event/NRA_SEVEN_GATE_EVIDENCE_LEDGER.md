@@ -505,3 +505,14 @@ This addendum records source-level findings and new validation tooling. It does 
 ### Current decision
 
 Official gate status remains **1/7 passed** (G3 within the bounded nine-operator DSL). G1, G2, G5 and G6 remain failed; G4 and G7 remain open. All new code and checks are validation infrastructure or source-level characterization; none changes the original numerical thresholds or constitutes a new gate pass.
+
+
+### G4 artifact-level follow-up (2026-12-23)
+
+The raw CI artifacts for the temporal intervention, dispatch-policy, and corrected equal-supervision FSM studies were retrieved and inspected.
+
+- **Temporal intervention (30 seeds):** matched observational-only versus intervention-only OLS gives 43.485% RMSE reduction (95% seed-bootstrap CI 43.117–43.853%) at 250 rows, 43.609% (43.246–43.954%) at 1,000, and 43.645% (43.289–43.978%) at 4,000.
+- **Dispatch policy (30 seeds):** matched observational versus randomized assignment gives 92.120% held-out expected-regret reduction (CI 86.749–96.578%) at 250 assignments, 98.583% (97.933–99.144%) at 1,000, and 99.583% (99.394–99.745%) at 4,000; all 30 seeds improve at every sample size.
+- **FSM equal-supervision control (30 seeds):** compositional reuse reaches 100% exact sequence and task rates. Direct RPNI reaches 96.252% sequence / 85.000% task rates; direct EDSM reaches 98.042% / 90.417%. The paired compositional advantages remain positive under seed-bootstrap intervals. This corrects the earlier unequal-supervision comparison; the original must remain labelled supervision-confounded.
+
+The temporal and dispatch tasks use least-squares linear estimation (per-arm for dispatch), so they are distinct synthetic domains but not distinct learning paradigms. FSM composition uses a different structural learner. Even so, one unchanged NRA discovery/reuse mechanism has not been demonstrated across three independent domains, and external domain validation is absent. **G4 remains open, not passed.** These are positive bounded synthetic results and do not alter the official 1/7 gate status.
