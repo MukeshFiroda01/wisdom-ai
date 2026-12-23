@@ -102,7 +102,10 @@ Reproduce the separate 30-seed version-space memory profile. Report oracle-query
 
 ### G6 — noise robustness and repetition/diversity
 
-First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising`, commit `3896789ab799b039035d57647d9dadc6fb29e6a9`:\n\n```bash\ngit fetch origin research/nra-g6-repeated-trace-denoising\ngit checkout --detach 3896789ab799b039035d57647d9dadc6fb29e6a9\npython -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json\n```\n\nThen reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
+First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising`, commit `3896789ab799b039035d57647d9dadc6fb29e6a9`:
+
+```bash
+git fetch origin research/nra-g6-repeated-trace-denoising\ngit checkout --detach 3896789ab799b039035d57647d9dadc6fb29e6a9\npython -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json\n```\n\nThen reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
 
 ```bash
 git fetch origin research/nra-g6-repetition-diversity-sweep
@@ -111,7 +114,7 @@ python -m research.nra_event.benchmark_g6_repetition_diversity_sweep \
   --tasks 20 --output artifacts/g6-repetition-diversity.json
 ```
 
-**Important:** the sweep commit SHA above must be verified against GitHub before execution; use the exact current branch head if it differs and record that SHA. Keep raw observation budget (16 episodes/128 symbols), unique input-sequence diversity, and compressed learner-input count distinct in all reports. Do not replace the frozen primary G6 result with the exploratory sweep.
+Keep raw observation budget (16 episodes/128 symbols), unique input-sequence diversity, and compressed learner-input count distinct in all reports. Do not replace the frozen primary G6 result with the exploratory sweep.
 
 ## Independent report template
 
