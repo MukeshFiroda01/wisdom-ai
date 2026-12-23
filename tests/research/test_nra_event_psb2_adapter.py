@@ -154,3 +154,33 @@ def test_psb2_split_deduplicates_repeated_random_rows_before_partition(tmp_path:
     assert len(train_keys | test_keys) == 4
     assert split.random_duplicate_rows_excluded_count == 1
     assert split.random_count == 4
+
+
+
+def test_psb2_split_excludes_unselected_edge_rows_from_random_test(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    edge_rows = [{"id": "edge-0"}, {"id": "edge-1"}, {"id": "edge-2"}]
+    random_rows = [
+        {"id": "edge-1"},  # Not selected into the limited edge training subset.
+        {"id": "random-0"}, {"id": "random-1"}, {"id": "random-2"},
+    ]
+    _write_jsonl(edge_path, edge_rows)
+    _write_jsonl(random_path, random_rows)
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("gcd", tmp_path, n_train=2, n_test=2, seed=0)
+
+    edge_keys = {
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in edge_rows
+    }
+    test_keys = {
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in split.test
+    }
+    assert edge_keys.isdisjoint(test_keys)
+    assert split.edge_random_overlap_excluded_count == 1
