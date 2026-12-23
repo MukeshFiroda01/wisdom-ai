@@ -647,3 +647,42 @@ Artifact: `stateful-truncation`, artifact ID `17680408612`; three seeds (2026122
 ### Workflow status boundary
 
 At inspection, the associated research primitive-test job and the PR #55 strict-disjoint workflow were still in progress; the full strict-disjoint artifact was not yet available. Do not infer its result from these separate same-horizon or truncation artifacts.
+
+
+## 2026-12-23 follow-up — completed G5 multi-depth benchmark and bounded-loop boundary audit
+
+### G5 — counterbalanced multi-seed active-query benchmark (PR #59)
+
+Workflow [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445) completed successfully and uploaded artifact `nra-version-space-multiseed-compositions` (artifact ID `17680314812`). The artifact was downloaded and inspected. It contains ten independent seed clusters (20261218–20261227), randomized per-task policy execution order, equal shared-task setup amortization, and matched active versus fixed-order policies. The measured end-to-end timer still excludes process startup, environment setup, external oracle/network latency, and library learning/maintenance. Tasks are synthetic compositions in the known nine-operator DSL.
+
+| Composition depth | Tasks/policy | Active exact | Fixed exact | Active wall ms/task | Fixed wall ms/task | Active wall saving vs fixed |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 300 | 100% | 100% | 2.5015 | 2.5283 | 0.987% (paired seed 95% CI 0.004–1.970%) |
+| 3 | 300 | 100% | 100% | 2.7765 | 2.7803 | 0.035% (paired seed 95% CI −1.084–1.154%) |
+| 4 | 200 | 100% | 100% | 451.0513 | 454.3476 | 0.722% (paired seed 95% CI 0.362–1.083%) |
+| 5 | 200 | 100% | 100% | 588.8056 | 594.2467 | 1.008% (paired seed 95% CI 0.507–1.509%) |
+
+The paired intervals above were independently recomputed from the ten seed-level amortized wall-time measurements (Student-t interval, n=10). Active selection used fewer mean oracle queries at every depth (0.303 vs 0.353; 0.210 vs 0.247; 0.425 vs 0.590; 0.490 vs 0.685 respectively), but the wall-time saving is at most 1.01%, far below the required 10% point estimate and >5% lower confidence bound. Depth 3 has no reliable wall-time advantage. The same benchmark reports 100% held-out exact-task rates for all compared policies within this known DSL.
+
+**Decision:** G5 remains NOT PASSED. The counterbalanced multi-seed result replaces the earlier single-seed smoke as the stronger estimate for this specific benchmark. It demonstrates a modest query-count reduction, not an end-to-end efficiency breakthrough. It does not account for all lifecycle costs and is not externally generalisable.
+
+### G2 — bounded-loop GCD positive-only versus signed-zero boundary audit
+
+The same completed research workflow uploaded artifact `bounded-loop-gcd-audit` (artifact ID `17680637131`), which was downloaded and inspected. Five seeds were run with 200 training examples/cohort, 2,000 positive held-out examples/seed, and 1,012 signed-zero boundary examples/seed. Both cohorts use the same frozen task-neutral grammar and 1,000-step cap.
+
+- Positive-only cohort: 5/5 synthesized programs passed all 10,000 positive held-out examples (Wilson 95% CI 99.962–100%). However, only 2,561/5,060 signed-zero boundary examples were correct (50.61%; Wilson CI 49.24–51.99%); 2,499 answers were wrong and none raised exceptions or failed to synthesize. Exact signed-zero boundary success: 0/5 seeds.
+- Signed-zero-inclusive cohort: 5/5 synthesized programs passed all 10,000 positive held-out examples and all 5,060 signed-zero boundary examples (100%; Wilson CI 99.924–100%); exact boundary success: 5/5 seeds.
+- The positive-only programs return `b`; signed-zero-inclusive programs return `abs(b)`. Positive-only observations cannot distinguish these behaviours on positive inputs; signed-zero cases expose the missing semantic constraint.
+
+**Decision:** this is a clear, bounded demonstration of a specification/coverage failure: perfect positive-domain test performance did not imply correctness at the signed-zero boundary. It supports requiring explicit boundary cases and domain semantics in evaluation. It is not a 200-task unseen-task benchmark and does not pass G2. Synthesis wall time also differs materially between cohorts, but that is not a controlled efficiency comparison because the observed constraints and resulting programs differ.
+
+### CI status at this follow-up
+
+- PR #59's version-space benchmark workflow completed successfully; its main test workflow also completed successfully.
+- PR #55's strict-disjoint test workflow passed, but its research primitive job was still in progress at the last poll; no completed strict-disjoint result artifact was available from that job.
+- PR #56's test, primitive, and G1 smoke workflows completed successfully; full high-powered null calibration was not run.
+- PR #57's test and primitive workflows completed successfully; no external reproduction has occurred.
+- PR #58's test workflow passed; primitive workflow remained in progress, and PR #58 was reported non-mergeable at the latest PR metadata poll.
+- PR #39's test workflow passed; its primitive workflow was queued after the latest ledger update.
+
+No gate status is upgraded by these artifacts. Official overall status remains 1/7, with G3 passed only within its bounded known-DSL scope.
