@@ -20,3 +20,18 @@ def test_even_vote_tie_uses_first_observation_without_one_class_bias():
     inputs=[tuple((i>>b)&1 for b in range(8)) for i in range(16)]
     raw,den=build_design(truth,inputs,2,Random(11),0.0)
     assert len(den)==8
+
+def test_even_vote_tie_uses_first_observation():
+    class AlternatingRng:
+        def __init__(self):
+            self.i = 0
+        def random(self):
+            value = 0.0 if self.i % 2 == 0 else 0.9
+            self.i += 1
+            return value
+    truth = lambda xs: tuple(0 for _ in xs)
+    inputs = [tuple((i >> b) & 1 for b in range(8)) for i in range(16)]
+    raw, den = build_design(truth, inputs, 2, AlternatingRng(), 0.5)
+    assert raw[0][1] == tuple(1 for _ in range(8))
+    assert raw[1][1] == tuple(0 for _ in range(8))
+    assert den[0][1] == raw[0][1]
