@@ -502,3 +502,25 @@ The PR #49 main 30-seed audit workflow completed successfully and produced an ar
 - G6 PR #49: main audit workflow completed, but its full-suite regression failed due to the test fixture described above; correction committed, fresh CI pending.
 
 Scheduler completion is not gate passage. No gate status changes follow from this update.
+
+
+### G1 workflow dispatch correction — 2026-12-23
+
+Inspection of completed G1 runs showed the heavy-tail and alternative-null matrix jobs were guarded by `if: github.event_name == 'push'`. Merely adding `workflow_dispatch` to the workflow declaration did not enable the matrix jobs for manual dispatch; they were still skipped. Corrected both conditions to allow either push or workflow_dispatch:
+- `.github/workflows/nra-g1-heavy-tail-verifier-audit.yml`, commit `ee898bf30f4f886564830324e89e6995e2f06f78`.
+- `.github/workflows/nra-g1-alternative-null-audit.yml`, commit `e4ffa96ffe02ca05d5d9dabf093f8225ac0437bf`.
+
+New push-triggered heavy-tail run `51331551535` and alternative-null run `51331561404` were queued at the latest poll. This fixes the dispatch guard but does not yet provide scientific results. Earlier runs `51325539325` and `51325539328` had their respective audit matrix jobs skipped and are not evidence.
+
+### Updated CI snapshot — 2026-12-23 12:25 UTC
+
+- G1 heavy-tail run `51331551535`: regression-tests queued; matrix stage follows regression.
+- G1 alternative-null run `51331561404`: workload-profile and regression-tests queued; matrix stage follows regression.
+- G1 10-shard retry run `51317284896`: 3 shards completed successfully; 2 in progress; 5 queued. No complete retry set or aggregate yet.
+- G1 paired-global diagnostic `51317134223`: paired-pilot still in progress.
+- G2 confirmatory run `51317145368`: complete and artifact inspected; negative result recorded above.
+- G4 equal-supervision control PR #50: regression passed; multi-seed job remains queued.
+- G6 repetition/diversity PR #49: full pytest suite passed on corrected commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`; primitive regression is in progress; 30-seed audit is queued. This corrects the earlier failing fixture, but the scientific sweep has not yet run.
+- Evidence-ledger update commit `3004fc2a4e36a93e743db4642c4b55e25c3f0661` has its tests queued.
+
+All statuses above are workflow states. No scientific gate status changes follow from them.
