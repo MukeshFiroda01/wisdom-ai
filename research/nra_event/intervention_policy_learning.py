@@ -37,7 +37,7 @@ def _observational_sample(rng: np.random.Generator, n: int):
     noise_b = rng.normal(0.0, 0.15, n)
     cost_a, cost_b = _potential_costs(x, z, noise_a, noise_b)
     observed = np.where(assigned_a == 1, cost_a, cost_b)
-    return x, assigned_a, observed
+    return x, z, assigned_a, observed
 
 
 def _intervention_sample(rng: np.random.Generator, n: int):
@@ -112,8 +112,8 @@ def run(
             obs_rng = np.random.default_rng(seed * 11 + n + 1)
             int_rng = np.random.default_rng(seed * 13 + n + 7)
             test_rng = np.random.default_rng(seed * 17 + n + 13)
-            obs_x, obs_arm, obs_y = _observational_sample(obs_rng, n)
-            int_x, int_arm, int_y = _intervention_sample(int_rng, n)
+            obs_x, obs_z, obs_arm, obs_y = _observational_sample(obs_rng, n)
+            int_x, int_z, int_arm, int_y = _intervention_sample(int_rng, n)
             test_x = test_rng.uniform(0.0, 2.0, test_size)
 
             obs_models = _fit_arm_models(obs_x, obs_arm, obs_y)
