@@ -71,6 +71,24 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         min_task_support=3,
     )
     library = discovery["library"]
+    training_candidate_sizes = [
+        len(candidates) for candidates in discovery["candidate_sets"]
+    ]
+    exact_true_program_candidates = 0
+    true_motif_prefix_candidates = 0
+    true_motif_prefix_selected = 0
+    exact_true_program_selected = 0
+    for task_index, true_program in enumerate(TRAIN_PROGRAMS):
+        candidates = discovery["candidate_sets"][task_index]
+        chosen_program = discovery["chosen_programs"][task_index]
+        if true_program in candidates:
+            exact_true_program_candidates += 1
+        if any(tuple(candidate[:2]) == tuple(true_program[:2]) for candidate in candidates):
+            true_motif_prefix_candidates += 1
+        if tuple(chosen_program[:2]) == tuple(true_program[:2]):
+            true_motif_prefix_selected += 1
+        if tuple(chosen_program) == tuple(true_program):
+            exact_true_program_selected += 1
     if len(library) < len(MOTIFS):
         # Keep the result honest; the benchmark still runs, but reports the
         # number of learned motifs rather than assuming complete library recovery.
@@ -116,6 +134,14 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
         "candidate_sets_examined": discovery["candidates_examined_total"],
         "library_discovery_elapsed_ms": discovery["enumeration_elapsed_ms"],
+        "training_identifiability": {
+            "training_tasks": len(TRAIN_PROGRAMS),
+            "exact_true_program_present_in_candidate_set": exact_true_program_candidates,
+            "true_motif_prefix_present_in_candidate_set": true_motif_prefix_candidates,
+            "true_motif_prefix_selected": true_motif_prefix_selected,
+            "exact_true_program_selected": exact_true_program_selected,
+            "mean_exact_fit_candidates_per_training_task": mean(training_candidate_sizes),
+        },
         "baseline": {
             "solved": baseline_solved,
             "exact_heldout": baseline_exact,
