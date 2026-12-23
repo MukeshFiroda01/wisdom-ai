@@ -49,7 +49,7 @@ def _intervention_sample(rng: np.random.Generator, n: int):
     noise_b = rng.normal(0.0, 0.15, n)
     cost_a, cost_b = _potential_costs(x, z, noise_a, noise_b)
     observed = np.where(assigned_a == 1, cost_a, cost_b)
-    return x, assigned_a, observed
+    return x, z, assigned_a, observed
 
 
 def _fit_arm_models(x, arm, observed):
