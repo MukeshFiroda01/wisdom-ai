@@ -1,0 +1,59 @@
+name: NRA G4 intervention policy learning transfer audit
+
+on:
+  push:
+    branches:
+      - research/nra-g4-intervention-policy-domain
+    paths:
+      - "research/nra_event/intervention_policy_learning.py"
+      - "tests/research/test_nra_event_intervention_policy_learning.py"
+      - ".github/workflows/nra-g4-intervention-policy.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/intervention_policy_learning.py"
+      - "tests/research/test_nra_event_intervention_policy_learning.py"
+      - ".github/workflows/nra-g4-intervention-policy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_intervention_policy_learning.py
+
+  multi-seed-audit:
+    if: github.event_name == 'push'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Run 30-seed intervention policy audit
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.intervention_policy_learning \
+            --seeds 20270151 20270152 20270153 20270154 20270155 20270156 20270157 20270158 20270159 20270160 \
+                    20270161 20270162 20270163 20270164 20270165 20270166 20270167 20270168 20270169 20270170 \
+                    20270171 20270172 20270173 20270174 20270175 20270176 20270177 20270178 20270179 20270180 \
+            --intervention-sizes 250 1000 4000 \
+            --observational-size 4000 \
+            --test-size 5000 \
+            --bootstrap-replicates 10000 \
+            --output artifacts/g4-intervention-policy-30-seed.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g4-intervention-policy-30-seed
+          path: artifacts/g4-intervention-policy-30-seed.json
+          if-no-files-found: warn
