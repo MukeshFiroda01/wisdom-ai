@@ -1,0 +1,104 @@
+name: NRA G1 pooled-global abstention diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/nra-g1-global-abstention-diagnostic
+    paths:
+      - "research/nra_event/benchmark_g1_global_abstention_diagnostic.py"
+      - "research/nra_event/aggregate_g1_global_abstention_shards.py"
+      - "research/nra_event/contextual_sparse_affine.py"
+      - "research/nra_event/noisy_sparse_affine_discovery.py"
+      - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
+      - "research/nra_event/benchmark_contextual_alternative_nulls.py"
+      - "tests/research/test_nra_event_g1_global_abstention_diagnostic.py"
+      - "tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py"
+      - ".github/workflows/nra-g1-global-abstention-diagnostic.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g1_global_abstention_diagnostic.py"
+      - "research/nra_event/aggregate_g1_global_abstention_shards.py"
+      - "research/nra_event/contextual_sparse_affine.py"
+      - "research/nra_event/noisy_sparse_affine_discovery.py"
+      - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
+      - "research/nra_event/benchmark_contextual_alternative_nulls.py"
+      - "tests/research/test_nra_event_g1_global_abstention_diagnostic.py"
+      - "tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py"
+      - ".github/workflows/nra-g1-global-abstention-diagnostic.yml"
+
+concurrency:
+  group: nra-g1-paired-pilot-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy scipy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g1_global_abstention_diagnostic.py tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py
+
+  paired-pilot-shards:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        seed: [20271201, 20271202, 20271203, 20271204, 20271205, 20271206, 20271207, 20271208, 20271209, 20271210]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy scipy
+      - name: Run paired strict versus permissive diagnostic for one seed
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g1_global_abstention_diagnostic \
+            --seeds ${{ matrix.seed }} --tasks-per-family 5 \
+            --output artifacts/g1-global-abstention-seed-${{ matrix.seed }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g1-global-abstention-seed-${{ matrix.seed }}
+          path: artifacts/g1-global-abstention-seed-${{ matrix.seed }}.json
+          if-no-files-found: error
+
+  aggregate:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: paired-pilot-shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nra-g1-global-abstention-seed-*
+          path: artifacts/shards
+          merge-multiple: true
+      - name: Validate all ten shards and aggregate paired seed-level results
+        run: |
+          python -m research.nra_event.aggregate_g1_global_abstention_shards \
+            --input-dir artifacts/shards \
+            --seeds 20271201 20271202 20271203 20271204 20271205 20271206 20271207 20271208 20271209 20271210 \
+            --output artifacts/g1-global-abstention-aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-global-abstention-aggregate
+          path: artifacts/g1-global-abstention-aggregate.json
+          if-no-files-found: error
