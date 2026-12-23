@@ -7,6 +7,7 @@ regressions with HC3 heteroskedasticity-robust covariance.
 from __future__ import annotations
 
 from math import isfinite, sqrt
+from numbers import Real
 from typing import Sequence
 
 import numpy as np
@@ -66,8 +67,23 @@ def diagnose_boundary_jump(
     and its square are included, so a smooth local trend is not mistaken for
     a level jump as readily as with a residual-mean comparison.
     """
-    if not 0.0 < alpha < 1.0 or bandwidth <= 0 or minimum_region_samples < 4:
-        raise ValueError("invalid alpha, bandwidth, or minimum_region_samples")
+    if (
+        isinstance(alpha, bool) or not isinstance(alpha, Real)
+        or not isfinite(float(alpha)) or not 0.0 < float(alpha) < 1.0
+        or isinstance(threshold, bool) or not isinstance(threshold, Real)
+        or not isfinite(float(threshold))
+        or isinstance(bandwidth, bool) or not isinstance(bandwidth, Real)
+        or not isfinite(float(bandwidth)) or float(bandwidth) <= 0.0
+        or isinstance(minimum_region_samples, bool)
+        or not isinstance(minimum_region_samples, int)
+        or minimum_region_samples < 4
+        or isinstance(gate_feature, bool)
+        or not isinstance(gate_feature, int)
+    ):
+        raise ValueError("alpha and bandwidth must be finite real numbers; gate_feature and minimum_region_samples must be integers; alpha must be in (0,1), bandwidth >0, and minimum_region_samples >=4")
+    alpha = float(alpha)
+    threshold = float(threshold)
+    bandwidth = float(bandwidth)
     try:
         x_array = np.asarray(x_validation, dtype=float)
         y_array = np.asarray(y_validation, dtype=float)

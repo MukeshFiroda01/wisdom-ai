@@ -41,3 +41,33 @@ def test_boundary_diagnostic_abstains_when_local_windows_are_too_small():
 
     assert not result["available"]
     assert result["reason"] == "insufficient_local_samples"
+
+
+import pytest
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"bandwidth": "0.2"},
+    {"threshold": "0.0"},
+    {"threshold": True},
+    {"bandwidth": float("nan")},
+    {"alpha": float("inf")},
+    {"alpha": True},
+    {"gate_feature": 0.0},
+    {"gate_feature": True},
+    {"minimum_region_samples": 4.5},
+    {"minimum_region_samples": True},
+])
+def test_boundary_diagnostic_rejects_malformed_scalar_parameters(kwargs):
+    x = np.random.default_rng(8).normal(size=(500, 2))
+    y = x[:, 0].copy()
+    parameters = {
+        "gate_feature": 0,
+        "threshold": 0.0,
+        "bandwidth": 0.35,
+        "alpha": 0.05,
+        "minimum_region_samples": 40,
+    }
+    parameters.update(kwargs)
+    with pytest.raises(ValueError):
+        diagnose_boundary_jump(x, y, **parameters)
