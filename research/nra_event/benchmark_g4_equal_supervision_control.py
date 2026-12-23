@@ -111,9 +111,21 @@ def summarize(rows,bootstrap_replicates=BOOTSTRAP_REPLICATES):
           "mean_exact_composed_task_rate":float(t.mean()),
           "exact_composed_task_seed_bootstrap_95_ci":[float(x) for x in np.quantile(t[ix].mean(axis=1),[.025,.975])],
           "median_setup_wall_ms":float(statistics.median(r["methods"][name]["setup_wall_ms"] for r in rows))}
+    paired_rng=np.random.default_rng(20281230)
+    paired={}
+    for comparator in ("direct_rpni_equal_supervision","direct_edsm_equal_supervision"):
+        paired[comparator]={}
+        for metric in ("mean_exact_sequence_rate","exact_composed_task_rate"):
+            delta=np.asarray([r["methods"]["compositional_reuse"][metric]-r["methods"][comparator][metric] for r in rows],dtype=float)
+            draws=delta[paired_rng.integers(0,len(delta),size=(bootstrap_replicates,len(delta)))].mean(axis=1)
+            paired[comparator][metric]={"mean_paired_delta_compositional_minus_direct":float(delta.mean()),
+              "seed_paired_bootstrap_95_ci":[float(x) for x in np.quantile(draws,[.025,.975])],
+              "seeds_compositional_wins":int((delta>0).sum()),"seeds_tied":int((delta==0).sum()),
+              "seeds_direct_wins":int((delta<0).sum())}
     return {"seed_count":len(rows),"training_episodes_per_seed_per_route":rows[0]["configuration"]["training_episodes_total_per_route"],
       "training_event_symbols_per_seed_per_route":rows[0]["configuration"]["training_event_symbols_total_per_route"],
       "heldout_sequences_per_seed":rows[0]["configuration"]["heldout_sequences_total"],"methods":out,
+      "paired_comparisons":paired,
       "scope_warning":"Synthetic deterministic binary Mealy domain. Both routes receive intermediate and final supervision, but label encoding differs. One domain cannot establish G4's three-independent-domain criterion."}
 
 def run_many(seeds=DEFAULT_SEEDS):
