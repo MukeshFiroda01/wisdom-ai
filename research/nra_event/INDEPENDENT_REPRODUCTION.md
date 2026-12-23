@@ -478,3 +478,27 @@ The G1 heavy-tail verifier workflow had a skipped shard job on a pull-request ev
 - Ledger test run `51325577465` queued after the latest evidence update.
 
 These are scheduler states, not scientific results. No acceptance gate changes follow from these queue transitions.
+
+
+### Confirmatory G2 cross-task utility audit — completed 2026-12-23
+
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51317145368  
+Artifact ID: `17659158746` (`nra-g2-cross-task-utility-generalization`; downloaded and inspected).
+
+The follow-up ran 30 independent seeds, 102 training programs/seed, 204 distinct held-out programs/seed, six training examples/program, eight held-out examples/program, nine DSL operators, held-out depth 3, and library search depth 2. It used 10,000 seed-bootstrap replicates. The baseline mean exact rate was 97.843% (95% CI 97.598%–98.105%); the cross-task-utility selector was 74.020% (95% CI 73.415%–74.542%). Paired delta was −23.824 percentage points (95% CI −24.428 to −23.301 pp); zero of 30 seeds reached 95%. Mean end-to-end cost saving was −350.91 (95% CI −353.42 to −348.25), with median setup time 15,270.49 ms. This independently reruns the same predeclared selector and confirms the negative direction; it does not replace or improve the frozen primary G2 result. G2 remains failed.
+
+### G6 PR #49 regression failure and correction
+
+The PR #49 main 30-seed audit workflow completed successfully and produced an artifact, but the separate full-suite regression job failed: 551 passed, 3 skipped, 1 failed. The failure was isolated to `test_even_vote_tie_uses_first_observation`: its test RNG alternated on every output symbol, so it generated alternating bits rather than two per-trace observations that tie at every symbol. This was a test-fixture ordering error, not evidence that the majority-vote tie-break implementation was wrong. The fixture now emits eight low random values for the first trace and eight high values for the second, creating a genuine per-position tie; the first observation should win. Correction commit: `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`. Await fresh CI on that commit before accepting the PR's regression status. Do not interpret the inherited `nra-g6-repeated-trace-noise-mitigation` artifact as the new repetition/diversity sweep.
+
+### Updated execution state — 2026-12-23 12:05 UTC
+
+- G1 retry run `51317284896`: regression passed; one retry shard completed successfully, three in progress, six queued. No complete 210-shard aggregate yet.
+- G1 heavy-tail verifier PR run `51325539325`: regression passed but shard matrix skipped; no heavy-tail verifier result from this run.
+- G1 alternative-null run `51325539328`: regression passed but workload-profile, aggregation and shard jobs skipped; no new null audit result.
+- G1 paired-global run `51317134223`: paired pilot remains in progress.
+- G2 confirmatory run `51317145368`: completed successfully; artifact inspected; negative result above.
+- G4 equal-supervision PR #50: regression passed; 30-seed audit queued.
+- G6 PR #49: main audit workflow completed, but its full-suite regression failed due to the test fixture described above; correction committed, fresh CI pending.
+
+Scheduler completion is not gate passage. No gate status changes follow from this update.
