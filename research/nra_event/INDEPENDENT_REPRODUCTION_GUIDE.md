@@ -35,7 +35,7 @@ mkdir -p artifacts
 
 ### G1 — primitive discovery and null controls
 
-Use branch `research/nra-g1-sharded-audits`, commit `b5539f3d52580f8951c7195f84d9b8e076d80307`.
+Use branch `research/nra-g1-sharded-audits`, commit `74f76dd5626c105662023aa32091328e456cbc8e`.
 
 The full alternative-null design is 30 seeds × 7 predeclared families × 20 tasks/family, train size 500, validation size 2,000, alpha 0.05. Run the full matrix, not a single shard:
 
@@ -102,7 +102,7 @@ Reproduce the separate 30-seed version-space memory profile. Report oracle-query
 
 ### G6 — noise robustness and repetition/diversity
 
-First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising`, commit `e065710dead334f157d5fcd4232d205399acacac`:\n\n```bash\ngit fetch origin research/nra-g6-repeated-trace-denoising\ngit checkout --detach e065710dead334f157d5fcd4232d205399acacac\npython -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json\n```\n\nThen reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
+First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising`, commit `3896789ab799b039035d57647d9dadc6fb29e6a9`:\n\n```bash\ngit fetch origin research/nra-g6-repeated-trace-denoising\ngit checkout --detach 3896789ab799b039035d57647d9dadc6fb29e6a9\npython -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json\n```\n\nThen reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
 
 ```bash
 git fetch origin research/nra-g6-repetition-diversity-sweep
