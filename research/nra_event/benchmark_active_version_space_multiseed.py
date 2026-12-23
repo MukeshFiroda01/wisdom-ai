@@ -68,6 +68,7 @@ def run_many(
     target_depth: int = 2,
     redundant_aliases: int = 0,
     bootstrap_replicates: int = 10000,
+    measure_memory: bool = False,
 ) -> dict:
     if len(seeds) < 2 or len(set(seeds)) != len(seeds):
         raise ValueError("at least two unique independent seeds are required")
@@ -85,6 +86,7 @@ def run_many(
             signature_probe_size=signature_probe_size,
             target_depth=target_depth,
             redundant_aliases=redundant_aliases,
+            measure_memory=measure_memory,
         )
         for seed in seeds
     ]
@@ -115,6 +117,8 @@ def run_many(
         "bootstrap_replicates": bootstrap_replicates,
         "bootstrap_unit": "independent seed; paired active-vs-fixed within seed",
         "comparison": "active policy versus fixed-order policy",
+        "memory_profiling_enabled": measure_memory,
+        "memory_measurement_scope": "Python tracemalloc peak; excludes native NumPy allocations and OS-level RSS" if measure_memory else None,
         "summary": summary,
         "per_seed_policy_order_counts": [
             result["policy_order_counts_by_position"] for result in results
@@ -127,6 +131,8 @@ def run_many(
                     "mean_oracle_queries": result["policies"][policy]["mean_oracle_queries"],
                     "mean_program_evaluations_per_task": result["policies"][policy]["mean_program_evaluations_per_task"],
                     "heldout_exact_tasks": result["policies"][policy]["heldout_exact_tasks"],
+                    "mean_peak_python_heap_bytes_per_task": result["policies"][policy]["mean_peak_python_heap_bytes_per_task"],
+                    "max_peak_python_heap_bytes": result["policies"][policy]["max_peak_python_heap_bytes"],
                 }
                 for policy in ("active", "fixed", "behavior_uniform", "mdl_behavior")
             }
@@ -154,6 +160,7 @@ if __name__ == "__main__":
     parser.add_argument("--signature-probe-size", type=int, default=16)
     parser.add_argument("--redundant-aliases", type=int, default=0)
     parser.add_argument("--bootstrap-replicates", type=int, default=10000)
+    parser.add_argument("--measure-memory", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result = run_many(
@@ -167,6 +174,7 @@ if __name__ == "__main__":
         target_depth=args.target_depth,
         redundant_aliases=args.redundant_aliases,
         bootstrap_replicates=args.bootstrap_replicates,
+        measure_memory=args.measure_memory,
     )
     rendered = json.dumps(result, indent=2)
     print(rendered)
