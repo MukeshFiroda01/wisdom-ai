@@ -333,3 +333,25 @@ The five-seed exploratory ablation compared conventional BFS, phrase-support gre
 The exact generating program and true motif were present in 100% of candidate sets. The global selector chose a true-motif candidate in 21.57% of tasks at budget 8 and 21.96% at budgets 16 and 34; exact-program selection was 20.59%, 20.78%, and 20.78%, respectively. Raising the budget from 16 to 34 did not change held-out accuracy or mean library size (14.2). Global selection plus library construction took approximately 2.20 seconds at budget 8 and 3.68–3.73 seconds at budgets 16/34; phrase discovery took approximately 116.7 ms. Search-node counts were lower than phrase selection at budget 8 but higher at budgets 16/34; this does not establish end-to-end efficiency because global selection overhead is substantial.
 
 Interpretation: this selector did not repair G2. It further supports the diagnosis that selecting useful reusable structure from an available candidate set is the bottleneck. No gate threshold or frozen primary benchmark setting changed. G2 remains failed; conventional BFS remains materially more accurate in this experiment.
+
+
+### G1 heavy-tail verifier audit — full 30-seed shard review
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51014102576  
+All 30 seed artifacts were downloaded and aggregated independently (20 tasks per family per seed; 600 tasks per family). This is a three-family heavy-tail/correlated-context stress study, not the seven-family G1 primary null audit.
+
+| Family | Proposed | Abstained | Independent verifier accepts | Accepts / tested |
+|---|---:|---:|---:|---:|
+| True contextual switch | 551/600 | 49 | 551 | 100% |
+| Variance-only null | 462/600 | 138 | 18 | 3.90% |
+| Correlated variance-only null | 462/600 | 138 | 20 | 4.33% |
+
+For true-switch tasks, strict recovery was 551/600 = 91.83% (seed-bootstrap 95% CI 89.17%–94.33%). The 49 abstentions comprised 33 global-fit failures and 16 ambiguous-threshold cases. A diagnostic-only fallback that permits an ambiguous pooled global baseline was attempted on the 33 global-fit failures; all 33 produced the full known mechanism and passed the independent verifier. This raises the diagnostic combined recovery to 584/600 = 97.33% (seed-bootstrap 95% CI 96.00%–98.50%). The 16 ambiguous-threshold abstentions remain.
+
+The fallback did not produce candidates on either null family. However, false accepts remain 18/462 = 3.90% on the variance-only null (Wilson 95% CI 2.48%–6.07%) and 20/462 = 4.33% on the correlated variance-only null (Wilson 95% CI 2.82%–6.59%). Combined: 38/924 = 4.11% among tested null proposals. These exceed the frozen 1% false-discovery floor. The fallback is diagnostic only and cannot be substituted for the strict G1 result or counted as a G1 pass. This three-family study must not be conflated with the separate seven-family G1 audit.
+
+### G2 cross-task utility selector — small exploratory result and follow-up
+
+The earlier cross-task utility experiment reported 173/180 = 96.11% exact held-out results across 30 seeds, six held-out compositions per seed. The per-seed bootstrap 95% interval is approximately 92.22%–98.89%. Its comparator reached 160/180 = 88.89% on this separate six-composition task grid. This is a promising selector result, but it does not use the frozen G2 audit's 204 distinct held-out programs, and the interval's lower bound is below 95%.
+
+Draft PR #44 now tests the same cross-task-utility selection rule against the full 204 distinct held-out three-operator programs, using 30 new seeds, 102 training programs, six demonstrations per training program, and eight held-out I/O examples per test program. It separately measures discovery, selection, serialization, reuse, storage, and break-even costs. No result is available yet; the frozen G2 primary result remains failed pending the completed full audit.
