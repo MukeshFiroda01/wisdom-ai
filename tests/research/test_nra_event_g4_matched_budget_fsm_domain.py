@@ -1,6 +1,6 @@
 import pytest
 
-from research.nra_event.benchmark_g4_matched_budget_fsm_domain import summarize
+from research.nra_event.benchmark_g4_matched_budget_fsm_domain import _seed_run, summarize
 
 
 def _row(seed, value, task_value):
@@ -31,3 +31,17 @@ def test_summary_keeps_seed_level_intervals_and_equal_budget():
     assert result["training_episodes_per_seed_per_route"] == 512
     assert result["training_event_symbols_per_seed_per_route"] == 4096
     assert result["methods"]["compositional_reuse"]["mean_exact_sequence_rate"] == pytest.approx(0.95)
+
+
+def test_small_seed_run_matches_episode_and_symbol_budgets():
+    row = _seed_run(
+        909, components_per_side=2, component_episodes=8,
+        train_length=4, heldout_per_pair=5, heldout_length=5,
+    )
+    config = row["configuration"]
+    assert config["training_episodes_total_both_routes"] == 32
+    assert config["training_event_symbols_total_both_routes"] == 128
+    assert config["heldout_sequences_total"] == 20
+    assert row["compositional_reuse"]["composed_tasks"] == 4
+    assert row["direct_rpni"]["composed_tasks"] == 4
+    assert row["direct_edsm"]["composed_tasks"] == 4
