@@ -39,3 +39,30 @@ def test_policy_regret_is_nonnegative_for_oracle_policy():
     regret, accuracy = _policy_regret(model_a, model_b, x)
     assert regret == 0.0
     assert accuracy == 1.0
+
+
+def test_cli_writes_parseable_json_artifact(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    output = tmp_path / "policy-audit.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "research.nra_event.intervention_policy_learning",
+            "--seeds", "123", "124",
+            "--intervention-sizes", "100",
+            "--observational-size", "100",
+            "--test-size", "100",
+            "--bootstrap-replicates", "1000",
+            "--output", str(output),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    rendered = output.read_text(encoding="utf-8")
+    assert rendered.endswith("\n")
+    assert json.loads(rendered)["protocol"]["seeds"] == [123, 124]
