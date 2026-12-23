@@ -312,3 +312,18 @@ Across ten seeds and 6/12/24 demonstrations per training task, the exact generat
 Mean exact-fit candidate counts were 7.76, 7.53 and 7.47 per training task at 6, 12 and 24 demonstrations, respectively. This evidence localizes the current failure to candidate selection/library construction rather than missing the correct program in the enumerated candidate sets. It does not prove that every candidate is semantically identifiable on all possible inputs; it shows that the exact generating candidate is present under this benchmark's demonstrations.
 
 Draft PR #40 adds an exploratory comparison of phrase-greedy selection against the existing global compression-cost coordinate-descent selector on the same candidate sets. Its multi-seed run is pending. The frozen G2 primary result remains failed unless a future predeclared method clears the original 95% floor against the conventional baseline.
+
+
+### G4 estimator-independence review — source inspected
+
+The three current intervention application domains are not three independent learning algorithms:
+
+| Domain | Target/task | Fitting method |
+|---|---|---|
+| Static hidden-confounder intervention | Predict outcome under randomized feature intervention | `numpy.linalg.lstsq` on linear design matrix |
+| One-step dynamical system identification | Predict next state from state/control | `numpy.linalg.lstsq` on linear design matrix |
+| Two-system dispatch policy | Estimate per-arm expected cost and choose lower-cost arm | `numpy.linalg.lstsq` separately for each arm |
+
+The generators, observed variables, policy objectives and test protocols differ, so these are distinct synthetic application settings. But all three use the same linear least-squares estimator family. They therefore do not establish that NRA discovers and transfers computational structures across genuinely different learning paradigms.
+
+**G4 remains open.** A defensible next domain must use a materially different mechanism/estimator (for example, finite-state identification, graph search/flow, constraint programming, or a nonparametric learner), with its own conventional baseline and a predeclared held-out transfer metric. Merely adding another linear-regression simulation would not resolve this independence limitation.
