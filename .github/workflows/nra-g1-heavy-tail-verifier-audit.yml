@@ -1,6 +1,7 @@
 name: NRA G1 heavy-tail verifier audit
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - research/nra-g1-sharded-audits
