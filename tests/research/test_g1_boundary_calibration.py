@@ -1,0 +1,33 @@
+"""Fast smoke tests for the G1 null-calibration harness."""
+from __future__ import annotations
+
+import pytest
+
+from research.nra_calibration.g1_boundary_calibration import run_calibration
+
+
+def test_calibration_counts_abstentions_and_keeps_null_families_separate():
+    result = run_calibration(
+        tasks_per_family=2,
+        train_size=120,
+        validation_size=400,
+        seed=17,
+        families=("smooth_nonlinear", "heteroskedastic_context"),
+        bandwidths=(0.35,),
+    )
+    assert result["tasks_per_family"] == 2
+    assert len(result["families"]) == 2
+    for family in result["families"]:
+        row = family["per_bandwidth"]["0.35"]
+        assert row["false_accepts"] <= 2
+        assert row["all_null_tasks"] == 2
+        assert row["diagnostic_available_tasks"] <= 2
+        assert row["abstentions_or_no_candidate"] == 2 - row["diagnostic_available_tasks"]
+
+
+def test_calibration_rejects_unregistered_null_family():
+    with pytest.raises(ValueError, match="predeclared"):
+        run_calibration(
+            tasks_per_family=1, train_size=120, validation_size=400,
+            families=("made_up_null",),
+        )
