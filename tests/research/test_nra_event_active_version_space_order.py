@@ -21,6 +21,13 @@ def test_policy_execution_order_is_randomized_and_fully_counted():
         "mdl_behavior": 4,
     }
     assert sum(result["policy_execution_counts"].values()) == 16
+    orders = result["policy_execution_orders"]
+    assert len(orders) == 4
+    assert all(sorted(order) == sorted(result["policy_execution_counts"]) for order in orders)
+    assert len({tuple(order) for order in orders}) > 1
+    repeat = run(seed=20261223, tasks=4, train_examples=1, query_pool_size=2,
+                 heldout_size=2, max_depth=2, signature_probe_size=1, target_depth=1)
+    assert repeat["policy_execution_orders"] == orders
 
 
 def test_shared_setup_cost_is_reported_and_amortized_for_every_policy():
