@@ -1,3 +1,5 @@
+import pytest
+
 from research.nra_event.benchmark_g2_demo_sensitivity import summarize_condition
 
 
@@ -37,5 +39,5 @@ def test_identifiability_summary_separates_candidate_presence_from_selection():
     from research.nra_event.benchmark_g2_demo_sensitivity import summarize_training_identifiability
     result = summarize_training_identifiability([row["training_identifiability"] for row in rows])
     assert result["mean_exact_true_program_candidate_rate"] == 0.7
-    assert result["mean_true_motif_candidate_rate"] == 0.85
+    assert result["mean_true_motif_candidate_rate"] == pytest.approx(0.85)
     assert result["mean_true_motif_selection_rate"] == 0.5
