@@ -299,3 +299,16 @@ The G6 artifact, like the initial G4 artifact, had a literal backslash-n appende
 - G7: no independent external reproduction yet.
 
 A passing CI workflow means the experiment executed and its tests passed. It does not change these scientific gate assessments.
+
+
+### G2 candidate-selection diagnosis — completed
+
+Draft PR #36: https://github.com/MukeshFiroda01/wisdom-ai/pull/36  
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51240034452  
+Artifact SHA-256: `f39ae72375a0787a6e0e9fe7c6a6f099da187022022efad271151601b891ff26`
+
+Across ten seeds and 6/12/24 demonstrations per training task, the exact generating three-operator program was present in 100% of the exact-fit candidate sets, and the true two-operator motif prefix was present in at least one candidate for 100% of training tasks. However, the phrase-ranked selector chose a candidate with the true motif prefix in only 25.39%–25.49% of training tasks, and selected the exact generating program in only 24.31%–24.51%. This remained essentially unchanged as demonstrations increased.
+
+Mean exact-fit candidate counts were 7.76, 7.53 and 7.47 per training task at 6, 12 and 24 demonstrations, respectively. This evidence localizes the current failure to candidate selection/library construction rather than missing the correct program in the enumerated candidate sets. It does not prove that every candidate is semantically identifiable on all possible inputs; it shows that the exact generating candidate is present under this benchmark's demonstrations.
+
+Draft PR #40 adds an exploratory comparison of phrase-greedy selection against the existing global compression-cost coordinate-descent selector on the same candidate sets. Its multi-seed run is pending. The frozen G2 primary result remains failed unless a future predeclared method clears the original 95% floor against the conventional baseline.
