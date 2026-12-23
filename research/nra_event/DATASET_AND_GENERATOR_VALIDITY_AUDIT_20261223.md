@@ -320,3 +320,21 @@ A new characterization suite is being added in `tests/research/test_nra_crossgat
 - A new `sequence_split.py` helper implements the strict-disjoint protocol without changing the original G6 benchmark.
 
 These are executable source/protocol checks, not new performance results. CI must pass before treating the new test suite as verified.
+
+
+### G6 strict-disjoint benchmark implementation added
+
+The G6 sample-efficiency benchmark now has an optional `disjoint_sequences=True` / CLI `--disjoint-sequences` mode on the cross-gate validation branch. The default remains the original IID-with-replacement protocol so prior results are not silently rewritten.
+
+The strict mode:
+- samples `max(budgets)` unique training sequences and a separate unique held-out set from the same finite binary sequence space;
+- guarantees zero exact sequence overlap by construction;
+- requires equal train/test horizons for this strict protocol;
+- raises a clear error if the requested unique sequence count exceeds (2^L);
+- records the split protocol and per-task overlap count in the machine-readable result, including learner-rejected fits.
+
+Suggested paired protocol for the default binary, length-8 setting:
+- IID: `python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 30 --budgets 4 8 16 32 64 128 --train-length 8 --test-sequences 100 --seed 20261217`
+- Strict disjoint: same command with `--disjoint-sequences`.
+
+These are two distinct evaluation estimands. Compare them side-by-side; do not replace the original IID result or combine their rows. The strict-disjoint mode is implemented and has integration tests, but its full benchmark has not yet been run or validated by CI.
