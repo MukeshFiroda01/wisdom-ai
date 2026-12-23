@@ -29,6 +29,7 @@ from research.nra_event.program_library import learn_library
 from research.nra_event.program_library_synthesis import synthesize_with_library
 
 DEFAULT_SEEDS = tuple(range(20270101, 20270106))
+GLOBAL_PRIMITIVE_BUDGETS = (8, 16, 34)
 
 
 def _mean_ci(values, seed, replicates):
@@ -56,44 +57,56 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
         min_task_support=3,
     )
     phrase_library = discovery["library"]
-    global_started = perf_counter()
-    global_chosen, global_phrases, global_evaluations = (
-        select_candidates_by_global_compression_cost(
+    global_by_budget = {}
+    for budget in GLOBAL_PRIMITIVE_BUDGETS:
+        global_started = perf_counter()
+        chosen, selected_phrases, evaluations = select_candidates_by_global_compression_cost(
             discovery["candidate_sets"],
             max_phrase_length=2,
             min_task_support=3,
             max_sweeps=max_sweeps,
+            max_primitives=budget,
         )
-    )
-    global_selection_elapsed_ms = (perf_counter() - global_started) * 1000
-    global_learning = learn_library(
-        global_chosen,
-        min_frequency=3,
-        max_primitive_length=2,
-        max_primitives=8,
-    )
-    global_library = global_learning.library
+        elapsed_ms = (perf_counter() - global_started) * 1000
+        learned = learn_library(
+            chosen,
+            min_frequency=3,
+            max_primitive_length=2,
+            max_primitives=budget,
+        )
+        global_by_budget[budget] = {
+            "chosen": chosen,
+            "phrases": selected_phrases,
+            "library": learned.library,
+            "elapsed_ms": elapsed_ms,
+            "candidate_evaluations": evaluations,
+        }
 
     phrase_prefix_selected = 0
-    global_prefix_selected = 0
+    global_prefix_selected = {budget: 0 for budget in GLOBAL_PRIMITIVE_BUDGETS}
     exact_program_candidate_present = 0
     true_motif_candidate_present = 0
     for index, true_program in enumerate(TRAIN_PROGRAMS):
         candidates = discovery["candidate_sets"][index]
         phrase_choice = discovery["chosen_programs"][index]
-        global_choice = global_chosen[index]
         exact_program_candidate_present += int(true_program in candidates)
         true_motif_candidate_present += int(any(
             tuple(candidate[:2]) == tuple(true_program[:2])
             for candidate in candidates
         ))
         phrase_prefix_selected += int(tuple(phrase_choice[:2]) == tuple(true_program[:2]))
-        global_prefix_selected += int(tuple(global_choice[:2]) == tuple(true_program[:2]))
+        for budget, result in global_by_budget.items():
+            global_prefix_selected[budget] += int(
+                tuple(result["chosen"][index][:2]) == tuple(true_program[:2])
+            )
 
     counts = {
         "bfs": {"solved": 0, "exact": 0, "nodes": []},
         "phrase": {"solved": 0, "exact": 0, "nodes": []},
-        "global": {"solved": 0, "exact": 0, "nodes": []},
+        **{
+            f"global_{budget}": {"solved": 0, "exact": 0, "nodes": []}
+            for budget in GLOBAL_PRIMITIVE_BUDGETS
+        },
     }
     for index, program in enumerate(HELDOUT_PROGRAMS):
         examples, heldout = _examples(
@@ -101,12 +114,19 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
         )
         baseline = synthesize(examples, max_depth=3)
         phrase = synthesize_with_library(examples, phrase_library, max_depth=2)
-        global_result = synthesize_with_library(examples, global_library, max_depth=2)
-        for name, result, library in (
+        results = [
             ("bfs", baseline, None),
             ("phrase", phrase, phrase_library),
-            ("global", global_result, global_library),
-        ):
+        ]
+        results.extend(
+            (
+                f"global_{budget}",
+                synthesize_with_library(examples, result["library"], max_depth=2),
+                result["library"],
+            )
+            for budget, result in global_by_budget.items()
+        )
+        for name, result, library in results:
             counts[name]["nodes"].append(result.programs_examined)
             if result.program is not None:
                 counts[name]["solved"] += 1
@@ -127,16 +147,21 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
             len(candidates) for candidates in discovery["candidate_sets"]
         ),
         "phrase_discovery_elapsed_ms": discovery["enumeration_elapsed_ms"],
-        "global_selection_elapsed_ms": global_selection_elapsed_ms,
-        "global_selection_candidate_evaluations": global_evaluations,
         "exact_true_program_candidate_rate": exact_program_candidate_present / len(TRAIN_PROGRAMS),
         "true_motif_candidate_rate": true_motif_candidate_present / len(TRAIN_PROGRAMS),
         "phrase_selector_true_motif_rate": phrase_prefix_selected / len(TRAIN_PROGRAMS),
-        "global_selector_true_motif_rate": global_prefix_selected / len(TRAIN_PROGRAMS),
+        "global_selection_by_budget": {
+            str(budget): {
+                "true_motif_selection_rate": global_prefix_selected[budget] / len(TRAIN_PROGRAMS),
+                "elapsed_ms": result["elapsed_ms"],
+                "candidate_evaluations": result["candidate_evaluations"],
+                "library_size": len(result["library"]),
+                "library_definition_tokens": sum(len(v) + 1 for v in result["library"].values()),
+            }
+            for budget, result in global_by_budget.items()
+        },
         "phrase_library_size": len(phrase_library),
-        "global_library_size": len(global_library),
         "phrase_library_definition_tokens": sum(len(v) + 1 for v in phrase_library.values()),
-        "global_library_definition_tokens": sum(len(v) + 1 for v in global_library.values()),
         "heldout": {
             name: {
                 "solved": row["solved"],
@@ -196,6 +221,7 @@ def run(seeds=DEFAULT_SEEDS, train_examples=6, max_sweeps=2, bootstrap_replicate
             "baseline": "conventional BFS to depth 3",
             "phrase_selector": "cross-task phrase-support greedy selection",
             "global_selector": "global compression-cost coordinate descent over the same exact-fit candidate sets",
+            "global_primitive_budgets": list(GLOBAL_PRIMITIVE_BUDGETS),
             "global_selection_max_sweeps": max_sweeps,
             "bootstrap_unit": "independent seed",
             "bootstrap_replicates": bootstrap_replicates,
@@ -205,7 +231,7 @@ def run(seeds=DEFAULT_SEEDS, train_examples=6, max_sweeps=2, bootstrap_replicate
         "per_seed": rows,
         "interpretation": (
             "This ablation tests whether the existing global description-length selector "
-            "can improve over the phrase-ranked selector. All selectors receive the same "
+            "at several primitive budgets can improve over the phrase-ranked selector. All selectors receive the same "
             "exact-fit candidate sets; no held-out data or hidden task labels are used."
         ),
     }
