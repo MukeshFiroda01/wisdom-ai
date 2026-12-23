@@ -19,6 +19,10 @@ on:
       - ".github/workflows/nra-g5-oracle-cost-sensitivity.yml"
   workflow_dispatch:
 
+concurrency:
+  group: nra-g5-oracle-cost-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
