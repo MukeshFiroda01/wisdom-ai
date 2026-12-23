@@ -837,3 +837,20 @@ A corrective implementation was committed on this branch:
 **Corrected benchmark is implemented but not yet executed/validated by CI at this ledger entry.** Do not report new disjoint truncation metrics until the corresponding workflow run completes and its artifact is downloaded, hash-checked, and inspected. The earlier IID truncation results remain exploratory only. This correction does not change G6's official status or frozen 80% retention threshold.
 
 The strict-disjoint training/held-out full-sequence split still permits natural overlap among observed short prefixes and held-out prefixes; this is expected partial-information structure, not exact full-sequence leakage. Report full-sequence overlap separately from prefix overlap if a future analysis quantifies the latter.
+
+
+## 2026-12-23 G5 follow-up artifact — query savings do not imply wall-cost savings
+
+**Workflow:** [51389109742](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51389109742), artifact `active-version-space-benchmark`, ID `17687665200`.  
+**Archive SHA-256:** `a7ef5b8a85d15e22947455c97ea510a19503fb4ed34e98b2ace056864e4d0a4d`.  
+**JSON payload SHA-256:** `095c9f84edef32a5effed245088d838c62b177324df5e499e8982d35e97890a4`.
+
+One-seed, 100-task, depth-2 known nine-operator DSL result:
+- Active and fixed both achieved 100/100 held-out exact tasks.
+- Active mean oracle queries 0.20 vs fixed 0.26 (23.08% fewer).
+- Active mean synthesis time 0.2232 ms/task vs fixed 0.2066 ms/task (8.03% slower).
+- Active mean end-to-end wall time 0.2994 ms/task vs fixed 0.2773 ms/task (7.95% slower).
+- Active mean CPU time 0.2994 ms/task vs fixed 0.2775 ms/task (7.91% slower).
+- Active examined 90 programs/task vs fixed 90; measured candidate+heldout evaluations 38,419 vs 39,209.
+
+This is a one-seed exploratory artifact from the earlier, non-counterbalanced run and is not a confirmatory estimate. It reinforces that fewer oracle queries do not establish lower total computational cost. The ten-seed counterbalanced study remains the stronger G5 evidence and misses the frozen ≥10% end-to-end saving / >5% lower confidence-bound requirement. G5 remains failed.
