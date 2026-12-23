@@ -102,11 +102,11 @@ Reproduce the separate 30-seed version-space memory profile. Report oracle-query
 
 ### G6 — noise robustness and repetition/diversity
 
-First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising` and its recorded PR commit. Then reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
+First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising`, commit `e065710dead334f157d5fcd4232d205399acacac`:\n\n```bash\ngit fetch origin research/nra-g6-repeated-trace-denoising\ngit checkout --detach e065710dead334f157d5fcd4232d205399acacac\npython -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json\n```\n\nThen reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
 
 ```bash
 git fetch origin research/nra-g6-repetition-diversity-sweep
-git checkout --detach b8e88ac0a722f69f1c9e9f1f9e1f1f1f
+git checkout --detach b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d
 python -m research.nra_event.benchmark_g6_repetition_diversity_sweep \
   --tasks 20 --output artifacts/g6-repetition-diversity.json
 ```
