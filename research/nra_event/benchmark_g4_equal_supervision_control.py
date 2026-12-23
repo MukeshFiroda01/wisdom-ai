@@ -98,7 +98,7 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
       "direct_output_label_symbols_total":2*total*train_length,
       "direct_to_compositional_output_label_ratio":2.0,
       "direct_label_encoding":"2*intermediate_output + final_output; both supervision channels available on each direct episode",
-      "intermediate_supervision":"matched: component route receives first and second component labels; direct route receives paired intermediate/final labels",
+      "intermediate_supervision":"input-event budget matched only; component route has one output channel per event, direct route has two; direct output-label volume is 2x",
       "heldout_sequences_total":heldout_total},"methods":results}
 
 def summarize(rows,bootstrap_replicates=BOOTSTRAP_REPLICATES):
@@ -129,7 +129,7 @@ def summarize(rows,bootstrap_replicates=BOOTSTRAP_REPLICATES):
       "training_event_symbols_per_seed_per_route":rows[0]["configuration"]["training_event_symbols_total_per_route"],
       "heldout_sequences_per_seed":rows[0]["configuration"]["heldout_sequences_total"],"methods":out,
       "paired_comparisons":paired,
-      "scope_warning":"Synthetic deterministic binary Mealy domain. Both routes receive intermediate and final supervision, but label encoding differs. One domain cannot establish G4's three-independent-domain criterion."}
+      "scope_warning":"Synthetic deterministic binary Mealy domain. Episode and input-event budgets match, but direct output-label volume is 2x. One domain cannot establish G4's three-independent-domain criterion."}
 
 def run_many(seeds=DEFAULT_SEEDS):
     if len(seeds)<2 or len(set(seeds))!=len(seeds): raise ValueError("need >=2 unique seeds")
