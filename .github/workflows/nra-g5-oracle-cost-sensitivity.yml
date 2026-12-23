@@ -1,0 +1,59 @@
+name: NRA G5 active-query oracle cost sensitivity
+
+on:
+  push:
+    branches:
+      - research/nra-g5-oracle-cost-sensitivity
+    paths:
+      - "research/nra_event/benchmark_g5_oracle_cost_sensitivity.py"
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/active_version_space.py"
+      - "tests/research/test_nra_event_g5_oracle_cost_sensitivity.py"
+      - ".github/workflows/nra-g5-oracle-cost-sensitivity.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g5_oracle_cost_sensitivity.py"
+      - "research/nra_event/benchmark_active_version_space.py"
+      - "research/nra_event/active_version_space.py"
+      - "tests/research/test_nra_event_g5_oracle_cost_sensitivity.py"
+      - ".github/workflows/nra-g5-oracle-cost-sensitivity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g5_oracle_cost_sensitivity.py
+
+  multiseed_cost_audit:
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Run 30-seed active-query cost sensitivity
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g5_oracle_cost_sensitivity \
+            --seeds 20280301 20280302 20280303 20280304 20280305 20280306 20280307 20280308 20280309 20280310 \
+                    20280311 20280312 20280313 20280314 20280315 20280316 20280317 20280318 20280319 20280320 \
+                    20280321 20280322 20280323 20280324 20280325 20280326 20280327 20280328 20280329 20280330 \
+            --tasks 100 --output artifacts/g5-oracle-cost-sensitivity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g5-oracle-cost-sensitivity
+          path: artifacts/g5-oracle-cost-sensitivity.json
+          if-no-files-found: warn
