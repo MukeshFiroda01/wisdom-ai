@@ -30,6 +30,34 @@ def _mean_ci(values, seed, replicates):
     return [float(low), float(high)]
 
 
+def summarize_training_identifiability(rows):
+    if not rows:
+        raise ValueError("at least one seed diagnostic is required")
+    task_count = rows[0]["training_tasks"]
+    if task_count < 1 or any(row["training_tasks"] != task_count for row in rows):
+        raise ValueError("training task counts must be positive and consistent")
+    keys = (
+        "exact_true_program_present_in_candidate_set",
+        "true_motif_prefix_present_in_candidate_set",
+        "true_motif_prefix_selected",
+        "exact_true_program_selected",
+    )
+    result = {}
+    output_names = (
+        "mean_exact_true_program_candidate_rate",
+        "mean_true_motif_candidate_rate",
+        "mean_true_motif_selection_rate",
+        "mean_exact_true_program_selection_rate",
+    )
+    for key, output_name in zip(keys, output_names):
+        rates = [row[key] / task_count for row in rows]
+        result[output_name] = float(np.mean(rates))
+    result["mean_exact_fit_candidates_per_training_task"] = float(np.mean([
+        row["mean_exact_fit_candidates_per_training_task"] for row in rows
+    ]))
+    return result
+
+
 def summarize_condition(rows, train_examples, bootstrap_replicates):
     true_motifs = set(MOTIFS)
     recalls = []
@@ -47,8 +75,10 @@ def summarize_condition(rows, train_examples, bootstrap_replicates):
         motif_counts.append(row["learned_motif_count"])
 
     delta = np.asarray(library_rates) - np.asarray(baseline_rates)
+    diagnostics = [row["training_identifiability"] for row in rows]
     return {
         "training_demonstrations_per_task": train_examples,
+        **summarize_training_identifiability(diagnostics),
         "independent_seeds": len(rows),
         "heldout_programs_per_seed": rows[0]["heldout_unique_programs"],
         "mean_exact_heldout_rate_library": float(np.mean(library_rates)),
@@ -131,4 +161,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     payload = run(args.seeds, args.demonstrations, args.bootstrap_replicates)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
