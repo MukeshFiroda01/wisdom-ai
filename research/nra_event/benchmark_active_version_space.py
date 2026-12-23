@@ -82,7 +82,9 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         for position, policy in enumerate(task_policy_order):
             policy_order_counts[policy][position] += 1
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
+            memory_baseline_bytes = 0
             if measure_memory:
+                memory_baseline_bytes, _prior_peak = tracemalloc.get_traced_memory()
                 tracemalloc.reset_peak()
             wall_started = perf_counter()
             cpu_started = process_time()
@@ -94,7 +96,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             row = records[policy]
             if measure_memory:
                 _current_bytes, _peak_bytes = tracemalloc.get_traced_memory()
-                row["peak_python_heap_bytes"].append(_peak_bytes)
+                row["peak_python_heap_bytes"].append(max(0, _peak_bytes - memory_baseline_bytes))
             row["queries"].append(result.oracle_queries)
             row["resolved"] += int(result.resolved_on_query_pool)
             heldout_evaluations = 0
@@ -160,7 +162,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "operator_count": len(names), "grammar_operator_count": len(library),
         "redundant_aliases": redundant_aliases, "max_program_depth": max_depth,
         "memory_profiling_enabled": measure_memory,
-        "memory_measurement_scope": "Python tracemalloc peak; excludes native NumPy allocations and OS-level RSS" if measure_memory else None,
+        "memory_measurement_scope": "incremental peak Python heap during synthesis above the pre-call traced-memory baseline; excludes native NumPy allocations and OS-level RSS" if measure_memory else None,
         "target_composition_depth": target_depth,
         "policies": summary,
         "policy_order_counts_by_position": policy_order_counts,
