@@ -100,3 +100,28 @@ def test_psb2_split_rejects_non_integer_counts_and_seed(tmp_path: Path, kwargs: 
 def test_reservoir_sample_rejects_invalid_capacity(size: object) -> None:
     with pytest.raises(ValueError, match="non-negative integer"):
         _reservoir_sample([], size, random.Random(0))
+
+
+def test_psb2_split_excludes_random_rows_that_duplicate_edge_training(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    edge_rows = [{"id": "edge-1"}, {"id": "edge-2"}]
+    random_rows = [
+        {"id": "edge-1"},  # Same example appears in both source files.
+        {"id": "random-1"}, {"id": "random-2"}, {"id": "random-3"},
+        {"id": "random-4"}, {"id": "random-5"},
+    ]
+    _write_jsonl(edge_path, edge_rows)
+    _write_jsonl(random_path, random_rows)
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=3, seed=13)
+
+    train_keys = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in split.train}
+    test_keys = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in split.test}
+    assert train_keys.isdisjoint(test_keys)
+    assert split.edge_random_overlap_excluded_count == 1
+    assert split.random_count == 5
