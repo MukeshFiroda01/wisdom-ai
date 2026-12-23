@@ -85,14 +85,22 @@ def _load(path: Path) -> dict:
     return {"seed": seeds[0], "family": families[0], "counts": row}
 
 
-def _bootstrap(values: list[float], replicates: int, seed: int) -> list[float]:
-    if len(values) != len(EXPECTED_SEEDS) or replicates < 1000:
-        raise ValueError("expected 30 seed rates and at least 1000 bootstrap replicates")
+def _bootstrap_ratio(accepted: list[int], tested: list[int], replicates: int, seed: int) -> tuple[list[float], int]:
+    """Seed-cluster bootstrap for a pooled rate; zero-tested seeds remain valid clusters."""
+    if len(accepted) != len(EXPECTED_SEEDS) or len(tested) != len(EXPECTED_SEEDS) or replicates < 1000:
+        raise ValueError("expected 30 seed count pairs and at least 1000 bootstrap replicates")
     rng = np.random.default_rng(seed)
-    data = np.asarray(values, dtype=np.float64)
-    indices = rng.integers(0, data.size, size=(replicates, data.size))
-    low, high = np.quantile(data[indices].mean(axis=1), [0.025, 0.975])
-    return [float(low), float(high)]
+    numerators = np.asarray(accepted, dtype=np.int64)
+    denominators = np.asarray(tested, dtype=np.int64)
+    indices = rng.integers(0, numerators.size, size=(replicates, numerators.size))
+    sampled_numerators = numerators[indices].sum(axis=1)
+    sampled_denominators = denominators[indices].sum(axis=1)
+    valid = sampled_denominators > 0
+    if int(valid.sum()) < int(0.95 * replicates):
+        raise ValueError("too many bootstrap resamples have no independently tested proposals")
+    rates = sampled_numerators[valid] / sampled_denominators[valid]
+    low, high = np.quantile(rates, [0.025, 0.975])
+    return [float(low), float(high)], int(valid.sum())
 
 
 def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
@@ -141,11 +149,18 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                 ),
             })
         rates = [row["false_acceptance_among_tested"] for row in per_seed]
-        if any(rate is None for rate in rates):
-            raise ValueError("at least one seed has no independently tested null proposals")
+        defined_rates = [rate for rate in rates if rate is not None]
+        accepted_by_seed = [row["accepted"] for row in per_seed]
+        tested_by_seed = [row["tested"] for row in per_seed]
         pooled_tested = totals["tested"]
         pooled_accepted = totals["accepted"]
+        if pooled_tested == 0:
+            raise ValueError("no independently tested null proposals across all seeds; false-acceptance rate is not estimable")
         requested = len(EXPECTED_SEEDS) * 20 * len(families)
+        bootstrap_ci, valid_bootstrap_replicates = _bootstrap_ratio(
+            accepted_by_seed, tested_by_seed, bootstrap_replicates,
+            20261222 + sum(map(ord, "+".join(families))),
+        )
         return {
             "families": list(families),
             "tasks_requested": requested,
@@ -156,11 +171,12 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             "independent_verifier_accepts": pooled_accepted,
             "false_acceptance_among_tested_pooled": pooled_accepted / pooled_tested,
             "false_acceptance_among_requested_pooled": pooled_accepted / requested,
-            "mean_seed_false_acceptance_among_tested": float(np.mean(rates)),
-            "seed_cluster_bootstrap_95_ci": _bootstrap(
-                rates, bootstrap_replicates,
-                20261222 + sum(map(ord, "+".join(families))),
-            ),
+            "mean_seed_false_acceptance_among_tested": float(np.mean(defined_rates)) if defined_rates else None,
+            "seed_rate_defined_count": len(defined_rates),
+            "seed_rate_undefined_count": len(rates) - len(defined_rates),
+            "seed_cluster_bootstrap_95_ci": bootstrap_ci,
+            "seed_cluster_bootstrap_valid_replicates": valid_bootstrap_replicates,
+            "seed_cluster_bootstrap_total_replicates": bootstrap_replicates,
             "per_seed": per_seed,
             "invalid_train_reuse_accepts": totals["train_reuse_accepted"],
             "invalid_train_reuse_tested": totals["train_reuse_tested"],
