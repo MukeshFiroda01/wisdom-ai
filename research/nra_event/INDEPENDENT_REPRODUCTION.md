@@ -524,3 +524,24 @@ New push-triggered heavy-tail run `51331551535` and alternative-null run `513315
 - Evidence-ledger update commit `3004fc2a4e36a93e743db4642c4b55e25c3f0661` has its tests queued.
 
 All statuses above are workflow states. No scientific gate status changes follow from them.
+
+
+### G5 memory-profile workflow correction — 2026-12-23
+
+The G5 version-space peak-memory workflow run `51317162158` had a green overall conclusion because regression passed, but its `heap-profile` job was skipped. Inspection found two causes: its push branch filter named `research/nra-g5-peak-memory-profile` rather than the active `research/nra-g5-oracle-cost-sensitivity` branch, and the job was push-only. Updated `.github/workflows/nra-g5-memory-profile.yml` to include the active branch and permit workflow_dispatch as well as push. Commit: `08c473600882b84d9750e8ef418e2c9daca367ba`. New memory-profile runs `51331830961` and `51331819439` were queued; no memory artifact has been produced yet. The earlier green run is not evidence of a completed memory profile.
+
+### G1 manual-dispatch guard follow-up
+
+Further inspection of `.github/workflows/nra-g1-alternative-null-audit.yml` found three separate push-only guards (workload profile, shard matrix, and aggregation). The prior correction changed only the first occurrence; the remaining two still prevented manual-dispatch execution. All three guards are now updated to allow push or workflow_dispatch. Commit: `b5539f3d52580f8951c7195f84d9b8e076d80307`. The push-triggered rerun should now exercise the workload, shards and aggregation after regression succeeds. No new G1 artifact is available yet.
+
+### Latest execution queue — 2026-12-23 12:27 UTC
+
+- G1 heavy-tail verifier run `51331565662`: queued. Its prior run on the earlier commit was also queued; no completed shard artifact yet.
+- G1 alternative-null run `51331565591`: regression in progress; workload-profile skipped on the earlier commit because its guard was not yet fixed. A corrected workflow commit has now been pushed; await the subsequent run.
+- G1 10-shard retry run `51317284896`: 3 of 10 retry shards complete; 2 in progress; 5 queued.
+- G1 paired-global diagnostic `51317134223`: still in progress.
+- G4 equal-supervision control: regression passed, multi-seed audit remains queued.
+- G6 repetition/diversity: corrected commit has full pytest success; primitive tests in progress and audit queued.
+- G5 memory profile: corrected branch filter and job guard committed; two new profile runs queued.
+
+No gate status changes follow from these queue updates.
