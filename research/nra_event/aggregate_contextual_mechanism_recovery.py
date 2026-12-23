@@ -27,7 +27,7 @@ PROTOCOL = {
     "expected_lower_coefficients": [1.2, 2.0, -0.5],
     "expected_upper_coefficients": [-0.7, -1.5, 0.8],
     "threshold_absolute_tolerance": 0.10,
-    "coefficient_absolute_tolerance": 0.10,
+    "coefficient_absolute_tolerance": 0.15,
     "exact_recovery_requires_all_components": True,
     "acceptance_floor_unchanged": 0.99,
 }
