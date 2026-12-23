@@ -98,3 +98,37 @@ def test_strict_g6_split_rejects_impossible_unique_sample_request():
             sequence_length=2,
             alphabet_size=2,
         )
+
+
+def test_g3_nine_operator_primitives_have_distinct_finite_probe_signatures():
+    """Catch accidental aliases in the declared bounded DSL vocabulary."""
+    from research.nra_event.program_induction import OPERATORS
+
+    probes = (
+        (),
+        (1,),
+        (2, 1),
+        (1, 2, 1),
+        (0, -1, 2, 2),
+        (3, -2, 0, 3, 1),
+        (-4, 5, 2, -4, 0, 1),
+    )
+    signatures = {
+        name: tuple(operator(values) for values in probes)
+        for name, operator in OPERATORS.items()
+    }
+
+    assert len(OPERATORS) == 9
+    assert len(set(signatures.values())) == len(OPERATORS)
+
+
+def test_g3_composition_executor_matches_sequential_primitive_application():
+    from research.nra_event.program_induction import OPERATORS, execute
+
+    values = (3, -2, 3, 0, 5)
+    program = ("unique", "sort", "add_two", "reverse")
+    expected = values
+    for name in program:
+        expected = OPERATORS[name](expected)
+
+    assert execute(program, values) == expected
