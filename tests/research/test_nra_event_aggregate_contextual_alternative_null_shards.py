@@ -85,3 +85,30 @@ def test_aggregator_rejects_protocol_mismatch(tmp_path):
     paths[0].write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="protocol mismatch"):
         aggregate(paths, bootstrap_replicates=1000)
+
+
+def test_aggregator_marks_zero_tested_seed_undefined_but_keeps_pooled_rate(tmp_path):
+    paths = _write_all(tmp_path)
+    target = tmp_path / f"{EXPECTED_SEEDS[0]}-homoskedastic_correlated.json"
+    data = json.loads(target.read_text(encoding="utf-8"))
+    row = data["results"][0]["per_seed"][0]
+    row.update({
+        "proposed": 0,
+        "abstained": 20,
+        "tested": 0,
+        "unavailable": 0,
+        "accepted": 0,
+        "train_reuse_tested": 0,
+        "train_reuse_accepted": 0,
+    })
+    target.write_text(json.dumps(data), encoding="utf-8")
+    result = aggregate(paths, bootstrap_replicates=1000)
+    family = result["family_results"]["homoskedastic_correlated"]
+    assert family["per_seed"][0]["false_acceptance_among_tested"] is None
+    assert family["seed_rate_defined_count"] == 29
+    assert family["seed_rate_undefined_count"] == 1
+    assert family["p_values_tested"] == 290
+    assert family["independent_verifier_accepts"] == 29
+    assert family["false_acceptance_among_tested_pooled"] == pytest.approx(0.1)
+    assert len(family["seed_cluster_bootstrap_95_ci"]) == 2
+    assert family["seed_cluster_bootstrap_valid_replicates"] >= 950
