@@ -455,3 +455,53 @@ The audit found and corrected three issues without changing the learner, BIC thr
 The final commit triggered a fresh workflow set. At the time of this ledger update, those runs were queued/pending; no post-fix CI success is claimed here. Earlier runs cancelled by subsequent commits are not treated as verification.
 
 **Scientific decision unchanged:** this is a measurement/reporting and CI-coverage correction, not a new discovery method or performance improvement. G1 remains not passed; G3 remains passed only within the fixed known-DSL scope.
+
+
+## 2026-12-23 cross-gate data-validity addendum
+
+This addendum records source-level findings and new validation tooling. It does not change any acceptance floor or gate status.
+
+### G1 — verifier construct validity
+
+- Confirmed that the existing contextual verifier tests a held-out residual-mean difference across a selected split, not a discontinuity or superiority over a smooth conditional-mean model.
+- The 100% acceptance result on the tanh smooth control therefore demonstrates a verifier/construct mismatch. Keep the control as an adversarial misspecification case; do not pool it into a formal Type-I error estimate for a narrower hard-jump null.
+- PR #54 adds deterministic regression tests for smooth continuity, a hard-step jump, and the existing verifier's smooth-control acceptance. The full repository test workflow passed on the correct NRA source base.
+- PR #56 adds a local-quadratic, HC3 boundary-jump diagnostic with an explicit calibrated=false marker. It is a prototype, not an acceptance rule. It still requires at least 10,000 independently generated null tasks per predeclared condition, bandwidth sensitivity, correlated-feature and heavy-tail calibration, and seed-cluster uncertainty.
+
+### G2 — task and split validity
+
+- Source checks confirm the current known-DSL shared-library task examples are unique and train/held-out inputs are disjoint. The held-out motif/tail pairings keep each motif and tail represented in training.
+- This is still bounded compositional reuse in a known vocabulary, not unseen primitive-family discovery. The previous negative generalization result and frozen G2 floor remain unchanged.
+
+### G3 — bounded composition integrity
+
+- Added finite-probe primitive-signature checks for the nine declared operators and an execution equivalence test against sequential primitive application.
+- These checks detect accidental aliases on the declared probe set; they do not prove global semantic uniqueness over all possible inputs.
+- The existing bounded G3 pass remains bounded to its original known-DSL protocol.
+
+### G4 — cross-domain transfer
+
+- No new qualifying common-mechanism result is claimed. The existing FSM, temporal-system and dispatch-policy evidence uses distinct task-specific learners/estimators; multiple synthetic task families alone do not establish a single reusable mechanism transferred across independent domains.
+- G4 remains open pending one frozen learner/protocol across at least three independently defined domains, matched supervision and compute, and domain-specific baselines.
+
+### G5 — end-to-end efficiency
+
+- Source checks confirm the active-query benchmark constructs a unique input pool and slices it into disjoint demonstration, query, signature-probe and held-out subsets.
+- The finite query pool remains an observational identification limit; modeled oracle latency is not measured remote-service cost.
+- Existing end-to-end savings remain below the frozen G5 floor. No new efficiency result is claimed.
+
+### G6 — held-out sequence overlap
+
+- A second source-level issue was confirmed in the stateful sample-efficiency benchmark: training and test sequences are sampled with replacement from the same input RNG. For binary sequences of length 8 there are only 256 possible sequences, so the default training/test sizes can overlap exactly.
+- The original result remains an IID-with-replacement evaluation and is preserved under that label. It must not be described as strict unseen-sequence generalization.
+- PR #55 adds per-task overlap reporting and an optional strict unique/disjoint mode (--disjoint-sequences) while preserving the original IID default. It also adds G2/G3/G5/G6 source-characterization tests and a strict-mode CI smoke command.
+- The full strict-disjoint multi-seed benchmark has not yet been run. G6 remains failed under the frozen stress-retention criterion.
+
+### G7 — independent reproduction
+
+- No independent external group has reproduced the complete evidence package. New unit tests and CI runs authored in the same repository do not count as independent reproduction.
+- G7 remains open until an external group runs a frozen commit from a clean environment and publishes raw artifacts, environment details, failures and metric-level comparisons within the frozen tolerance.
+
+### Current decision
+
+Official gate status remains **1/7 passed** (G3 within the bounded nine-operator DSL). G1, G2, G5 and G6 remain failed; G4 and G7 remain open. All new code and checks are validation infrastructure or source-level characterization; none changes the original numerical thresholds or constitutes a new gate pass.
