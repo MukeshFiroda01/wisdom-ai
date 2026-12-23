@@ -110,7 +110,11 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 if not _is_nonempty_string(name):
                     errors.append("protocol.threshold names must be non-empty strings")
                     continue
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or (isinstance(value, float) and not math.isfinite(value))
+                ):
                     errors.append(f"protocol.thresholds.{name} must be a finite numeric value")
 
     environment = manifest["environment"]
