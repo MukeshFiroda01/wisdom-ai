@@ -132,3 +132,36 @@ def test_g3_composition_executor_matches_sequential_primitive_application():
         expected = OPERATORS[name](expected)
 
     assert execute(program, values) == expected
+
+
+def test_g6_benchmark_strict_mode_reports_zero_sequence_overlap():
+    from research.nra_event.benchmark_stateful_sample_efficiency import run
+
+    result = run(
+        tasks=1,
+        budgets=(4,),
+        train_length=8,
+        test_sequences=10,
+        test_length=8,
+        seed=20261223,
+        disjoint_sequences=True,
+    )
+
+    assert result["configuration"]["sequence_split_protocol"] == "strict_unique_disjoint"
+    assert result["configuration"]["train_test_sequence_overlap_count_by_task"] == "zero by construction"
+    assert all(row["train_test_sequence_overlap_count"] == 0 for row in result["results"])
+
+
+def test_g6_strict_mode_rejects_unequal_horizons():
+    from research.nra_event.benchmark_stateful_sample_efficiency import run
+
+    with pytest.raises(ValueError, match="equal train/test horizons"):
+        run(
+            tasks=1,
+            budgets=(4,),
+            train_length=8,
+            test_sequences=10,
+            test_length=12,
+            seed=20261223,
+            disjoint_sequences=True,
+        )
