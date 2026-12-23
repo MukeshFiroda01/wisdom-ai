@@ -98,6 +98,10 @@ def _read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
 def _reservoir_sample(stream: Iterable[dict[str, Any]], size: int,
                       rng: random.Random) -> tuple[list[dict[str, Any]], int]:
     """Uniform reservoir sample using O(size) memory."""
+    if type(size) is not int or size < 0:
+        raise ValueError("reservoir size must be a non-negative integer")
+    if not isinstance(rng, random.Random):
+        raise TypeError("rng must be an instance of random.Random")
     reservoir: list[dict[str, Any]] = []
     count = 0
     for count, item in enumerate(stream, 1):
@@ -127,6 +131,8 @@ def load_psb2_split(
     """
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
+    if type(n_train) is not int or type(n_test) is not int or type(seed) is not int:
+        raise TypeError("n_train, n_test, and seed must be integers")
     if n_train < 1 or n_test < 1 or seed < 0:
         raise ValueError("n_train and n_test must be positive; seed must be non-negative")
 
