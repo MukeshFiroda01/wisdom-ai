@@ -11,9 +11,14 @@ def test_equal_supervision_budget_and_label_protocol():
 
 def test_summary_reports_seed_bootstrap():
     def row(seed,score):
-        m={"mean_exact_sequence_rate":score,"exact_composed_task_rate":score,"setup_wall_ms":1.0}
+        comp={"mean_exact_sequence_rate":score,"exact_composed_task_rate":score,"setup_wall_ms":1.0}
+        rpni={"mean_exact_sequence_rate":score-.1,"exact_composed_task_rate":score-.2,"setup_wall_ms":1.0}
+        edsm={"mean_exact_sequence_rate":score-.05,"exact_composed_task_rate":score-.1,"setup_wall_ms":1.0}
         return {"configuration":{"training_episodes_total_per_route":512,"training_event_symbols_total_per_route":4096,"heldout_sequences_total":1600},
-          "methods":{"compositional_reuse":m,"direct_rpni_equal_supervision":m,"direct_edsm_equal_supervision":m}}
+          "methods":{"compositional_reuse":comp,"direct_rpni_equal_supervision":rpni,"direct_edsm_equal_supervision":edsm}}
     s=summarize([row(1,.8),row(2,1.0)],1000)
     assert s["seed_count"]==2
     assert s["training_episodes_per_seed_per_route"]==512
+    paired=s["paired_comparisons"]["direct_rpni_equal_supervision"]
+    assert paired["mean_exact_sequence_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.1)
+    assert paired["mean_exact_composed_task_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.2)
