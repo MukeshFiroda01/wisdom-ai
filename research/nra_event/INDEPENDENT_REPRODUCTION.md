@@ -820,3 +820,8 @@ No gate status changes:
 - G7 open: external independent reproduction still absent.
 
 No acceptance floor, benchmark threshold, or denominator was relaxed. No PR was merged.
+
+
+### Follow-up verification — paired G1 global-abstention diagnostic timeout
+
+Workflow run `51317134223`, PR #43, did not produce a benchmark artifact. Its single `paired-pilot` job was cancelled at the 60-minute timeout while executing the 10-seed × 7-family pilot; the artifact upload step found no output file. The regression job had passed. This is a runtime/partitioning failure, not a scientific result. The pilot must be split into seed shards with a deterministic seed-level aggregate before it can be interpreted. No paired diagnostic result is currently accepted.
