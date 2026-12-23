@@ -212,15 +212,15 @@ The G2 workflow seed list has been expanded from 10 to 30 independent seeds whil
 
 ## Evidence refresh — 2026-12-23 (verified artifacts)
 
-### G1 exact mechanism recovery — 29/30 seed shards complete
+### G1 exact mechanism recovery — completed 30-seed aggregate
 
 Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51218372727  
 Draft audit: https://github.com/MukeshFiroda01/wisdom-ai/pull/29  
-Tolerance-validator correction: https://github.com/MukeshFiroda01/wisdom-ai/pull/35
+Aggregate artifact: `nra-g1-exact-mechanism-aggregate` (SHA-256 `55eacd5007fdd83d008ca221c3efc81e94e9937774b64eb80d5bc77800884ddb`)
 
-The 29 completed seed artifacts cover 580 requested true-switch tasks. Preliminary pooled full-mechanism recovery is 503/580 = 86.72%; the seed-cluster bootstrap 95% interval over these 29 completed seeds is 85.17%–88.28%. All 503 proposed candidates matched every measured mechanism component; 77 tasks abstained (57 global-fit failures and 20 ambiguous-threshold cases). The final seed shard is still running, so this is not the final 30-seed aggregate.
+All 30 seed shards and the strict aggregate job completed successfully: 600 requested true-switch tasks. Full-mechanism recovery was 521/600 = 86.83%; seed-cluster bootstrap 95% interval was 85.33%–88.33%. All 521 proposed candidates matched every measured component (context feature, threshold, both regional supports and coefficients). The remaining 79 tasks abstained: 58 global-fit failures and 21 ambiguous-threshold cases. The frozen coefficient absolute tolerance in this completed run was 0.10, matching the strict aggregator; threshold tolerance was 0.10. An earlier inspection mistakenly used a stale artifact from a previous experiment with a 0.15 coefficient tolerance; the completed run and aggregate are internally consistent, so no validator correction is needed. The separate PR #35 was closed without merging.
 
-The strict aggregator initially had a protocol mismatch: it expected coefficient tolerance 0.10 while the shard benchmark declared 0.15. PR #35 corrects the validator and adds a cross-check against the benchmark constant. Until that correction passes CI and the final shard completes, do not cite an official aggregate. The broader G1 gate remains failed: the separate 30-seed null audit found 4.11% combined null false acceptance, above the 1% floor, and 91.83% full-mechanism recovery in its earlier heavy-tail protocol.
+The G1 gate remains failed: exact full-mechanism recovery is below the 99% floor, and the separate 30-seed null audit found 4.11% combined null false acceptance, above the 1% floor. The 100% component match among proposed candidates does not erase abstentions from the all-requested-task denominator.
 
 ### G2 expanded 30-seed unseen-composition audit — complete
 
