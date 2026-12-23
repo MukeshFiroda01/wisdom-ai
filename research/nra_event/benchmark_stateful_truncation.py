@@ -20,6 +20,24 @@ from research.nra_event.stateful_primitives import discover_stateful_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 
+def _sample_disjoint_sequences(rng: random.Random, train_count: int, test_count: int,
+                              sequence_length: int, alphabet_size: int = 2):
+    """Sample unique full input sequences with strict train/held-out disjointness."""
+    if min(train_count, test_count, sequence_length, alphabet_size) < 1:
+        raise ValueError("split counts, sequence length, and alphabet size must be positive")
+    capacity = alphabet_size ** sequence_length
+    if train_count + test_count > capacity:
+        raise ValueError("strict-disjoint split exceeds the finite input-sequence space")
+    selected = set()
+    ordered = []
+    while len(ordered) < train_count + test_count:
+        candidate = tuple(rng.randrange(alphabet_size) for _ in range(sequence_length))
+        if candidate not in selected:
+            selected.add(candidate)
+            ordered.append(candidate)
+    return ordered[:train_count], ordered[train_count:]
+
+
 def run(
     tasks: int = 12,
     seeds: Sequence[int] = (20261228, 20261229, 20261230),
@@ -29,6 +47,7 @@ def run(
     train_episodes: int = 64,
     train_length: int = 8,
     test_sequences: int = 100,
+    disjoint_sequences: bool = False,
 ) -> dict:
     dimensions = (seeds, state_sizes, budgets, max_prefix_lengths)
     if tasks < 1 or train_episodes < max(budgets, default=0):
@@ -55,16 +74,25 @@ def run(
                 task_seed = seed * 1_000_003 + task * 9_176 + states
                 machine_rng, data_rng = _task_random_streams(task_seed)
                 oracle = _random_mealy_machine(machine_rng, states=states)
-                full_episodes = []
-                uniforms = []
-                for _ in range(train_episodes):
-                    inputs = tuple(data_rng.randrange(2) for _ in range(train_length))
-                    full_episodes.append((inputs, oracle(inputs)))
-                    uniforms.append(data_rng.random())
-                heldout = []
-                for _ in range(test_sequences):
-                    inputs = tuple(data_rng.randrange(2) for _ in range(train_length))
-                    heldout.append((inputs, oracle(inputs)))
+                if disjoint_sequences:
+                    train_inputs, heldout_inputs = _sample_disjoint_sequences(
+                        data_rng, train_episodes, test_sequences, train_length, alphabet_size=2
+                    )
+                else:
+                    train_inputs = [
+                        tuple(data_rng.randrange(2) for _ in range(train_length))
+                        for _ in range(train_episodes)
+                    ]
+                    heldout_inputs = [
+                        tuple(data_rng.randrange(2) for _ in range(train_length))
+                        for _ in range(test_sequences)
+                    ]
+                full_episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
+                uniforms = [data_rng.random() for _ in range(train_episodes)]
+                heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
+                sequence_overlap_count = len(set(train_inputs).intersection(heldout_inputs))
+                if disjoint_sequences and sequence_overlap_count != 0:
+                    raise AssertionError("strict-disjoint split contains train/held-out overlap")
 
                 for prefix_cap in max_prefix_lengths:
                     cut_lengths = [max(1, min(prefix_cap, int(u * prefix_cap) + 1)) for u in uniforms]
@@ -83,7 +111,7 @@ def run(
                                 "seed": seed, "task": task, "nominal_states": states,
                                 "prefix_cap": prefix_cap, "budget": budget,
                                 "learner": learner_name, "observed_events": observed_events,
-                                "valid": model is not None,
+                                "valid": model is not None, "train_test_sequence_overlap_count": sequence_overlap_count,
                             }
                             if model is not None:
                                 start = perf_counter()
@@ -135,6 +163,8 @@ def run(
             "train_episodes": train_episodes, "train_episode_length": train_length,
             "heldout_sequences_per_task": test_sequences,
             "heldout_sequence_length": train_length,
+            "sequence_split_protocol": "strict_unique_disjoint" if disjoint_sequences else "iid_with_replacement",
+            "train_test_sequence_overlap_count": "zero by construction" if disjoint_sequences else "measured per task",
             "evaluation": "training episodes are randomly prefix-truncated; held-out sequences use full horizon",
             "aggregation": "median and MAD across seed-level task medians; no task pooling across seeds",
             "scope": "synthetic deterministic random Mealy machines; no internal missing events or noisy labels",
@@ -153,13 +183,14 @@ def main() -> None:
     parser.add_argument("--train-episodes", type=int, default=64)
     parser.add_argument("--train-length", type=int, default=8)
     parser.add_argument("--test-sequences", type=int, default=100)
+    parser.add_argument("--disjoint-sequences", action="store_true", help="Use unique full input sequences with zero train/held-out overlap.")
     parser.add_argument("--output", default=None)
     args = parser.parse_args()
     payload = json.dumps(run(
         tasks=args.tasks, seeds=args.seeds, state_sizes=args.state_sizes,
         budgets=args.budgets, max_prefix_lengths=args.max_prefix_lengths,
         train_episodes=args.train_episodes, train_length=args.train_length,
-        test_sequences=args.test_sequences,
+        test_sequences=args.test_sequences, disjoint_sequences=args.disjoint_sequences,
     ), indent=2)
     if args.output:
         from pathlib import Path
