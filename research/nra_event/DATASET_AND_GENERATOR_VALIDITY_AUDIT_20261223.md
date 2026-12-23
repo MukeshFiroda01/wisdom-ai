@@ -364,3 +364,55 @@ A separate G7 tooling PR adds a manifest validator that checks:
 - artifact existence and SHA-256 equality, rejecting paths that escape the manifest directory.
 
 Unit tests cover a valid synthetic manifest, changed artifact bytes, duplicate seeds, missing BLAS metadata, path traversal and incomplete external-dataset provenance. This validates evidence-package completeness only. It does not create an external reproducer or count as G7 independent reproduction. CI is pending.
+
+
+## 13. G4 multi-seed artifact verification
+
+I retrieved and inspected the raw JSON artifacts from the completed G4 workflows rather than relying only on PR descriptions. The following are confirmed synthetic benchmark results, not real-world validation.
+
+### Temporal intervention domain — PR #27
+
+- 30 independent seeds; 2,000 observational transitions; 2,000 independently generated randomized-control test transitions.
+- Intervention sample sizes: 250, 1,000 and 4,000.
+- Primary comparison: same-size observational-only OLS versus intervention-only OLS; 10,000 seed-bootstrap replicates.
+- Matched relative interventional RMSE reduction:
+  - 250 rows: 43.485%, 95% seed-bootstrap CI 43.117–43.853%.
+  - 1,000 rows: 43.609%, CI 43.246–43.954%.
+  - 4,000 rows: 43.645%, CI 43.289–43.978%.
+- Mean coefficient L2 error declines from 0.1421 at 250 intervention rows to 0.0654 at 1,000 and 0.0364 at 4,000.
+- Raw artifact: `nra-g4-dynamical-intervention-30-seed`, SHA-256 `7413ea0b14cf63b7489e67454c06c923420a1ee085acf2d8073c29be12d279bc`.
+
+The artifact also includes an unequal-training-size comparison. Use the sample-matched comparison as primary; the unequal-size comparison is descriptive only.
+
+### Dispatch-policy domain — PR #31 / artifact fix PR #37
+
+- 30 independent seeds; 5,000 held-out jobs per seed/condition; 10,000 seed-bootstrap replicates.
+- Matched observational training sizes and randomized intervention assignments at 250, 1,000 and 4,000.
+- Relative held-out expected-regret reduction:
+  - 250 assignments: 92.120%, 95% seed-bootstrap CI 86.749–96.578%.
+  - 1,000 assignments: 98.583%, CI 97.933–99.144%.
+  - 4,000 assignments: 99.583%, CI 99.394–99.745%.
+- All 30 seeds show positive improvement at each sample size.
+- Raw artifact: `nra-g4-intervention-policy-30-seed`, SHA-256 `c8176b3af2fdbcc76487a08fa7fc289675ec033a3725411bb4740d5c56c182da`.
+
+This is a synthetic two-server decision-policy task; it is not production scheduling evidence.
+
+### Finite-state composition domain — PR #45 and corrected supervision PR #50
+
+The earlier matched-episode experiment still gave the compositional learner intermediate-symbol labels that direct learners did not receive. Treat that comparison as supervision-confounded. The corrected PR #50 experiment gives the direct route both intermediate and final output information encoded jointly, while matching total episode and event-symbol counts.
+
+Corrected equal-supervision results, 30 seeds and 10,000 seed-bootstrap replicates:
+- Compositional reuse: 100.000% exact sequence rate (95% CI 100–100%) and 100.000% exact composed-task rate (CI 100–100%).
+- Direct RPNI-style learner: 96.252% exact sequence rate (CI 94.748–97.531%) and 85.000% exact composed-task rate (CI 80.208–89.375%).
+- Direct EDSM-inspired learner: 98.042% exact sequence rate (CI 96.933–98.883%) and 90.417% exact composed-task rate (CI 86.875–93.542%).
+- Paired compositional-minus-RPNI deltas: +3.748 percentage points in exact sequence rate (CI +2.483 to +5.200) and +15.000 points in exact composed-task rate (CI +10.625 to +19.792).
+- Paired compositional-minus-EDSM deltas: +1.958 points in exact sequence rate (CI +1.108 to +3.096) and +9.583 points in exact composed-task rate (CI +6.667 to +12.917).
+- Raw artifact: `nra-g4-equal-supervision-control`, SHA-256 `b48c5200e8d09fa832d40912d716e4782a615a8f497c123fd3889a90d4cc24ec`.
+
+This is a synthetic binary Mealy-machine task. The two routes receive both information channels, but use different label encodings and inductive biases. The result supports this bounded finite-state comparison only.
+
+### G4 decision after artifact inspection
+
+The temporal and dispatch domains both use linear estimation via least squares (the dispatch model fits separate per-server cost functions); they are distinct synthetic application/data-generating domains, but not independent learning paradigms. The finite-state experiment uses a different structural-learning family and now has an equal-supervision control. Even with these three/four task families, the repository has not demonstrated one unchanged NRA discovery/reuse mechanism transferred across three independent domains under a common protocol. No external real-world domain benchmark has been completed.
+
+Therefore G4 remains **open / not passed**. The results above should be preserved as positive bounded evidence, while the shared-mechanism and external-validity gaps remain explicit.
