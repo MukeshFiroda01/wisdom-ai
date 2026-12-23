@@ -5,7 +5,8 @@ on:
     branches:
       - research/nra-g2-200-unseen-task-audit
     paths:
-      - "research/nra_event/benchmark_joint_program_library.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
+      - "tests/research/test_nra_event_g2_unseen_compositions.py"
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/program_library_synthesis.py"
       - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
@@ -47,17 +48,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run 204 held-out task instances against conventional BFS baseline
+      - name: Run 204 unique held-out compositions against conventional BFS baseline
         run: |
           mkdir -p artifacts
           python -m research.nra_event.benchmark_joint_program_library \
             --seeds 20261217 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227 20261228 20261229 20261230 20261231 20261232 20261233 20261234 20261235 20261236 20261237 20261238 20261239 20261240 20261241 20261242 20261243 20261244 20261245 20261246 20261247 20261248 20261249 20261250 \
             --train-examples 6 \
-            --output artifacts/g2-204-unseen-task-instances.json
+            --output artifacts/g2-204-unique-unseen-compositions.json
       - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nra-g2-204-unseen-task-instances
+          name: nra-g2-204-unique-unseen-compositions
           path: artifacts/g2-204-unseen-task-instances.json
           if-no-files-found: warn
