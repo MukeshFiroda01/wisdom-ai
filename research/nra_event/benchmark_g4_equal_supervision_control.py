@@ -84,7 +84,7 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
         rows["direct_edsm_input_event_matched"].append(_score_final_projection(edsm,held) if edsm else {
           "composed_tasks":1,"heldout_sequences":len(held),"mean_exact_sequence_rate":0.0,
           "mean_defined_rate":0.0,"exact_composed_tasks":0,"exact_composed_task_rate":0.0})
-        # Nested half-budget arm: two output labels per event, half as many events.
+        # Nested half-budget arm: two label-channel values per event, half as many events.
         output_training=training[:output_matched_per_pair]
         start=time.perf_counter(); rpni_out=discover_stateful_primitive(output_training); direct_rpni_output_matched_ms+=(time.perf_counter()-start)*1000
         rows["direct_rpni_output_label_matched"].append(_score_final_projection(rpni_out,held) if rpni_out else {
@@ -112,6 +112,9 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
     results["direct_edsm_input_event_matched"].update({"learning_wall_ms":direct_edsm_ms,"setup_wall_ms":direct_edsm_ms})
     results["direct_rpni_output_label_matched"].update({"learning_wall_ms":direct_rpni_output_matched_ms,"setup_wall_ms":direct_rpni_output_matched_ms})
     results["direct_edsm_output_label_matched"].update({"learning_wall_ms":direct_edsm_output_matched_ms,"setup_wall_ms":direct_edsm_output_matched_ms})
+    # A direct paired output is encoded as one four-valued symbol (2*m+f),
+    # but represents two binary label-channel values. Count channel values,
+    # not serialized integer symbols, in the supervision-volume comparison.
     return {"seed":seed,"configuration":{"components_per_side":components_per_side,"composed_tasks":components_per_side**2,
       "component_episodes_each":component_episodes,"direct_episodes_each_composed_task":direct_per_pair,
       "direct_output_label_matched_episodes_each_composed_task":output_matched_per_pair,
