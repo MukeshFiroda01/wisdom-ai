@@ -910,3 +910,26 @@ The adapter now:
 - Has regression tests for repeated random rows and for an edge example not selected into the limited edge-training subset.
 
 Latest PR #55 commit: `d6038310f26f7729b3c302cf25f19635b80308ec`. These last changes have not yet passed a completed CI run. The project-defined split remains distinct from canonical PSB2 evaluation; dataset license and independently pinned trusted digests remain unresolved. G2 remains NOT PASSED.
+
+
+
+## 2026-12-23 G6/G2 strict-disjoint multi-horizon sweep — artifacts inspected
+
+**Research workflow:** [51391597171](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597171), currently in progress at the time of inspection; artifacts were already uploaded. This workflow is on PR #55 head `d6038310f26f7729b3c302cf25f19635b80308ec`. The separate PR repository-test workflow [51391584957](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391584957) passed (13/13 steps); the PR research workflow [51391597423](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597423) passed (13/13 steps). The long benchmark workflow is not yet complete.
+
+Three strict-disjoint artifacts were downloaded and inspected. In all three, every aggregate row reports maximum mean train/test sequence overlap per task = 0.0. The protocol is `strict_unique_disjoint`; 3 seeds (20261223–20261225), 20 tasks per family/seed, nominal random-Mealy tiers 4/8, budgets 4/8/16/32/64 and 100 held-out sequences/task. Aggregation is median and MAD across per-seed task medians, not confidence intervals.
+
+| Artifact | Archive SHA-256 | JSON SHA-256 | Train horizon | Binary sequence-space capacity |
+|---|---|---|---:|---:|
+| `stateful-strict-disjoint-sweep`, ID 17689357614 | `8d9927b7056bc5e4b7963ae8cd0de15326da1f4743653340f95862c5d5d3b1b3` | `fea7fe10e1d2e2ab404a0d28db0f0038b0240c370ea311db51f35a1fe42f127a` | 8 | 256 |
+| `stateful-strict-disjoint-h12`, ID 17689006698 | `ba6fee43642aab44d7adc8c8af3ab93364a33010886b7bf2d59794a3e3582645` | `de638c70d0c7e081368fc84fdd803e94bd713a61361fa44b6a0c0bbc2fb1ebec` | 12 | 4,096 |
+| `stateful-strict-disjoint-h16`, ID 17689061654 | `177f9214cb86c5abe117c9aaff23162069fa72af20fe67554cd1d8f63d320c88` | `e497ee34e63f945c081807a43a082232815c50964c932586bfabe01de2e74668` | 16 | 65,536 |
+
+For nominal tier-8 random-Mealy tasks, EDSM exact recovery / event coverage at budget 16 was:
+- Horizon 8: 96.0% / 99.4375%.
+- Horizon 12: 100% / 100%.
+- Horizon 16: 100% / 100%.
+
+At budgets 32 and 64, EDSM exact recovery and event coverage were 100% for all three horizons. The median realized minimal state count at budget 64 was 7 for nominal tier 8 (nominal generator tier is not necessarily the minimal target state count). These are three-seed descriptive summaries; do not convert them into task-independent confidence intervals.
+
+**Interpretation:** the earlier strict-disjoint horizon-8 run shows near-complete but not perfect recovery at budget 16; extending the sequence horizon to 12/16 resolves that particular difficulty in this synthetic generator. This supports the split correction and demonstrates sensitivity to available sequence horizon. It does not establish G2's ≥95% across 200 genuinely unseen tasks or unseen primitive families, and it does not meet G6's predeclared clean-advantage-retention design. G2 remains NOT PASSED; G6 remains NOT PASSED.
