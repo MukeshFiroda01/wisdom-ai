@@ -67,18 +67,22 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
             max_sweeps=max_sweeps,
             max_primitives=budget,
         )
-        elapsed_ms = (perf_counter() - global_started) * 1000
+        selection_elapsed_ms = (perf_counter() - global_started) * 1000
+        library_started = perf_counter()
         learned = learn_library(
             chosen,
             min_frequency=3,
             max_primitive_length=2,
             max_primitives=budget,
         )
+        library_build_elapsed_ms = (perf_counter() - library_started) * 1000
         global_by_budget[budget] = {
             "chosen": chosen,
             "phrases": selected_phrases,
             "library": learned.library,
-            "elapsed_ms": elapsed_ms,
+            "selection_elapsed_ms": selection_elapsed_ms,
+            "library_build_elapsed_ms": library_build_elapsed_ms,
+            "elapsed_ms": selection_elapsed_ms + library_build_elapsed_ms,
             "candidate_evaluations": evaluations,
         }
 
@@ -161,6 +165,8 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
             str(budget): {
                 "true_motif_selection_rate": global_prefix_selected[budget] / len(TRAIN_PROGRAMS),
                 "exact_program_selection_rate": global_exact_selected[budget] / len(TRAIN_PROGRAMS),
+                "selection_elapsed_ms": result["selection_elapsed_ms"],
+                "library_build_elapsed_ms": result["library_build_elapsed_ms"],
                 "elapsed_ms": result["elapsed_ms"],
                 "candidate_evaluations": result["candidate_evaluations"],
                 "library_size": len(result["library"]),
@@ -219,7 +225,7 @@ def summarize(rows, bootstrap_replicates=5000):
             },
             **{
                 key: float(np.mean([row[key] for row in per_seed]))
-                for key in ("elapsed_ms", "candidate_evaluations", "library_size", "library_definition_tokens")
+                for key in ("selection_elapsed_ms", "library_build_elapsed_ms", "elapsed_ms", "candidate_evaluations", "library_size", "library_definition_tokens")
             }
         }
     return summary
