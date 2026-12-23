@@ -77,3 +77,26 @@ def test_jsonl_reader_reports_corrupt_line(tmp_path: Path) -> None:
     path.write_text('{"id": 1}\nnot-json\n', encoding="utf-8")
     with pytest.raises(ValueError, match="broken.json:2"):
         list(_read_jsonl(path))
+
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"n_train": True, "n_test": 2, "seed": 0},
+        {"n_train": 2, "n_test": False, "seed": 0},
+        {"n_train": 2, "n_test": 2, "seed": True},
+        {"n_train": 2.5, "n_test": 2, "seed": 0},
+        {"n_train": 2, "n_test": 2.5, "seed": 0},
+        {"n_train": 2, "n_test": 2, "seed": 1.5},
+    ],
+)
+def test_psb2_split_rejects_non_integer_counts_and_seed(tmp_path: Path, kwargs: dict) -> None:
+    with pytest.raises(TypeError, match="must be integers"):
+        load_psb2_split("gcd", tmp_path, **kwargs)
+
+
+@pytest.mark.parametrize("size", [-1, 1.5, True])
+def test_reservoir_sample_rejects_invalid_capacity(size: object) -> None:
+    with pytest.raises(ValueError, match="non-negative integer"):
+        _reservoir_sample([], size, random.Random(0))
