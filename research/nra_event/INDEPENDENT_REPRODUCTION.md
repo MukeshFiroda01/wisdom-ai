@@ -355,3 +355,14 @@ The fallback did not produce candidates on either null family. However, false ac
 The earlier cross-task utility experiment reported 173/180 = 96.11% exact held-out results across 30 seeds, six held-out compositions per seed. The per-seed bootstrap 95% interval is approximately 92.22%–98.89%. Its comparator reached 160/180 = 88.89% on this separate six-composition task grid. This is a promising selector result, but it does not use the frozen G2 audit's 204 distinct held-out programs, and the interval's lower bound is below 95%.
 
 Draft PR #44 now tests the same cross-task-utility selection rule against the full 204 distinct held-out three-operator programs, using 30 new seeds, 102 training programs, six demonstrations per training program, and eight held-out I/O examples per test program. It separately measures discovery, selection, serialization, reuse, storage, and break-even costs. No result is available yet; the frozen G2 primary result remains failed pending the completed full audit.
+
+
+### G7 environment manifest — first verified CI capture
+
+Draft PR #47: https://github.com/MukeshFiroda01/wisdom-ai/pull/47  
+Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51315984748  
+Artifact: `nra-reproduction-environment` (artifact ID `17655866563`).
+
+The manifest was downloaded and inspected. It records commit `55afdfd93d81aa7b05fff5b79982ca88c5ec3393`, CPython 3.11.18, Linux x86_64 runner, AMD EPYC 7763, four logical CPUs, NumPy 2.4.6, SciPy 1.17.1, and SciPy OpenBLAS 0.3.31.188.0, including BLAS/LAPACK build details. The workflow completed successfully.
+
+This closes an environment-metadata gap in the reproduction kit. It does not constitute independent reproduction; G7 remains open until an external group reproduces the result within ±20%.
