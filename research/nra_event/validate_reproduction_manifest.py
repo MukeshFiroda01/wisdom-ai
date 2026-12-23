@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 _ENVIRONMENT_FIELDS = ("python", "os", "cpu", "numpy", "scipy", "blas")
+_PLACEHOLDER_LICENSES = {"", "unknown", "unspecified", "tbd", "to be determined", "n/a", "na", "none"}
 
 
 def _is_nonempty_string(value: Any) -> bool:
@@ -69,6 +71,9 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
             for key in ("source_url", "version", "license"):
                 if not _is_nonempty_string(dataset.get(key)):
                     errors.append(f"external dataset requires non-empty {key}")
+            license_value = dataset.get("license")
+            if isinstance(license_value, str) and license_value.strip().casefold() in _PLACEHOLDER_LICENSES:
+                errors.append("external dataset license must identify an actual license or rights statement")
             if not isinstance(dataset.get("sha256"), str) or not _SHA256.fullmatch(dataset.get("sha256", "")):
                 errors.append("external dataset requires a 64-character sha256")
         else:
@@ -97,8 +102,16 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
             value = protocol.get(key)
             if not isinstance(value, list) or not value or any(not _is_nonempty_string(item) for item in value):
                 errors.append(f"protocol.{key} must be a non-empty list of strings")
-        if not isinstance(protocol.get("thresholds"), dict) or not protocol["thresholds"]:
+        thresholds = protocol.get("thresholds")
+        if not isinstance(thresholds, dict) or not thresholds:
             errors.append("protocol.thresholds must be a non-empty object")
+        else:
+            for name, value in thresholds.items():
+                if not _is_nonempty_string(name):
+                    errors.append("protocol.threshold names must be non-empty strings")
+                    continue
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                    errors.append(f"protocol.thresholds.{name} must be a finite numeric value")
 
     environment = manifest["environment"]
     if not isinstance(environment, dict):
