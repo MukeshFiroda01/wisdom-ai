@@ -160,3 +160,13 @@ def test_manifest_rejects_boolean_schema_version(tmp_path):
     errors = validate_manifest(manifest_path)
 
     assert any("schema_version must equal 1" in error for error in errors)
+
+
+def test_manifest_accepts_large_finite_integer_threshold_without_overflow(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["protocol"]["thresholds"]["large_integer_probe"] = 10 ** 1000
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert errors == []
