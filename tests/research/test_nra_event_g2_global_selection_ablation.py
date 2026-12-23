@@ -5,10 +5,10 @@ from research.nra_event.benchmark_g2_global_selection_ablation import summarize
 
 def test_selector_summary_keeps_bfs_and_both_library_methods_separate():
     rows = []
-    for seed, offset in ((1, 0.0), (2, 0.1)):
+    for seed, offset in ((1, 0.0), (2, 0.01)):
         rows.append({
             "heldout": {
-                "bfs": {"exact_rate": 0.98 - offset, "mean_search_nodes": 160.0},
+                "bfs": {"exact_rate": 0.99 - offset, "mean_search_nodes": 160.0},
                 "phrase": {"exact_rate": 0.86, "mean_search_nodes": 220.0},
                 "global": {"exact_rate": 0.92 + offset, "mean_search_nodes": 180.0},
             },
