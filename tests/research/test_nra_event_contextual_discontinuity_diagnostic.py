@@ -48,6 +48,8 @@ import pytest
 
 @pytest.mark.parametrize("kwargs", [
     {"bandwidth": "0.2"},
+    {"threshold": "0.0"},
+    {"threshold": True},
     {"bandwidth": float("nan")},
     {"alpha": float("inf")},
     {"alpha": True},
