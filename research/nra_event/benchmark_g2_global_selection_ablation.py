@@ -16,6 +16,7 @@ import numpy as np
 
 from research.nra_event.benchmark_g2_unseen_compositions import (
     HELDOUT_PROGRAMS,
+    MOTIFS,
     TRAIN_PROGRAMS,
     _examples,
 )
@@ -51,7 +52,7 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
         training_sets,
         max_depth=3,
         max_phrase_length=2,
-        max_shared_phrases=len(TRAIN_PROGRAMS),
+        max_shared_phrases=len(MOTIFS),
         min_task_support=3,
     )
     phrase_library = discovery["library"]
