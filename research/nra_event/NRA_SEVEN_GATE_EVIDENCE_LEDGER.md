@@ -555,3 +555,7 @@ This is protocol/input validation only. It does not add new PSB2 task coverage, 
 
 ### G7 follow-up — artifact path escape regression coverage (PR #57)
 The reproduction-manifest test suite now checks both absolute artifact paths and symlink targets that resolve outside the manifest directory. A matching checksum does not permit an artifact to escape the declared evidence root. These are validator hardening tests only; no independent group has reproduced the results.
+
+
+### G6 follow-up — CI regression found and corrected (PR #55)
+The first full-suite run after strict-split work reported **564 passed, 3 skipped, 1 failed**. The failure was in the new regression test, not the benchmark: it expected a top-level raw `results` array although the benchmark's public return schema exposes overlap summaries. The assertion now checks every family/budget/learner summary row for both zero mean overlap and zero tasks with overlap. Corrected commit `a8b79ec0989161fe1e39319c191428a41c13f797` has fresh pytest and research-workflow checks queued. The earlier failed run is retained in the record; no G6 performance result is claimed.
