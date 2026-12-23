@@ -49,12 +49,18 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         source_name = names[alias_index % len(names)]
         library[f"alias_{alias_index}_{source_name}"] = OPERATORS[source_name]
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
+    order_rng = random.Random(seed ^ 0x5A17C0DE)
+    policy_order_counts = {name: 0 for name in policies}
+    shared_setup_wall = []
+    shared_setup_cpu = []
     records = {name: {
         "queries": [], "resolved": 0, "exact": 0, "remaining": [],
         "elapsed": [], "end_to_end_wall": [], "end_to_end_cpu": [], "examined": [], "signature_evaluations": [], "program_evaluations": [], "heldout_evaluations": [],
     } for name in policies}
 
     for _ in range(tasks):
+        setup_wall_started = perf_counter()
+        setup_cpu_started = process_time()
         hidden = tuple(rng.choice(names) for _ in range(target_depth))
         # Slice one unique pool so train/query/probe/held-out are disjoint.
         all_x = _inputs(rng, train_examples + query_pool_size + signature_probe_size + heldout_size)
@@ -66,8 +72,13 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         train = [(x, execute(hidden, x)) for x in train_x]
         heldout = [(x, execute(hidden, x)) for x in heldout_x]
         oracle = lambda x, program=hidden: execute(program, x)
+        shared_setup_wall.append((perf_counter() - setup_wall_started) * 1000.0)
+        shared_setup_cpu.append((process_time() - setup_cpu_started) * 1000.0)
 
-        for policy in policies:
+        task_order = list(policies)
+        order_rng.shuffle(task_order)
+        for policy in task_order:
+            policy_order_counts[policy] += 1
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
             wall_started = perf_counter()
             cpu_started = process_time()
@@ -118,6 +129,8 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
             "mean_program_evaluations_per_task": mean(row["program_evaluations"]),
             "total_heldout_evaluations": sum(row["heldout_evaluations"]),
             "total_measured_candidate_and_heldout_evaluations": sum(row["program_evaluations"]) + sum(row["heldout_evaluations"]),
+            "mean_amortized_wall_ms_including_shared_task_setup": mean(row["end_to_end_wall"]) + mean(shared_setup_wall) / len(policies),
+            "mean_amortized_cpu_ms_including_shared_task_setup": mean(row["end_to_end_cpu"]) + mean(shared_setup_cpu) / len(policies),
             "per_task_oracle_queries": row["queries"],
         }
 
@@ -136,6 +149,18 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "operator_count": len(names), "grammar_operator_count": len(library),
         "redundant_aliases": redundant_aliases, "max_program_depth": max_depth,
         "target_composition_depth": target_depth,
+        "policy_execution_order_randomized_per_task": True,
+        "policy_execution_order_seed": seed ^ 0x5A17C0DE,
+        "policy_execution_counts": policy_order_counts,
+        "mean_shared_task_setup_wall_ms": mean(shared_setup_wall),
+        "mean_shared_task_setup_cpu_ms": mean(shared_setup_cpu),
+        "timing_scope": (
+            "Per-policy wall/CPU includes synthesis and held-out verification. "
+            "Shared per-task construction (hidden target, disjoint inputs, demonstrations, "
+            "held-out labels) is timed separately and amortized equally across policies. "
+            "External oracle/network latency, process startup, environment setup, and "
+            "library learning/maintenance are not included."
+        ),
         "policies": summary,
         "warning": (
             "Synthetic bounded-composition targets in a known DSL. Probe signatures "
