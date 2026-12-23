@@ -58,4 +58,4 @@ def test_rejects_missing_or_duplicate_seed_shards(tmp_path):
         aggregate_shards([tmp_path / "a.json"], [1, 2], bootstrap_replicates=1000)
     _shard(tmp_path / "b.json", 1)
     with pytest.raises(ValueError, match="duplicate seed"):
-        aggregate_shards([tmp_path / "a.json", tmp_path / "b.json"], [1], bootstrap_replicates=1000)
+        aggregate_shards([tmp_path / "a.json", tmp_path / "b.json"], [1, 2], bootstrap_replicates=1000)
