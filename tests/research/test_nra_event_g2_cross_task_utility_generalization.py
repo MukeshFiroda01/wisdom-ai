@@ -42,3 +42,23 @@ def test_heldout_motif_coverage_separates_candidate_pool_from_selection():
     assert result["programs_with_selected_library_hit"] == 1
     assert result["candidate_pool_coverage_rate"] == 1.0
     assert result["selected_library_coverage_rate"] == pytest.approx(1 / 3)
+
+
+
+def test_motif_recall_exposes_one_hit_program_with_many_uncovered_motifs():
+    from research.nra_event.benchmark_g2_cross_task_utility_generalization import _heldout_motif_coverage
+
+    result = _heldout_motif_coverage(
+        [("a", "b", "c", "d", "e")],
+        [("a", "b")],
+        [("a", "b")],
+    )
+    # The coarse any-hit metric says covered, while motif recall correctly
+    # reports that only one of four distinct adjacent motifs is available.
+    assert result["candidate_pool_coverage_rate"] == 1.0
+    assert result["selected_library_coverage_rate"] == 1.0
+    assert result["candidate_occurrence_weighted_motif_recall"] == pytest.approx(0.25)
+    assert result["selected_occurrence_weighted_motif_recall"] == pytest.approx(0.25)
+    assert result["candidate_unique_motif_recall"] == pytest.approx(0.25)
+    assert result["selected_unique_motif_recall"] == pytest.approx(0.25)
+    assert result["per_program"][0]["selected_unique_motif_fraction"] == pytest.approx(0.25)
