@@ -717,3 +717,26 @@ At budget 32, both EDSM and state-merging reached 100% median exact recovery in 
 A second pass over the horizon-8/12/16 aggregate rows confirms an important interpretation constraint. In the 8-state random-Mealy tier, EDSM exact-machine recovery at budget 16 is 96.0% (MAD 1.0 pp), 100% (MAD 0 pp), and 100% (MAD 0 pp) for horizons 8, 12, and 16; state-merging is 80.5% (MAD 5.0 pp), 77.5% (MAD 9.0 pp), and 69.5% (MAD 8.5 pp). At budget 32 both EDSM and state-merging reach 100% median exact recovery at all three horizons.
 
 However, the prefix-tree baseline has median defined-rate 0% and exact-rate 0% at budgets 16, 32, and 64 in these 8-state random-Mealy rows. Its event accuracy is therefore not estimable on defined predictions; the zero exact-rate is not a valid positive clean-condition advantage denominator. Consequently these strict-disjoint results cannot be used to calculate the frozen G6 relative advantage-retention statistic. Do not interpret a 100% EDSM recovery result or a zero prefix-tree defined-rate as a G6 pass. The artifact remains a useful strict-disjoint generalisation/stress characterization, with the same three-seed descriptive limitations.
+
+
+## G6 strict-disjoint implementation audit — generator complexity and baseline coverage (2026-12-23)
+
+Inspected the exact source files at PR #55 head:
+- `research/nra_event/benchmark_stateful_disjoint_sweep.py`
+- `research/nra_event/benchmark_stateful_sample_efficiency.py`
+- `research/nra_event/sequence_split.py`
+
+Two interpretation details are now made explicit.
+
+1. **Nominal state tier is not the same as realized minimal state count.** The benchmark generator samples random transition/output tables, prunes unreachable states, and then quotients behaviorally equivalent states. The configured 8-state tier therefore means eight nominal pre-minimization states, not necessarily an eight-state minimal target. In each of the three strict-disjoint artifacts (horizons 8, 12, 16), the per-seed median reachable and minimal state count for the nominal-8 random-Mealy tier at budget 16 was 7.0 for all three seeds. The headline tier should be described as "nominal 8-state generator tier; median realized minimal target 7 states", not simply "8-state machines". Future complexity reporting should stratify by realized minimal state count, not only nominal generator parameter.
+
+2. **Prefix-tree zero exact rate is an abstention/coverage result, not a wrong-prediction rate.** The prefix-tree baseline memorizes only observed training paths and returns `None` when a held-out sequence leaves the tree. Under strict unique train/test sequence disjointness, its defined rate and event coverage are zero in the reported random-Mealy rows. Thus it is a useful memorization/coverage control, but cannot be the denominator for a relative clean-condition advantage calculation. The benchmark's `_score` function correctly reports exact rate, defined rate, event accuracy on defined predictions, and event coverage separately; these must remain separate in all G6 comparisons.
+
+The strict-disjoint results for the nominal-8 tier at budget 16, by horizon, are:
+- Horizon 8: EDSM exact 96.0%, event accuracy/coverage 99.4375%/99.4375%; state-merging exact 80.5%, event accuracy 97.1875%, event coverage 96.125%.
+- Horizon 12: EDSM exact 100%, event accuracy/coverage 100%/100%; state-merging exact 77.5%, event accuracy 97.7668%, event coverage 95.5%.
+- Horizon 16: EDSM exact 100%, event accuracy/coverage 100%/100%; state-merging exact 69.5%, event accuracy 93.8854%, event coverage 92.9063%.
+
+These are same-horizon, strict-unseen-input synthetic evaluations with three seeds and descriptive median/MAD aggregation. They are not a clean-versus-stress retention experiment, do not establish generalisation to unseen machine-generation families, and do not pass G6. State-merging is a defined-prediction comparator for these results; whether it is the appropriate frozen clean-condition baseline for the G6 stress-retention endpoint must be predeclared before any confirmatory rerun. Do not retrofit the baseline after examining stress results.
+
+**Recommended next G6 protocol correction:** freeze a task-matched comparator that has nonzero defined coverage in both clean and stress conditions; report paired per-machine differences, exact recovery, event accuracy, event coverage, abstentions and model size; define the clean advantage denominator before generating stress outcomes; and keep the 80% retention threshold unchanged. Prefix-tree remains a separate memorization/coverage control rather than the advantage denominator.
