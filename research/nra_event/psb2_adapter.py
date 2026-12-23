@@ -40,6 +40,7 @@ class PSB2Split:
     random_sha256: str
     seed: int
     edge_random_overlap_excluded_count: int
+    random_duplicate_rows_excluded_count: int
 
 
 def _sha256(path: Path) -> str:
@@ -104,13 +105,25 @@ def _exclude_edge_duplicates(
     stream: Iterable[dict[str, Any]],
     edge_rows: Iterable[dict[str, Any]],
     excluded_counter: list[int],
+    duplicate_counter: list[int],
 ) -> Iterable[dict[str, Any]]:
-    """Exclude random-pool rows that duplicate mandatory edge training examples."""
+    """Exclude edge duplicates and repeated random rows before splitting.
+
+    Deduplication is by canonical JSON content, not source-line identity, so
+    identical examples cannot leak across train and test merely because they
+    occur more than once in the upstream random JSONL file.
+    """
     edge_keys = {_canonical_row_key(row) for row in edge_rows}
+    seen_random_keys: set[str] = set()
     for row in stream:
-        if _canonical_row_key(row) in edge_keys:
+        key = _canonical_row_key(row)
+        if key in edge_keys:
             excluded_counter[0] += 1
             continue
+        if key in seen_random_keys:
+            duplicate_counter[0] += 1
+            continue
+        seen_random_keys.add(key)
         yield row
 
 
@@ -169,8 +182,10 @@ def load_psb2_split(
         random_train_count = n_train - len(edge_rows)
 
     edge_random_overlap_excluded = [0]
+    random_duplicate_rows_excluded = [0]
     filtered_random_stream = _exclude_edge_duplicates(
-        _read_jsonl(random_path), edge_train, edge_random_overlap_excluded
+        _read_jsonl(random_path), edge_train,
+        edge_random_overlap_excluded, random_duplicate_rows_excluded,
     )
     sampled, random_count = _reservoir_sample(
         filtered_random_stream, random_train_count + n_test, rng
@@ -193,4 +208,5 @@ def load_psb2_split(
         random_sha256=_sha256(random_path),
         seed=seed,
         edge_random_overlap_excluded_count=edge_random_overlap_excluded[0],
+        random_duplicate_rows_excluded_count=random_duplicate_rows_excluded[0],
     )
