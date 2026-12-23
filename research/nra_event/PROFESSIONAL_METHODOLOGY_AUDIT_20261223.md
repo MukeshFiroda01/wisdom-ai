@@ -1,0 +1,267 @@
+# NRA professional-methodology audit and correction register
+
+Audit date: 2026-12-23  
+Scope: source-level review of the current seven-gate evidence, the G1 boundary diagnostic/calibration harness, G2 PSB2 adapter, G6 strict-disjoint sweep, G7 reproduction-manifest validator, and research protocols documented in the evidence ledger. This is a methodology audit, not a new benchmark result. No gate threshold, prior result, or official gate status is changed.
+
+## Executive verdict
+
+The project uses several sound research practices: versioned code, separate train/validation streams in G1, explicit synthetic generators, matched baselines in bounded experiments, multi-seed runs, negative-result reporting, immutable artifact checksums, and CI.
+
+However, the present evidence is not yet equivalent to professional program-synthesis/ML research practice. The most important gaps are:
+
+1. G1's new boundary test is a useful experimental diagnostic, but its HC3 Wald-style p-value is not yet validated for size/coverage under the actual selected-threshold design. Its local quadratic approximation can still be biased for smooth nonlinear functions.
+2. G2's current held-out tasks are new pairings of known operators, not unseen primitive families. PSB2 is a sensible external benchmark candidate, but the current adapter alone does not establish a canonical, license-cleared, fully reproducible benchmark evaluation.
+3. G4 has several controlled synthetic domains, but not one frozen discovery/reuse mechanism tested under one common protocol across independently sourced domains.
+4. G5's existing cost accounting is not yet a complete lifecycle measurement. Python heap is not process RSS and modeled oracle latency is not measured service latency.
+5. G6's strict split is a necessary repair, but the current binary sequence universe and eight-symbol horizon remain narrow.
+6. G7 validates manifest structure and local artifact integrity; it cannot substitute for a clean-room external reproduction.
+7. Statistical uncertainty must be computed at the true independent unit. Tasks nested within seeds, repeated episodes within machines, and multiple bandwidths on the same task must not be treated as independent replications.
+
+This register separates verified source-level findings from recommended experiments. A source audit does not imply that an experiment was run.
+
+## Professional references used
+
+- NeurIPS Paper Checklist: exact reproduction commands/environment, data splits and hyperparameter selection, uncertainty/error bars, compute resources and disclosure of failed/preliminary experiments. https://neurips.cc/public/guides/PaperChecklist
+- Helmuth & Kelly, PSB2 (GECCO 2021): 25 program-synthesis benchmark problems, reference implementations and benchmark datasets. Paper: https://arxiv.org/abs/2106.06086. Dataset record: https://zenodo.org/records/5084812
+- SyGuS: synthesis from a logical correctness specification and a grammar restricting the allowed implementation space. https://sygus.org/
+- Kuchibhotla, Kolassa & Kuffner (2022), Post-Selection Inference: sample splitting, simultaneous inference and conditional selective inference. https://doi.org/10.1146/annurev-statistics-100421-044639
+- Calonico, Cattaneo & Titiunik (2014), robust nonparametric confidence intervals for regression-discontinuity designs; robust bias correction and bandwidth sensitivity. https://doi.org/10.3982/ECTA11757
+- Demšar (2006), statistical comparisons over multiple datasets; Wilcoxon signed-rank for two algorithms and Friedman/post-hoc comparisons for multiple algorithms across datasets. https://www.jmlr.org/papers/v7/demsar06a.html
+- ACM artifact review/badging: artifact availability, functionality and reproducibility are distinct claims. https://www.acm.org/publications/policies/artifact-review-and-badging-current
+
+These references are methodological precedents, not automatic endorsements of NRA's current design. In particular, regression-discontinuity inference is a related technique, not a drop-in theorem for NRA's discovered-gate problem.
+
+## Gate-by-gate findings and correction requirements
+
+### G1 — Primitive discovery and verification
+
+**What is sound**
+- Candidate discovery and the new boundary diagnostic use separate training and validation samples.
+- The new diagnostic fits separate one-sided local quadratic models, includes the gate coordinate and its square, and uses HC3 covariance.
+- Calibration reports each predeclared null family separately, counts abstentions, and includes a joint any-bandwidth false-acceptance measure.
+- The diagnostic explicitly marks itself uncalibrated.
+
+**Remaining methodological gaps**
+1. HC3 covariance does not by itself guarantee nominal finite-sample type-I error or confidence-interval coverage for this local, selected-candidate problem.
+2. The current degrees-of-freedom approximation uses the smaller side's sample count minus a simple parameter count. It requires empirical coverage validation; it is not a proof of a Student-t reference distribution.
+3. A local quadratic can approximate a smooth curve imperfectly. Smooth higher-order curvature, gradual transitions, heteroskedasticity, heavy tails, correlated covariates and sparse local support can all distort the jump statistic.
+4. Three fixed bandwidths are a useful sensitivity grid, but they do not constitute a principled bandwidth-selection or bias-correction procedure.
+5. The current calibration harness is synthetic and tests the complete train-selection/validation-diagnostic pipeline for its registered generators. It does not establish distribution-free control or sensitivity on all true-switch alternatives.
+6. The threshold and feature are selected on training data, which is good. The validation sample must remain untouched through all diagnostic design decisions; any tuning after inspecting calibration results requires a fresh confirmatory seed set.
+
+**Required work**
+- Treat the present statistic as a diagnostic until calibration is complete.
+- Compare the current local quadratic with a predeclared robust-bias-corrected local-polynomial approach and with a held-out predictive comparison against global affine and smooth nonlinear alternatives.
+- Add placebo thresholds and smooth nulls with varied curvature/scale, gradual transitions, heavy-tail contamination, heteroskedasticity, feature correlation and local sample imbalance.
+- Report type-I error and interval coverage per family, bandwidth and sample size; report availability/abstention and candidate discovery coverage separately.
+- Run at least 10,000 independently generated tasks per predeclared null family for the final calibration (current default), then use a separate untouched confirmation seed range.
+- Measure true-switch sensitivity across jump magnitude, noise level, threshold, sample size and feature-correlation sweeps. Include an explicitly non-identifiable rho=1 case where exact feature attribution is not a valid success criterion.
+- Keep the frozen floors: at least 99% exact correctness and at most 1% false discoveries. A better p-value or diagnostic test alone does not pass G1.
+
+**Status:** failed; no status change.
+
+### G2 — Generalisation and program synthesis
+
+**Verified scope**
+- The existing custom DSL experiment holds out pairings while all primitive operators remain represented in training.
+- This is bounded compositional generalisation, not open-world primitive discovery.
+- The PSB2 adapter uses a local seeded RNG and a reservoir sample to produce non-overlapping random-pool train/test examples; edge examples are assigned to training.
+- The adapter records hashes of downloaded files, but computes those hashes locally rather than checking them against a separately pinned, trusted expected-digest manifest.
+
+**Remaining methodological gaps**
+1. A held-out combination of known operators does not test transfer to unseen primitive families.
+2. The PSB2 adapter's split is a project-defined split. Do not label it the official PSB2 protocol unless it is checked against the benchmark authors' intended data use and reference setup.
+3. The Zenodo record describes a 2.1 GB dataset archive; the adapter downloads individual per-problem files from an S3 endpoint. We must pin the exact source/version, record retrieval date, retain file hashes, verify all task files and document any discrepancy against the released archive.
+4. The Zenodo record's displayed rights/license metadata must be inspected and recorded before redistributing or embedding data. Do not infer a license from public availability.
+5. A single sample split is not enough to establish benchmark robustness. Multiple declared seeds and per-problem results are required.
+6. Program synthesis comparisons need task-appropriate baselines and correctness checking. Accuracy on a finite random sample can miss semantic errors; where feasible use exhaustive checking over finite domains or formal constraints/SMT for supported theories.
+
+**Required work**
+- Preserve the current nine-operator result as a bounded result.
+- Add PSB2 as a secondary external benchmark after provenance/license and reference protocol checks.
+- Report all 25 tasks individually, with coverage, unsupported cases, exact-match/correctness, timeout and resource metrics. No cherry-picked subset in the headline.
+- Add SyGuS tasks only where NRA's representation can faithfully express the grammar and semantic constraints; report unsupported theories/tasks as coverage failures.
+- Add a separate experiment with held-out primitive families. Keep primitive implementations, demonstration budgets, oracle access, search budget and time/memory limits equal across methods.
+- Include strong task-appropriate baselines (e.g. enumerative/grammar-guided synthesis, counterexample-guided refinement where applicable, and the benchmark's established reference systems).
+- Freeze a benchmark test set before tuning; do not reuse test outcomes to revise the system and then report the same test as confirmatory.
+- Record data URL, version, retrieval date, license, per-file SHA-256, preprocessing, split, seed and adapter commit.
+
+**Status:** failed; no status change.
+
+### G3 — Composition
+
+**What is sound**
+- The bounded nine-operator, depth-2–5 composition experiment is a valid controlled result within its declared grammar.
+- Exact execution comparisons are appropriate for deterministic finite tasks.
+
+**Remaining methodological gaps**
+- Finite probe signatures are not global semantic equivalence proofs.
+- Syntactic novelty is not semantic novelty: distinct expressions may compute the same function.
+- Boundary inputs, degenerate inputs, type constraints, preconditions and invalid programs need explicit coverage.
+- Search cost must include candidate executions, cache behaviour, serialization, memory, timeouts and library construction.
+
+**Required work**
+- Keep the existing bounded pass and claim exactly that scope.
+- Add exhaustive semantic equivalence checks wherever the input domain is finite and tractable.
+- Use SMT/SAT or proof-producing verification only for supported operator theories; document solver/version/timeout and return unknown rather than treating timeout as proof.
+- Publish operator semantics, type signatures, preconditions, postconditions and hashes.
+- Report semantic novelty, not just syntactic novelty; test edge values and held-out input lengths.
+- Expand to a second grammar with held-out primitive families as a distinct experiment.
+
+**Status:** passed only within bounded nine-operator DSL; no status change.
+
+### G4 — Cross-domain transfer
+
+**What is sound**
+- Temporal intervention, dispatch-policy and FSM tasks provide different controlled synthetic task families.
+- Existing equal-supervision FSM control addresses a prior supervision confound.
+- The results are useful domain-specific evidence.
+
+**Remaining methodological gaps**
+- Two domains use least-squares linear estimation; the FSM experiment uses a different structural-learning family.
+- No unchanged end-to-end NRA discovery/reuse mechanism has been shown to transfer across all three.
+- All reviewed domains are synthetic; the result is not external validity on real data.
+- Domain-specific assumptions and tuning can create hidden per-domain mechanisms.
+
+**Required work**
+- Freeze one discovery/reuse algorithm and its hyperparameters before the cross-domain confirmatory run.
+- Define a common interface and common accounting protocol; permit only documented data adapters, not domain-specific algorithm rewrites.
+- Match demonstrations, labels, oracle queries, compute and tuning budgets.
+- Include one externally sourced dataset/benchmark in each of at least three genuinely distinct domains, with provenance and license recorded.
+- Use domain-appropriate baselines, independent test generation, and paired seed/task uncertainty.
+- Report failures and unsupported domains as failures, not exclusions.
+
+**Status:** open; no status change.
+
+### G5 — End-to-end efficiency
+
+**What is sound**
+- The project already measures query counts, local wall time, some Python heap usage and break-even oracle-latency scenarios.
+- The existing result correctly exposes that query reduction did not automatically yield a local runtime win.
+
+**Remaining methodological gaps**
+- Python heap measurements exclude native allocations and are not peak process RSS.
+- Modeled oracle latency is a sensitivity scenario, not a measured service measurement.
+- Discovery, setup, library construction, serialization, cache warm-up, reuse, failures and amortization need a common accounting boundary.
+- Small timing differences require paired runs, warm-up controls, hardware disclosure and uncertainty estimates.
+- Energy is not currently measured.
+
+**Required work**
+- Define one end-to-end cost equation before rerunning: discovery + setup + training + selection + serialization + inference/reuse + oracle/network + amortized maintenance.
+- Measure wall time, CPU time, peak RSS, bytes serialized, query/oracle count and failures on the same hardware.
+- Separate measured latency from modeled latency; report both only with clear labels.
+- Run paired randomized execution order, warm-ups and repeated independent tasks; report medians and uncertainty at the independent task/seed level.
+- Include multiple workload sizes and reuse counts; calculate the break-even reuse count.
+- Record hardware, OS, CPU, memory, Python, numerical libraries, thread counts and background load.
+- Measure energy only if a reliable meter/tool is available; otherwise report it as unmeasured.
+- Preserve the frozen criterion: at least 10% end-to-end cost reduction with 95% CI lower bound above 5%.
+
+**Status:** failed; no status change.
+
+### G6 — Robustness and unseen inputs
+
+**What is sound**
+- The new strict-disjoint split creates unique train and test sequences and checks the sequence-space capacity.
+- The original IID-with-replacement benchmark remains unchanged, preserving historical comparability.
+- The new sweep aggregates per-seed task medians instead of pooling all tasks across seeds.
+
+**Remaining methodological gaps**
+- Binary sequences of length eight have only 256 possible inputs; the strict split consumes a substantial portion of this finite space.
+- Same-horizon unseen inputs do not test longer-horizon extrapolation.
+- Four/eight-state deterministic Mealy machines remain a narrow synthetic family.
+- Training-only noise with clean test labels tests denoising/recovery under a specific corruption model, not arbitrary deployment noise.
+- Tie handling, rejected fits and undefined predictions require explicit sensitivity/reporting.
+
+**Required work**
+- Complete and inspect the existing strict-disjoint sweep before drawing conclusions.
+- Add longer sequence lengths (e.g. 12 and 16) and larger alphabets/state spaces where computationally feasible.
+- Add held-out machine-generation families and longer-horizon tests as separate predeclared regimes.
+- Include noisy test observations, missing events, burst corruption and distribution shifts as separate stress conditions.
+- Compare tie-abstention, deterministic tie resolution and randomized tie resolution.
+- Report exact sequence accuracy, event accuracy, event coverage, rejected/undefined fits and model size.
+- Compute uncertainty across independent machines/seeds; do not treat sequence rows from the same machine as independent replications.
+- Retain the frozen robustness floor of at least 80% clean-condition advantage under stress.
+
+**Status:** failed; no status change.
+
+### G7 — Independent reproduction
+
+**What is sound**
+- The validator checks code/generator commit hashes, dataset provenance fields, seeds, split metadata, environment metadata, artifact existence, SHA-256 integrity and path traversal/symlink escapes.
+- The manifest is a useful reproducibility control.
+
+**Remaining methodological gaps**
+- A schema-valid manifest does not prove that commands recreate the result.
+- A locally computed artifact checksum proves consistency with the manifest, not authenticity against an independently published trusted digest.
+- Environment metadata is not a complete lock: container image, package lock, BLAS threading, native libraries, CPU model/load and platform differences matter.
+- Internal CI is not independent reproduction.
+
+**Required work**
+- Supply a clean-room script that creates the environment, verifies data hashes, runs each experiment and validates outputs.
+- Pin package lockfiles, container image digest where possible, thread settings and exact commands.
+- Publish raw artifacts, expected checksums and a machine-readable result comparator.
+- Ask an independent researcher/group to reproduce at least the headline results without editing the method.
+- Predefine acceptable metric differences and explain sources of nondeterminism.
+- Preserve all failures, missing outputs and environment deviations.
+
+**Status:** open; external independent reproduction not achieved.
+
+## Statistical analysis protocol to standardize across gates
+
+1. Define the independent experimental unit before collecting data (e.g. generated machine, task family, seed cluster). Repeated examples within one task are not independent replications.
+2. For matched algorithm comparisons, preserve pairing and report paired effect sizes and confidence intervals.
+3. For tasks nested within seeds or machines, use a cluster-aware bootstrap or a hierarchical model that resamples the independent clusters, not individual rows.
+4. For multiple independent benchmark datasets, use dataset-level comparisons; Wilcoxon signed-rank is a reasonable two-method option and Friedman with appropriate post-hoc correction a multi-method option when assumptions/design fit. Do not apply these tests to arbitrary rows from one synthetic generator.
+5. Report raw denominators, missing/abstained/failed counts, effect sizes, confidence intervals and practical thresholds.
+6. Control multiplicity when many gates, metrics, bandwidths or hyperparameter variants are tested. Keep confirmatory endpoints predeclared; label exploratory analyses.
+7. Distinguish bootstrap repetitions from independent samples. Ten thousand bootstrap resamples do not create ten thousand independent experiments.
+8. Report seed-level results and uncertainty, not only pooled point estimates.
+9. Freeze the test set and analysis plan before confirmatory runs. If test results influence code or thresholds, obtain new untouched confirmation data.
+10. Publish negative results and the compute spent on failed/preliminary experiments.
+
+## Dataset and benchmark acceptance checklist
+
+Before a dataset is used in a gate-critical experiment, record and verify:
+
+- Original citation, canonical URL, version, retrieval date and maintainer.
+- Explicit license and permitted use; public download is not itself a license.
+- Raw archive/file SHA-256 against an independently trusted release digest when available.
+- Generator or collection provenance and all transformations.
+- Exact sample counts, class/target distributions, missingness and duplicate policy.
+- Group/time/entity separation where leakage is possible.
+- Train/validation/test split algorithm, seed and overlap tests.
+- Feature/label semantics and known limitations.
+- Baseline implementations and their versions.
+- Frozen metrics, thresholds, exclusions and stopping rules.
+- Reproduction command, environment lock and raw artifact path.
+
+## Execution order
+
+1. Finish pending CI for PRs #54–#57 and fix any confirmed code/test failures.
+2. Complete G1 calibration smoke tests, then the full 10,000-task-per-family calibration; separately evaluate true-switch sensitivity.
+3. Verify PSB2 provenance, license, canonical data files and adapter split semantics before running any large benchmark.
+4. Build G2's all-task benchmark matrix and unseen-primitive-family experiment.
+5. Freeze the common G4 discovery/reuse mechanism and matched protocol.
+6. Extend G5 lifecycle accounting before the next cost claim.
+7. Finish G6 strict-disjoint results, then expand sequence/state complexity.
+8. Turn G7 manifest into a clean-room reproduction package and seek an external reproducer.
+
+Parallelize independent work, but do not use shared confirmation data for method tuning. Do not merge any PR without explicit authorization.
+
+## Gate status and acceptance thresholds
+
+This audit changes no official status:
+
+- G1 failed: >=99% exact correctness and <=1% false discoveries not established.
+- G2 failed: >=95% on 200 unseen tasks not established.
+- G3 passed only within bounded nine-operator DSL.
+- G4 open: at least three independent domains with one common mechanism not established.
+- G5 failed: >=10% end-to-end cost reduction with 95% CI lower bound >5% not established.
+- G6 failed: >=80% clean-condition advantage retention under stress not established.
+- G7 open: independent reproduction not established.
+
+Overall remains 1/7 passed.
+
+## Final conclusion
+
+The existing research approach is directionally sound but incomplete. The most urgent scientific corrections are G1 inference calibration and G2 external/unseen-primitive evaluation. The most urgent protocol corrections are independent-unit uncertainty, full lifecycle cost measurement, and external reproduction. The current synthetic results remain useful and should be preserved, but their claims must stay within their demonstrated scope.
