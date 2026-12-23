@@ -39,6 +39,7 @@ class PSB2Split:
     edge_sha256: str
     random_sha256: str
     seed: int
+    edge_random_overlap_excluded_count: int
 
 
 def _sha256(path: Path) -> str:
@@ -95,6 +96,24 @@ def _read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
             yield row
 
 
+def _canonical_row_key(row: dict[str, Any]) -> str:
+    return json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _exclude_edge_duplicates(
+    stream: Iterable[dict[str, Any]],
+    edge_rows: Iterable[dict[str, Any]],
+    excluded_counter: list[int],
+) -> Iterable[dict[str, Any]]:
+    """Exclude random-pool rows that duplicate mandatory edge training examples."""
+    edge_keys = {_canonical_row_key(row) for row in edge_rows}
+    for row in stream:
+        if _canonical_row_key(row) in edge_keys:
+            excluded_counter[0] += 1
+            continue
+        yield row
+
+
 def _reservoir_sample(stream: Iterable[dict[str, Any]], size: int,
                       rng: random.Random) -> tuple[list[dict[str, Any]], int]:
     """Uniform reservoir sample using O(size) memory."""
@@ -149,8 +168,12 @@ def load_psb2_split(
         edge_train = edge_rows
         random_train_count = n_train - len(edge_rows)
 
+    edge_random_overlap_excluded = [0]
+    filtered_random_stream = _exclude_edge_duplicates(
+        _read_jsonl(random_path), edge_train, edge_random_overlap_excluded
+    )
     sampled, random_count = _reservoir_sample(
-        _read_jsonl(random_path), random_train_count + n_test, rng
+        filtered_random_stream, random_train_count + n_test, rng
     )
     required = random_train_count + n_test
     if len(sampled) < required:
@@ -169,4 +192,5 @@ def load_psb2_split(
         edge_sha256=_sha256(edge_path),
         random_sha256=_sha256(random_path),
         seed=seed,
+        edge_random_overlap_excluded_count=edge_random_overlap_excluded[0],
     )
