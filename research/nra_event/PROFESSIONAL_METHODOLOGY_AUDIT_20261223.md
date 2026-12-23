@@ -305,3 +305,20 @@ For binary inputs of length 8, the entire sequence space contains only 256 disti
 The manifest validator can reject malformed provenance and artifact records, but passing it proves only that a submitted manifest satisfies its schema and integrity checks. It does not verify that the scientific result is correct, that the environment is truly clean-room, or that an independent group reproduced it. A qualifying G7 package still needs immutable source and data identifiers, executable commands, complete environment capture (including BLAS/thread settings and native dependencies), raw outputs and checksums, and an independent rerun with predeclared tolerances. No independent reproduction is claimed here.
 
 These are source-level methodological findings, not new benchmark results. Frozen thresholds and gate status are unchanged.
+
+
+## G1 bounded calibration smoke result (2026-12-23)
+
+Inspected the uploaded artifact `nra-g1-null-calibration-smoke.json` from workflow run 51364618292 (artifact SHA-256: `b7578aa1f95e5fc40054ad6720dfbbc3cef5d9a70277837db51f24c188415755`). The pull-request smoke run completed successfully, but the workflow explicitly skipped the full predeclared null calibration. It evaluated 20 tasks per null family, train size 200, independent validation size 1,000, alpha 0.05, and bandwidths 0.25/0.35/0.50.
+
+The smoke artifact records:
+
+- Smooth gradual transition: 1/20 false accepts (5.0% all-task rate; Wilson 95% CI 0.89–23.61%); conditional on a candidate being available, 1/5 (20.0%).
+- Heteroskedastic context: 2/20 false accepts (10.0%; Wilson 95% CI 2.79–30.10%); conditional on diagnostic availability, 2/15 (13.33%).
+- Smooth nonlinear: 0/20; upper Wilson bound 16.11%.
+- Correlated heteroskedastic context: 0/20; upper Wilson bound 16.11%.
+- Heavy-tailed sparse-affine: 0/20; upper Wilson bound 16.11%.
+- High-dimensional smooth null: 0/20; upper Wilson bound 16.11%.
+- Homoskedastic sparse-affine: 0/20; diagnostic available on only 1/20 tasks at bandwidths 0.35 and 0.50, so the conditional interval is extremely wide.
+
+These are low-power smoke results, not stable type-I estimates. The 5% and 10% observed rates in two null families are warning signals against treating the diagnostic as calibrated; the many abstentions also mean conditional-on-availability rates and all-task rates must both be reported. A successful CI job only confirms the smoke command and artifact upload completed. It does not satisfy the G1 <=1% false-discovery floor. The 10,000-task-per-family calibration remains unrun, and true-switch sensitivity remains separately below the frozen 99% requirement (551/600 = 91.83%). G1 remains failed.
