@@ -1,0 +1,58 @@
+name: NRA G6 corrupted-demonstration robustness audit
+
+on:
+  push:
+    branches:
+      - research/nra-g6-output-corruption-audit
+    paths:
+      - "research/nra_event/benchmark_stateful_corruption.py"
+      - "tests/research/test_nra_event_stateful_corruption.py"
+      - ".github/workflows/nra-g6-corruption-audit.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_stateful_corruption.py"
+      - "tests/research/test_nra_event_stateful_corruption.py"
+      - ".github/workflows/nra-g6-corruption-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_stateful_corruption.py
+
+  multi-seed-audit:
+    if: github.event_name == 'push'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Run 30-seed corrupted-demonstration audit
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_stateful_corruption \
+            --seeds 20270181 20270182 20270183 20270184 20270185 20270186 20270187 20270188 20270189 20270190 \
+                    20270191 20270192 20270193 20270194 20270195 20270196 20270197 20270198 20270199 20270200 \
+                    20270201 20270202 20270203 20270204 20270205 20270206 20270207 20270208 20270209 20270210 \
+            --tasks-per-seed 20 --train-episodes 16 --train-length 8 \
+            --test-sequences 100 --noise-rates 0 0.01 0.05 0.10 \
+            --bootstrap-replicates 10000 \
+            --output artifacts/g6-stateful-corrupted-demonstrations-30-seed.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g6-corrupted-demonstrations-30-seed
+          path: artifacts/g6-stateful-corrupted-demonstrations-30-seed.json
+          if-no-files-found: warn
