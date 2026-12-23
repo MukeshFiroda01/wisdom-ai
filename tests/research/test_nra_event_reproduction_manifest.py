@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+import pytest
+
 from research.nra_event.validate_reproduction_manifest import validate_manifest
 
 
@@ -94,3 +96,32 @@ def test_external_dataset_requires_version_license_and_checksum(tmp_path):
     assert any("version" in error for error in errors)
     assert any("license" in error for error in errors)
     assert any("sha256" in error for error in errors)
+
+
+
+def test_manifest_rejects_absolute_artifact_path(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["artifacts"][0]["path"] = str((tmp_path.parent / "outside.json").resolve())
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("escapes the manifest directory" in error for error in errors)
+
+
+def test_manifest_rejects_symlink_artifact_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-artifact.json"
+    outside.write_text('{"external": true}\n', encoding="utf-8")
+    link = tmp_path / "linked-artifact.json"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    manifest["artifacts"][0]["path"] = link.name
+    manifest["artifacts"][0]["sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("escapes the manifest directory" in error for error in errors)
