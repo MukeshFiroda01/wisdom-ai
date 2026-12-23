@@ -46,3 +46,4 @@ def test_aggregator_rejects_protocol_mismatch(tmp_path):
     paths[0].write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="protocol mismatch"):
         aggregate(paths, replicates=1000)
+\n\ndef test_aggregator_protocol_matches_shard_coefficient_tolerance():\n    assert PROTOCOL["coefficient_absolute_tolerance"] == COEFFICIENT_ABS_TOLERANCE\n
