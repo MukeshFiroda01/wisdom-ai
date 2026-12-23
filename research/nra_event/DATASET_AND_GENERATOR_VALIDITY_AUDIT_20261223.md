@@ -164,3 +164,119 @@ No real-world dataset should be introduced into a primary gate after looking at 
 ## Conclusion
 
 There is no evidence from this source review that the raw synthetic data files are corrupted. The main issue found is **construct/measurement validity in G1**: the smooth-nonlinear “null” does not match what the verifier tests. Other benchmarks are reproducible but narrow synthetic task families. We should fix the verifier/interpretation and expand external validation before drawing broad conclusions about NRA.
+
+
+## 3. G3 bounded composition — dataset and claim validity
+
+### What the current evidence represents
+
+The recorded G3 pass is explicitly bounded to the supplied nine-operator DSL. The task data are generated compositions, not a sampled external corpus. The system is tested on unseen compositions within a known vocabulary and bounded depth range (2–5).
+
+This is a legitimate controlled test of compositional execution under a known grammar. It is not a test of whether the system can invent unknown primitive semantics, discover a new language, or transfer to arbitrary domains.
+
+### Dataset risks and required checks
+
+- **Grammar coverage:** publish the exact operator list, type signatures, preconditions, postconditions and implementation hashes with every artifact. A hidden or undocumented operator capability would invalidate the interpretation.
+- **Task distribution:** report the frequency of every operator, composition depth, repeated motifs, commutative/identity cases and degenerate programs. Ensure held-out tasks are not duplicates or semantically equivalent to training tasks unless that is an intentional control.
+- **Semantic equivalence:** different programs can implement the same function. Report both syntactic novelty and semantic novelty, and do not count a syntactically unseen program as a genuinely unseen task if it is behaviorally equivalent to a training program over the declared domain.
+- **Input coverage:** test edge values, empty/singleton inputs where valid, duplicates, negative values, overflow boundaries and length variation. Random integer lists from a narrow range are not a substitute for boundary tests.
+- **Fairness:** both methods must receive the same primitive implementations, demonstrations, input/output labels, time/memory budget and held-out test inputs. Charge library construction and primitive serialization to the library method.
+- **Search budget:** report the full number of candidates, primitive executions, cache hits/misses, peak RSS, wall time and timeout failures. Candidate count alone is not compute cost.
+- **Oracle leakage:** generator truth may be used to score outputs, but must not be available to discovery, selection or stopping criteria.
+
+### Required additional experiment
+
+Retain the bounded nine-operator pass as a bounded result. Add a second grammar whose primitive families are held out entirely, and a public program-synthesis benchmark with a pinned source/version/license and locked test set. A new grammar must be selected before test outcomes are seen. Report unsupported types and tasks as coverage failures, not exclusions.
+
+## 4. G5 active-query cost — source-level data audit
+
+### Verified protocol
+
+The cost-sensitivity wrapper generates targets by sampling depth-two programs from the known nine-operator list-transformation DSL. For each task, it creates disjoint train, query, signature-probe and held-out input pools from unique integer sequences (length 3–7, values −9 to 9). The confirmatory wrapper uses two demonstrations, 40 query-pool inputs, 16 independent signature probes and 100 held-out inputs per task. It compares active, fixed-order, behavior-uniform and MDL-behavior query strategies across 30 seeds and 100 tasks per seed.
+
+The generator uses the same hidden target and disjoint input sets for all policies on a task. The signature probes are separate from the held-out set. The held-out labels are generated from the hidden program and used only after synthesis to score the result. These are positive design features.
+
+### Limitations and possible bias
+
+- The hidden target distribution is uniform sampling of depth-two operator sequences from the known DSL. It does not cover deeper programs, unknown operators, noisy demonstrations, real user tasks or distribution shift.
+- The query pool is finite (40 inputs). “Resolved” means indistinguishable within this finite pool, not globally identified. The separate 100-input held-out check is stronger, but still finite.
+- The held-out accuracy metric is task-level exactness: one wrong held-out input makes the whole task incorrect. Keep this distinct from per-example accuracy and coverage.
+- All strategies use the same finite query pool and training examples. Behavior-normalized strategies additionally evaluate candidate signatures on 16 unlabeled probe inputs; these are extra computation, not extra oracle labels. Their cost must remain included.
+- The local runtime is measured inside the synthesis call and includes the query strategy's search/evaluation work, but excludes task generation and external oracle latency. Nonzero oracle-latency rows are modeled scenarios, not measured external service costs.
+- The fixed-order baseline is a simple control, not a proof of superiority over every query-selection strategy. Report all four policies and preserve the query-pool ordering protocol.
+- The generated operator library includes ordinary Python callables. This is a software microbenchmark; runtime results depend on interpreter, hardware, implementation details and operator costs.
+
+### Required additional experiment
+
+Run depth 1–5 targets, expand input ranges and lengths, include adversarially chosen observationally equivalent programs, add noisy oracles, and test a second operator grammar. Measure actual remote-oracle latency only where an actual service is used; otherwise label all such results as modeled. Include full discovery/setup/serialization/reuse costs and a stronger query-selection baseline. The current G5 result remains a bounded synthetic cost comparison.
+
+## 5. G7 reproducibility and evidence provenance
+
+G7 has no conventional dataset generator of its own. Its input is the complete evidence package from the other gates: pinned source revisions, task generators, seeds, raw artifacts, environment manifests and analysis code.
+
+### Confirmed strengths
+
+- The reproduction guide pins benchmark commits, seed lists, commands and acceptance thresholds.
+- Environment capture records runtime/platform and numerical-library details.
+- Existing workflows archive machine-readable results, allowing the reported figures to be inspected.
+- The guide explicitly distinguishes same-author CI reruns from independent reproduction.
+
+### Remaining validity risks
+
+- A pinned synthetic generator is reproducible but does not make its task distribution representative of the real world.
+- Python/NumPy/SciPy versions and CPU model are not a complete environment lock. BLAS threading, OS/container image, compiler, native libraries, dependency transitive versions and CPU frequency/load can affect performance comparisons.
+- Independent reproduction must begin from raw generator inputs or exact benchmark commands, not from a copied aggregate alone.
+- The external group must not share the original implementation environment or tune parameters against the reported result.
+- A ±20% comparison needs a metric-specific definition. Relative error is undefined or unstable near zero; predeclare absolute tolerances for near-zero quantities and compare confidence intervals, not only point estimates.
+- Independent groups should reproduce both positive and negative findings, including failed tasks, abstentions and timeouts.
+
+### Required additional experiment
+
+Obtain at least one external group (preferably two) to reproduce a frozen subset of G1, G2, G4, G5 and G6. Supply raw artifacts, checksums, exact commands and a report template. G7 remains open until external reproduction is complete and within the frozen tolerance.
+
+## 6. Cross-gate dataset integrity matrix
+
+| Gate | Data class | Source provenance | Main validity concern | Current assessment |
+|---|---|---|---|---|
+| G1 | Synthetic Gaussian, correlated, heteroskedastic, nonlinear and heavy-tail tasks | In-repository generators and fixed seeds | Smooth-null/verifier mismatch; test calibration; identifiability under correlated features | Material measurement issue confirmed; revalidation required |
+| G2 | Synthetic list-transformation programs | Supplied nine-operator DSL | Known grammar and narrow motif/tail distribution; failed selector generalization | Valid bounded benchmark, not open-world |
+| G3 | Synthetic bounded compositions | Supplied nine-operator DSL | Semantic duplicates, edge-case coverage, and grammar dependence | Bounded pass only; external validity absent |
+| G4 | Synthetic FSM, temporal linear system and dispatch tasks | Separate in-repository generators | Different algorithms across domains; supervision/inductive-bias differences; no external domain data | Promising task-specific results; no shared mechanism proven |
+| G5 | Synthetic depth-two programs and finite query pools | Supplied nine-operator DSL | Finite-pool identification and modeled oracle latency | Useful bounded microbenchmark; no real workload validation |
+| G6 | Synthetic deterministic Mealy machines with injected output noise | In-repository generators and seeds | Narrow state/alphabet families; tie policy; horizon and acquisition design | Controlled stress tests; broader external validity absent |
+| G7 | Reproduction artifacts and environment manifests | Pinned repository commits and CI | No independent external reproduction; incomplete environment lock | Open |
+
+## 7. Data-quality issues versus algorithm failures
+
+Do not classify every poor score as a dataset defect. Use this decision rule:
+
+1. If the generator truth, labels or split are wrong, classify the run as **invalid evidence** and repair the dataset/protocol.
+2. If the generator and labels are correct but the metric tests a different property, classify it as a **measurement-validity defect**.
+3. If the task is valid but the baseline receives different information or budget, classify it as a **comparison-validity defect**.
+4. If all three are valid and NRA misses the frozen floor, classify it as an **algorithmic failure on that declared task distribution**.
+5. If the synthetic benchmark is internally valid but external performance is unknown, classify it as **bounded synthetic evidence**, not success or failure in real-world deployment.
+
+Current findings:
+- G1 has at least one confirmed measurement-validity defect.
+- G2, G3 and G5 are bounded known-DSL synthetic experiments; their main issue is scope/external validity, not demonstrated file corruption.
+- G4 has meaningful matched-supervision controls, but the domains use different algorithms and do not establish one shared mechanism.
+- G6 is a controlled synthetic robustness family with limited coverage of machine complexity and noise/acquisition patterns.
+- G7 lacks independent external reproduction.
+- No source-level evidence in this audit establishes that the underlying raw synthetic datasets are corrupted. This audit does not yet certify every generator implementation, every random seed, or every stored artifact byte-for-byte.
+
+## 8. Revised execution order for all gates
+
+1. **Freeze evidence:** preserve all existing source SHAs, raw artifacts and gate results.
+2. **G1 repair:** correct the null taxonomy, add a continuity-aware verifier, calibrate null rejection under each noise/covariance family, and perform the context-correlation identifiability sweep.
+3. **G2/G3 grammar audit:** publish exact DSL signatures; test semantic duplicates, boundary inputs and held-out primitive families; separate G2 library selection from G3 bounded composition.
+4. **G4 common-mechanism test:** one frozen domain-neutral discovery/reuse implementation, unchanged across FSM, temporal and dispatch adapters; equal supervision, matched budgets and full cost accounting.
+5. **G5 expanded workload:** deeper programs, second grammar, noisy oracle and actual measured oracle costs where applicable.
+6. **G6 expanded generators:** larger state and alphabet families, independent tie-policy analysis, longer-horizon extrapolation, partial observations and an external event-sequence dataset.
+7. **G7 external reproduction:** independent group(s), frozen commit and artifact checksums, exact reproduction tolerance.
+8. Only after each corrected protocol is frozen, run fresh confirmation seeds and compare with the original acceptance floors. Do not retroactively reclassify earlier runs or delete negative evidence.
+
+## Final cross-gate conclusion
+
+The available source review does **not** show that all NRA datasets are corrupted. It shows that most are researcher-authored synthetic datasets, so their conclusions are necessarily bounded. G1 has a specific mismatch between a smooth nonlinear control and a residual-mean verifier. G2/G3/G5 use a known toy DSL; G4 uses three different synthetic methods rather than one common mechanism; G6 uses narrow synthetic automata; G7 has no external reproduction yet.
+
+The right response is not to discard all scores or to blame every failure on the datasets. It is to repair the confirmed measurement defect, independently validate the generators and labels, broaden the task distributions, and then rerun the frozen gates. Until that is done, the existing results are useful falsification evidence within their stated synthetic scope—not a final verdict on NRA's real-world potential.
