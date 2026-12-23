@@ -672,3 +672,28 @@ The 30-seed rerun covers 6,120 task-seed evaluations (204 held-out programs/seed
 - All listed PRs remain open and unmerged. These CI outcomes do not change gate status.
 
 Official gate statuses remain: G1 failed, G2 failed, G3 passed only within the bounded nine-operator DSL, G4 open, G5 failed, G6 failed, G7 open. No acceptance floor has changed.
+
+
+### G4 dispatch-policy domain — 30-seed result inspected; artifact serialization defect found
+
+PR #31: https://github.com/MukeshFiroda01/wisdom-ai/pull/31  
+Push workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51225067950  
+Artifact ID: `17620281569` (`nra-g4-intervention-policy-30-seed`; downloaded and inspected).
+
+Protocol: 30 independent seeds; observational and randomized-intervention sample sizes matched at 250, 1,000 and 4,000; 5,000 held-out jobs per seed/condition; 10,000 seed-bootstrap replicates. Historical server assignment depends on latent job difficulty and job size, while randomized assignment is independent of both. The learned dispatch policy observes job size only. The metric is held-out expected policy-regret reduction.
+
+| Matched sample size | Mean relative regret reduction | 95% seed-bootstrap CI | Seeds improved |
+|---:|---:|---:|---:|
+| 250 | 92.12% | 86.75%–96.58% | 30/30 |
+| 1,000 | 98.58% | 97.93%–99.14% | 30/30 |
+| 4,000 | 99.58% | 99.39%–99.74% | 30/30 |
+
+This is a strong result for the declared synthetic dispatch setup. It is not evidence of a deployed scheduling benefit or general causal discovery. During artifact inspection, a serialization defect was found: the output file ended with the literal characters `\\n` rather than a newline, making the downloaded artifact invalid JSON until those trailing characters were removed. The benchmark computation itself was parseable after that narrow repair, but the artifact must be regenerated after fixing serialization before it is treated as a clean reproducibility artifact.
+
+On 2026-12-23, PR #31 was updated:
+- Script commit `fbec116a39d8e47ec411cbde294fe518c8decc73` changes the artifact suffix to a real newline.
+- Test commit `fae760c659d31897fa851b6b7a56c4a0c825e741` adds a CLI-level regression test that runs a small deterministic audit and verifies the saved file ends in a newline and parses with `json.loads`.
+- Fresh PR workflow run `51340287923` was queued at the latest check. Await both regression and a fresh push-triggered 30-seed artifact before accepting the repaired output.
+
+This supplies a third distinct synthetic task design alongside the FSM composition and temporal system-identification studies. However, these are separate task-specific benchmark procedures, not yet a demonstrated single NRA discovery-and-reuse mechanism transferred unchanged across three domains. Therefore the three-domain evidence is promising but does not by itself satisfy G4's cross-domain transfer claim. G4 remains open.
+
