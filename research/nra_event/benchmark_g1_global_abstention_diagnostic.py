@@ -48,8 +48,8 @@ def _attempt(examples, validation_x, validation_y, allow_ambiguous):
 
 
 def run(seeds=PILOT_SEEDS, tasks_per_family=TASKS_PER_FAMILY):
-    if len(seeds) < 2 or len(set(seeds)) != len(seeds) or tasks_per_family < 1:
-        raise ValueError("at least two unique seeds and positive task count required")
+    if len(seeds) < 1 or len(set(seeds)) != len(seeds) or tasks_per_family < 1:
+        raise ValueError("at least one unique seed and positive task count required")
     per_family = []
     per_seed = []
     for family in FAMILIES:
