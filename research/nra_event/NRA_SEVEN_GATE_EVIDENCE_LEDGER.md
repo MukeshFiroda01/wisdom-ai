@@ -541,3 +541,13 @@ This follow-up records additional committed code. No new gate result is claimed.
 The new PR #55 and PR #56 workflow runs are queued. Earlier G1/G6 research workflows remain in progress; PR #57's manifest tests and PR #39's evidence-ledger tests are pending/in progress. No pending run is treated as a pass.
 
 **Official status unchanged:** 1/7 passed (G3 bounded to the declared nine-operator DSL); G1, G2, G5 and G6 failed; G4 and G7 open.
+
+
+## 2026-12-23 follow-up — G2 PSB2 split-input hardening
+
+PR #55 additionally hardens the PSB2 leakage-safe loader:
+- Rejects booleans and non-integers for training count, test count and seed.
+- Requires a non-negative integer reservoir capacity and a local `random.Random` instance.
+- Adds regression tests for booleans, floats, negative capacities and deterministic split input constraints.
+
+This is protocol/input validation only. It does not add new PSB2 task coverage, execute the external dataset, or establish G2's 95% unseen-task floor. The frozen G2 result remains failed.
