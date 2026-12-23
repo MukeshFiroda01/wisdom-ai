@@ -559,3 +559,20 @@ The reproduction-manifest test suite now checks both absolute artifact paths and
 
 ### G6 follow-up — CI regression found and corrected (PR #55)
 The first full-suite run after strict-split work reported **564 passed, 3 skipped, 1 failed**. The failure was in the new regression test, not the benchmark: it expected a top-level raw `results` array although the benchmark's public return schema exposes overlap summaries. The assertion now checks every family/budget/learner summary row for both zero mean overlap and zero tasks with overlap. Corrected commit `a8b79ec0989161fe1e39319c191428a41c13f797` has fresh pytest and research-workflow checks queued. The earlier failed run is retained in the record; no G6 performance result is claimed.
+
+
+## 2026-12-23 continuation: G1 smoke, G5 instrumentation, G6 disjoint horizons
+
+### G1 boundary-diagnostic smoke calibration (PR #56)
+
+Workflow run 51364618292 completed its bounded pull-request smoke run and uploaded `nra-g1-null-calibration-smoke.json` (artifact SHA-256 `b7578aa1f95e5fc40054ad6720dfbbc3cef5d9a70277837db51f24c188415755`). The full 10,000-task-per-family calibration was explicitly skipped. The smoke used 20 tasks/family, training n=200, independent validation n=1,000, and three bandwidths. Any-bandwidth false accepts were 1/20 (5%) for smooth gradual transition and 2/20 (10%) for heteroskedastic context. All-task Wilson 95% intervals are wide (0.89–23.61% and 2.79–30.10%, respectively). The diagnostic abstained or had no candidate on many tasks; conditional-on-availability rates must also be reported. This is a low-power warning, not a stable type-I estimate. It does not meet the ≤1% target. True-switch recovery remains 551/600=91.83%, below 99%. **G1 remains not passed.**
+
+### G5 measurement instrumentation (draft PR #59)
+
+The active version-space benchmark is being updated to randomize policy execution order per task with a separate deterministic RNG stream, expose the exact order and execution counts, time shared task construction separately, and report its equal amortized share in per-policy wall/CPU totals. Regression tests cover variation and reproducibility of order. External oracle/network latency, process startup, environment setup, and library learning/maintenance remain excluded. This is instrumentation only, not a new result or G5 pass. CI is pending.
+
+### G6 strict-disjoint horizon expansion (draft PR #55)
+
+The existing strict-disjoint sweep has been extended to horizons 12 and 16, in addition to the existing horizon-8 run. The longer binary sequence spaces contain 4,096 and 65,536 possible inputs, respectively. Each horizon emits a separate artifact. CI is pending; no new robustness result is claimed. Zero overlap is a split-integrity condition, not proof of robustness.
+
+**Overall status unchanged: 1/7 (G3 bounded known-DSL scope only).** No thresholds changed; no PR merged.
