@@ -1,0 +1,96 @@
+"""Tests for the G7 evidence-manifest validator."""
+from __future__ import annotations
+
+import hashlib
+import json
+
+from research.nra_event.validate_reproduction_manifest import validate_manifest
+
+
+def _write_valid_manifest(tmp_path):
+    artifact = tmp_path / "raw-results.json"
+    artifact.write_text('{"tasks": 10}\n', encoding="utf-8")
+    manifest = {
+        "schema_version": 1,
+        "gate": "G1",
+        "repository": "MukeshFiroda01/wisdom-ai",
+        "code_commit": "a" * 40,
+        "dataset": {
+            "kind": "synthetic",
+            "generator_path": "research/nra_event/generator.py",
+            "generator_commit": "b" * 40,
+        },
+        "protocol": {
+            "seeds": [11, 22, 33],
+            "sample_counts": {"train": 100, "validation": 100, "test": 200},
+            "split_description": "Independent seeded train, validation and test streams.",
+            "leakage_checks": ["No exact input overlap", "No test labels in selection"],
+            "metrics": ["exact_accuracy", "false_acceptance_rate"],
+            "baselines": ["global_affine", "smooth_polynomial"],
+            "thresholds": {"minimum_accuracy": 0.99, "maximum_false_discovery": 0.01},
+        },
+        "environment": {
+            "python": "3.12.1",
+            "os": "Ubuntu 24.04",
+            "cpu": "AMD EPYC",
+            "numpy": "2.4.6",
+            "scipy": "1.17.1",
+            "blas": "OpenBLAS 0.3.31",
+        },
+        "artifacts": [{
+            "path": "raw-results.json",
+            "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+        }],
+    }
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    return manifest_path, manifest, artifact
+
+
+def test_valid_synthetic_manifest_and_artifact_checksum(tmp_path):
+    manifest_path, _, _ = _write_valid_manifest(tmp_path)
+
+    assert validate_manifest(manifest_path) == []
+
+
+def test_manifest_detects_artifact_checksum_mismatch(tmp_path):
+    manifest_path, _, artifact = _write_valid_manifest(tmp_path)
+    artifact.write_text('{"tasks": 11}\n', encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("sha256 mismatch" in error for error in errors)
+
+
+def test_manifest_rejects_duplicate_seeds_and_missing_blas_metadata(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["protocol"]["seeds"] = [11, 11]
+    del manifest["environment"]["blas"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("unique integers" in error for error in errors)
+    assert any("environment.blas" in error for error in errors)
+
+
+def test_manifest_rejects_artifact_path_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["artifacts"][0]["path"] = "../outside.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("escapes the manifest directory" in error for error in errors)
+
+
+def test_external_dataset_requires_version_license_and_checksum(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["dataset"] = {"kind": "external", "source_url": "https://example.org/data"}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("version" in error for error in errors)
+    assert any("license" in error for error in errors)
+    assert any("sha256" in error for error in errors)
