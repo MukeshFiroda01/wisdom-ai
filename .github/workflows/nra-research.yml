@@ -70,6 +70,7 @@ jobs:
           tests/research/test_nra_event_contextual_mean_variance.py
           tests/research/test_nra_event_contextual_robustness.py
           tests/research/test_nra_event_contextual_mean_verification.py
+          tests/research/test_nra_event_contextual_discontinuity_diagnostic.py
           tests/research/test_nra_event_variance_aware_validation.py
           tests/research/test_nra_event_contextual_negative_controls.py
           tests/research/test_nra_event_predictive_state_updates.py
