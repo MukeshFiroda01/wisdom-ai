@@ -166,3 +166,36 @@ def test_g6_strict_mode_rejects_unequal_horizons():
             seed=20261223,
             disjoint_sequences=True,
         )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"train_count": True, "test_count": 1, "sequence_length": 2, "alphabet_size": 2},
+        {"train_count": 1, "test_count": False, "sequence_length": 2, "alphabet_size": 2},
+        {"train_count": 1, "test_count": 1, "sequence_length": 2.0, "alphabet_size": 2},
+        {"train_count": 1, "test_count": 1, "sequence_length": 2, "alphabet_size": True},
+    ],
+)
+def test_strict_g6_split_rejects_non_integer_or_boolean_parameters(kwargs):
+    with pytest.raises(TypeError, match="must be integers"):
+        sample_disjoint_sequences(random.Random(7), **kwargs)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"train_count": 0, "test_count": 1, "sequence_length": 2, "alphabet_size": 2},
+        {"train_count": 1, "test_count": -1, "sequence_length": 2, "alphabet_size": 2},
+    ],
+)
+def test_strict_g6_split_rejects_non_positive_parameters(kwargs):
+    with pytest.raises(ValueError, match="must be positive"):
+        sample_disjoint_sequences(random.Random(7), **kwargs)
+
+
+def test_strict_g6_split_rejects_non_random_generator():
+    with pytest.raises(TypeError, match="rng must be"):
+        sample_disjoint_sequences(
+            None, train_count=1, test_count=1, sequence_length=2, alphabet_size=2
+        )
