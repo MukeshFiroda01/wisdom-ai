@@ -604,3 +604,32 @@ Protocol: 30 seeds × 100 tasks/seed; active, fixed, behavior-uniform and MDL-be
 - G5 memory-profile run `51331819439` completed successfully and artifact inspected; another run `51331830961` had its heap-profile job skipped, so only the successful artifact is used.
 
 These results and CI transitions do not change the frozen gate thresholds or official statuses. No PRs were merged.
+
+
+### G1 zero-proposal aggregation defect and correction
+
+The 210-shard downloader completed successfully in retry workflow `51317284896`: 213 original artifacts plus 10 retry artifacts were examined; exactly 210 validated family/seed JSON shards were selected and written. The subsequent aggregation job failed with `ValueError: at least one seed has no independently tested null proposals`. This is a valid zero-denominator case, not a missing shard and not a zero false-discovery observation.
+
+The aggregation was corrected to preserve `null` for per-seed rates where tested proposals are zero, compute the pooled false-acceptance ratio from total accepts/total tested, and perform a seed-cluster bootstrap of that pooled ratio by resampling paired numerator/denominator counts. Bootstrap replicates with zero pooled denominator are excluded only if at least 95% of requested replicates remain valid; otherwise aggregation fails explicitly. The mean of defined per-seed rates is retained with counts of defined/undefined seeds. A regression test now covers one zero-tested seed and confirms that it remains undefined while pooled inference uses the other seeds.
+
+Commits: aggregator `7280fb9583d7cf3cf8c9282241e5404646fc1a74`; test `9098a4d2ded191f69036ed8c9b4b99ffebf70870`; workflow trigger update `74f76dd5626c105662023aa32091328e456cbc8e`. The rerun `51338481255` is queued; its full 10-shard retry and aggregate must complete before the new aggregate is accepted. No null rate has been reported from the failed aggregation.
+
+### G4 paired comparison code-test correction
+
+The first follow-up run on commit `b3be097d2b5dc3b7bc1d697b76b4255576acfc7a` failed only because the new test asserted the wrong result key (`mean_exact_composed_task_rate` instead of the actual `exact_composed_task_rate`). The benchmark summary key is correct; the test was corrected in commit `2e1b0a532cfb4080ce8440354655efcfae53fa5f`. Fresh PR regression and full pytest checks are pending/queued; the previous scientific artifact remains valid as exploratory evidence, but paired comparisons are being added to the benchmark output for a reproducible rerun.
+
+### G7 external reproduction handoff
+
+Added `research/nra_event/INDEPENDENT_REPRODUCTION_GUIDE.md` to the G7 branch, with exact commit pins and reproduction commands for G1, G2, G4, G5 and G6, environment capture instructions, reporting fields, and the independent-group acceptance rule. Guide commits: `012083cf177fc1323d487f74c959542b478597be`, corrected SHA pins `b8a06b667366d1dd16cc0ea93cff2e1b88a7e8ad`, command formatting `72e288bcfbc714ee1f9b10a23ab9f924d4f12e13`, final formatting `b1694e1c3b1cdc7b14e09319c5383affc411906c`. PR #47 remains open and unmerged. This is a handoff package, not an external reproduction; G7 remains open.
+
+### Latest queue snapshot — 2026-12-23 13:05 UTC
+
+- G1 retry/aggregation rerun `51338481255`: regression queued; the corrected 10-shard rerun and zero-denominator-safe aggregate have not completed.
+- G1 alternative-null full-matrix run `51331888173`: workload profile and regression succeeded; 210 family/seed matrix jobs were queued. A newer branch update has queued another run `51338472073`.
+- G1 heavy-tail verifier run `51325525076`: 15/30 shard jobs completed successfully, 4 in progress, 11 queued; no complete aggregate. The paired-global pilot rerun was accepted and is in progress.
+- G4 equal-supervision PR #50: corrected test/paired-CI commit `2e1b0a532cfb4080ce8440354655efcfae53fa5f` has fresh PR checks queued/pending. The earlier failure was the test field-name mismatch described above.
+- G6 repetition/diversity PR #49: 30-seed audit and full pytest passed on `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`; primitive-wide test workflow remains in progress.
+- G5 memory profile artifact `17662809137` inspected; it confirms only ~1.06% mean end-to-end wall saving (95% CI 0.80–1.35%) and no mean Python-heap reduction. G5 remains failed.
+- G7 guide commit `b1694e1c3b1cdc7b14e09319c5383affc411906c` has fresh CI queued; no independent external group is recorded.
+
+All gate floors remain frozen. No PRs were merged and no gate status was upgraded.
