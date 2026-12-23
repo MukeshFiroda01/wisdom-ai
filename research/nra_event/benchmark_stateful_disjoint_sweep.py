@@ -67,14 +67,28 @@ def run_disjoint_sweep(
             config = result["configuration"]
             if config["sequence_split_protocol"] != "strict_unique_disjoint":
                 raise AssertionError("benchmark did not use strict disjoint protocol")
+            random_mealy_rows = [
+                row for row in result["summary"] if row["family"] == "random_mealy"
+            ]
+            # The modular generator does not use random_mealy_states. It is
+            # therefore recorded once per seed, not duplicated under each
+            # random-Mealy state tier.
+            modular_control_rows = (
+                [row for row in result["summary"] if row["family"] == "modular"]
+                if states == state_sizes[0] else []
+            )
             runs.append({
                 "seed": seed,
                 "random_mealy_nominal_states": states,
                 "configuration": config,
-                "summary": result["summary"],
+                "summary": random_mealy_rows,
+                "modular_control_summary": modular_control_rows,
             })
-            for row in result["summary"]:
+            for row in random_mealy_rows:
                 key = (states, row["family"], row["budget"], row["learner"])
+                grouped.setdefault(key, []).append({"seed": seed, **row})
+            for row in modular_control_rows:
+                key = (None, row["family"], row["budget"], row["learner"])
                 grouped.setdefault(key, []).append({"seed": seed, **row})
 
     aggregate = []
