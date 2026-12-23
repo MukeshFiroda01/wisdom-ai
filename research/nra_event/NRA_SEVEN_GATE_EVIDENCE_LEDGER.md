@@ -933,3 +933,18 @@ For nominal tier-8 random-Mealy tasks, EDSM exact recovery / event coverage at b
 At budgets 32 and 64, EDSM exact recovery and event coverage were 100% for all three horizons. The median realized minimal state count at budget 64 was 7 for nominal tier 8 (nominal generator tier is not necessarily the minimal target state count). These are three-seed descriptive summaries; do not convert them into task-independent confidence intervals.
 
 **Interpretation:** the earlier strict-disjoint horizon-8 run shows near-complete but not perfect recovery at budget 16; extending the sequence horizon to 12/16 resolves that particular difficulty in this synthetic generator. This supports the split correction and demonstrates sensitivity to available sequence horizon. It does not establish G2's ≥95% across 200 genuinely unseen tasks or unseen primitive families, and it does not meet G6's predeclared clean-advantage-retention design. G2 remains NOT PASSED; G6 remains NOT PASSED.
+
+
+
+## 2026-12-23 G2 bounded-loop GCD boundary rerun — fresh five-seed artifact
+
+**Workflow:** [51391597171](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597171), artifact `bounded-loop-gcd-audit`, ID `17690355827`.  
+**Archive SHA-256:** `e9624da561f2c978ac6dec6435caf4a58353e20a2618f9a851144ec67d8728f5`.  
+**JSON payload SHA-256:** `bb8754c13955f71809e32c6b2d4600cf8d747a8ca4e030e6a22f7a6c0ddc9341`.
+
+Five seeds (20261219–20261223), 200 training examples per cohort/seed, 2,000 positive held-out examples and 1,012 signed-zero boundary examples per seed; one synthetic numeric task and a bounded one-loop grammar.
+
+- Positive-only training: 5/5 synthesized programs; 10,000/10,000 positive held-out examples correct; 2,561/5,060 signed-zero boundary cases correct (50.61%; Wilson 95% CI 49.24–51.99%); 2,499 wrong answers.
+- Signed-zero-inclusive training: 5/5 synthesized programs; 10,000/10,000 positive held-out examples correct; 5,060/5,060 signed-zero boundary cases correct (100%; Wilson 95% CI 99.924–100%); zero wrong answers, exceptions or no-program outcomes.
+
+This is a fresh seed-range rerun of the same specification-boundary demonstration, not an independent task family, not PSB2, and not a 200-task unseen-task evaluation. It reinforces that the intended signed-zero semantics must be represented in demonstrations/specification. G2 remains NOT PASSED.
