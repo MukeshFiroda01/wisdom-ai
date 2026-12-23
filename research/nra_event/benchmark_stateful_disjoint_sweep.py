@@ -92,7 +92,9 @@ def run_disjoint_sweep(
                 grouped.setdefault(key, []).append({"seed": seed, **row})
 
     aggregate = []
-    for (states, family, budget, learner), rows in sorted(grouped.items()):
+    for (states, family, budget, learner), rows in sorted(
+        grouped.items(), key=lambda item: (-1 if item[0][0] is None else item[0][0], item[0][1:])
+    ):
         metrics = {}
         for metric in METRICS:
             values = [
