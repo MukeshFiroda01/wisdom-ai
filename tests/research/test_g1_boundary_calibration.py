@@ -20,6 +20,8 @@ def test_calibration_counts_abstentions_and_keeps_null_families_separate():
     for family in result["families"]:
         row = family["per_bandwidth"]["0.35"]
         assert row["false_accepts"] <= 2
+        assert family["any_bandwidth_false_accepts"] <= 2
+        assert family["any_bandwidth_false_acceptance_rate_all_tasks"] <= 1.0
         assert row["all_null_tasks"] == 2
         assert row["diagnostic_available_tasks"] <= 2
         assert row["abstentions_or_no_candidate"] == 2 - row["diagnostic_available_tasks"]
