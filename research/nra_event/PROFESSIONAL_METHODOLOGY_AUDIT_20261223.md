@@ -322,3 +322,10 @@ The smoke artifact records:
 - Homoskedastic sparse-affine: 0/20; diagnostic available on only 1/20 tasks at bandwidths 0.35 and 0.50, so the conditional interval is extremely wide.
 
 These are low-power smoke results, not stable type-I estimates. The 5% and 10% observed rates in two null families are warning signals against treating the diagnostic as calibrated; the many abstentions also mean conditional-on-availability rates and all-task rates must both be reported. A successful CI job only confirms the smoke command and artifact upload completed. It does not satisfy the G1 <=1% false-discovery floor. The 10,000-task-per-family calibration remains unrun, and true-switch sensitivity remains separately below the frozen 99% requirement (551/600 = 91.83%). G1 remains failed.
+
+
+## G5 instrumentation follow-up (PR #59, 2026-12-23)
+
+A separate draft implementation PR (#59) now randomizes the four policy execution orders per task using a separate deterministic RNG stream, records the exact order and per-policy execution counts, times shared task construction separately, and reports its equal amortized share in each policy's wall/CPU totals. Regression tests check that the order varies across tasks and is reproducible for a fixed seed. This reduces fixed-order bias and makes shared setup visible.
+
+Remaining omissions are explicit: external oracle/network latency, process startup, environment setup, and library learning/maintenance remain outside the timed boundary. Therefore this is improved measurement instrumentation, not a complete discovery-to-reuse lifecycle cost and not a new G5 result. CI is pending; no G5 status change is claimed.
