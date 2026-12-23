@@ -21,6 +21,10 @@ on:
       - ".github/workflows/nra-g4-matched-budget-fsm-domain.yml"
   workflow_dispatch:
 
+concurrency:
+  group: nra-g4-fsm-domain-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
