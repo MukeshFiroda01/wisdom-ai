@@ -351,3 +351,16 @@ The prototype is deliberately labelled **uncalibrated**. It is intended to disti
 - heavy-tail and heteroskedastic calibration remains outstanding.
 
 The new deterministic tests compare a continuous tanh control with a hard step and verify abstention for insufficient local samples. CI is pending. Even if these tests pass, the prototype must not be used for G1 acceptance until the predeclared null calibration reaches at least 10,000 independent tasks per condition and the false-acceptance floor is met with the required uncertainty bound.
+
+
+## 12. G7 reproduction-manifest validation tooling
+
+A separate G7 tooling PR adds a manifest validator that checks:
+- gate identifier and pinned code/generator commit hashes;
+- synthetic generator provenance or external dataset source, version, license and checksum;
+- unique seeds, sample counts, split description and explicit leakage checks;
+- declared metrics, baselines and thresholds;
+- Python, OS, CPU, NumPy, SciPy and BLAS metadata;
+- artifact existence and SHA-256 equality, rejecting paths that escape the manifest directory.
+
+Unit tests cover a valid synthetic manifest, changed artifact bytes, duplicate seeds, missing BLAS metadata, path traversal and incomplete external-dataset provenance. This validates evidence-package completeness only. It does not create an external reproducer or count as G7 independent reproduction. CI is pending.
