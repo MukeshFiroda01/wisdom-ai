@@ -825,3 +825,13 @@ No acceptance floor, benchmark threshold, or denominator was relaxed. No PR was 
 ### Follow-up verification — paired G1 global-abstention diagnostic timeout
 
 Workflow run `51317134223`, PR #43, did not produce a benchmark artifact. Its single `paired-pilot` job was cancelled at the 60-minute timeout while executing the 10-seed × 7-family pilot; the artifact upload step found no output file. The regression job had passed. This is a runtime/partitioning failure, not a scientific result. The pilot must be split into seed shards with a deterministic seed-level aggregate before it can be interpreted. No paired diagnostic result is currently accepted.
+
+
+### G1 paired global-abstention pilot — timeout diagnosis and sharded rerun implementation
+
+Original run `51317134223` / job `158600701623` was cancelled after 60 minutes while running 10 seeds × 7 families × 5 tasks in one process. Its output file did not exist, so no benchmark artifact was uploaded and no paired result is accepted.
+
+PR #43 was updated to partition the same predeclared 10-seed pilot into one seed per job. Each shard retains all seven families and five tasks/family, and writes a seed-identified JSON artifact. A new aggregator validates exact seed coverage, rejects duplicate/missing seeds, preserves zero-denominator rates as undefined, computes seed-cluster bootstrap intervals, and reports paired permissive-minus-strict differences. The workflow now has a separate aggregate job requiring all ten shard artifacts. Push and pull-request concurrency groups were separated so PR validation no longer cancels the push-triggered benchmark.
+
+Latest implementation commit: `34205822994ef73aa5042c63b146c308d765e534`.  
+New workflow runs on that commit: push run `51355695435`, PR run `51355708773`; both were queued at the latest snapshot. The full repository pytest runs and primitive tests were also queued. This is an implementation repair, not an experiment result. Await successful regression, all ten shards, and the complete aggregate before interpreting the diagnostic.
