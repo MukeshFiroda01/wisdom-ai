@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/nra-g2-demonstration-sensitivity
+      - research/nra-g2-identifiability-diagnostics
     paths:
       - "research/nra_event/benchmark_g2_demo_sensitivity.py"
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
