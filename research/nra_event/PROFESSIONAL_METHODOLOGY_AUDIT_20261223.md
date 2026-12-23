@@ -265,3 +265,12 @@ Overall remains 1/7 passed.
 ## Final conclusion
 
 The existing research approach is directionally sound but incomplete. The most urgent scientific corrections are G1 inference calibration and G2 external/unseen-primitive evaluation. The most urgent protocol corrections are independent-unit uncertainty, full lifecycle cost measurement, and external reproduction. The current synthetic results remain useful and should be preserved, but their claims must stay within their demonstrated scope.
+
+
+## PSB2 source-verification addendum (2026-12-23)
+
+The canonical Zenodo record identifies PSB2 dataset version 1.0.1, describes 25 problem directories, says each problem has hand-selected edge cases plus one million random cases, and gives the archive size as 2.1 GB. Its indexed record displays a “Rights / License” heading but no explicit license value. The separate `psb2-python` package page identifies EPL-2.0 for the package and accompanying materials; that package license must not be silently treated as the dataset archive's license. Until the dataset rights are clarified from the dataset publisher/maintainer, keep the benchmark as a provenance candidate, do not redistribute or embed the dataset, and record the unresolved license as a blocker rather than guessing.
+
+The PSB2 authors' own guidance says the edge cases are included in training, random cases are sampled for training and a larger random set is held out for testing. Their published discussion also recommends success rate as the primary synthesis metric: a run succeeds only when the candidate passes every training and test case. Therefore, any NRA adapter split should be labelled as a project-defined protocol unless it follows and documents that setup; report all 25 problems, all-run success, and exact test-set correctness rather than presenting partial random-sample accuracy as canonical PSB2 success.
+
+Sources checked: https://zenodo.org/records/5084812 ; https://github.com/thelmuth/psb2-python ; https://cs.hamilton.edu/~thelmuth/PSB2/PSB2.html ; Helmuth & Kelly, PSB2 paper, https://doi.org/10.1145/3449639.3459285 .
