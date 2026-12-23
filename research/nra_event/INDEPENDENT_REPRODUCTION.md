@@ -415,3 +415,24 @@ At modeled 1 ms/query, projected saving was 6.47% (95% CI 5.33%–7.66%); at 10 
 - G7: environment manifest capture succeeded, but no external independent reproduction has occurred.
 
 The seven frozen acceptance floors remain unchanged. Workflow success is execution evidence, not scientific gate passage.
+
+
+### G6 repeated-trace majority denoising — completed 30-seed exploratory result
+
+Draft PR #48: https://github.com/MukeshFiroda01/wisdom-ai/pull/48  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51317826775  
+Artifact ID: `17656834136` (`nra-g6-repeated-trace-denoising`; downloaded and inspected).
+
+Protocol: 30 seeds × 20 four-state binary Mealy tasks; 16 episodes × 8 symbols (128 raw event symbols) per method; 100 held-out sequences per task. The denoising condition repeats five selected input sequences three times each plus one extra sequence, majority-votes outputs per position across each triplicate, and trains on the five denoised traces plus the extra trace. The repeated-raw condition uses the same acquisition design without majority voting. The random baseline uses 16 independently sampled input sequences.
+
+For EDSM, exact held-out rates were:
+
+| Acquisition | 0% noise | 1% noise | 5% noise | 10% noise |
+|---|---:|---:|---:|---:|
+| Random independent raw | 98.35% | 47.21% | 3.11% | 0.00% |
+| Repeated raw | 85.89% | 26.38% | 0.00% | 0.00% |
+| Repeated majority-denoised | 85.89% | 81.71% | 60.76% | 31.30% |
+
+For the predeclared clean-advantage-retention metric against the same-design prefix-tree baseline, EDSM majority-denoised retention was 95.05% at 1% corruption (95% seed-bootstrap CI 93.53%–96.43%), 70.40% at 5% (67.54%–73.29%), and 36.23% at 10% (32.96%–39.58%). State-merging retention was 95.84%, 73.08%, and 38.05%, respectively. Thus the repeated-majority design is a substantial improvement under this particular noise model and exceeds the 80% retention floor at 1%, but not at 5% or 10%.
+
+This does not replace the frozen G6 random-episode audit: the acquisition design changes input-sequence diversity, and repeated sequences give multiple noisy observations of the same input/output positions. It is exploratory evidence for a noise-mitigation strategy, not a G6 pass. The next useful test is a predeclared repetition/diversity sweep under the same 16-episode budget, with the frozen random design retained as the primary comparator. No gate threshold or official status is changed.
