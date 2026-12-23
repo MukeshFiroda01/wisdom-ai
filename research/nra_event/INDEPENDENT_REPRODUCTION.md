@@ -464,3 +464,17 @@ This control tests whether the earlier compositional advantage survives when the
 ### G1 heavy-tail verifier workflow correction
 
 The G1 heavy-tail verifier workflow had a skipped shard job on a pull-request event because its matrix job was guarded by `github.event_name == 'push'`. The workflow now also declares `workflow_dispatch`, and the branch workflow definition was committed at `336356195ef463667f86114b11c768960b67f181`. The prior skipped job is not evidence; a new push-triggered or manual run must complete and its shard artifacts must be inspected before reporting results.
+
+
+### CI queue snapshot — 2026-12-23 11:52 UTC
+
+- G1 heavy-tail verifier push run `51325525076`: queued at regression-tests; the corresponding pull-request event had previously skipped its matrix job because of the push-only condition. The workflow change now produces a push-triggered run.
+- G1 alternative-null audit run `51325539328`: queued. The existing paired-global diagnostic run `51317134223` still has its paired pilot in progress.
+- G1 10-shard retry run `51317284896`: regression passed; all ten missing-shard retry jobs remain queued.
+- G2 confirmatory run `51317145368`: regression passed; confirmatory-scale audit now in progress. No replacement artifact inspected yet.
+- G4 original matched-budget run `51317151951`: regression passed; multi-seed domain audit remains queued.
+- G4 equal-supervision control PR #50: regression run `51325391452` and PR test run `51325391410` queued.
+- G6 repetition/diversity PR #49: regression run `51324695958` and PR tests `51324695913` queued.
+- Ledger test run `51325577465` queued after the latest evidence update.
+
+These are scheduler states, not scientific results. No acceptance gate changes follow from these queue transitions.
