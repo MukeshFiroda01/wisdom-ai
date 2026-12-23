@@ -11,7 +11,7 @@ def test_equal_supervision_budget_and_label_protocol():
     assert c["direct_to_compositional_output_label_channel_value_ratio"]==2.0
     assert "input-event budget matched only" in c["intermediate_supervision"]
     assert "both supervision channels" in c["direct_label_encoding"]
-    assert c["direct_output_label_matched_episodes_each_composed_task"]==1
+    assert c["direct_output_label_matched_episodes_each_composed_task"]==4
     assert c["output_label_matched_direct_episodes_total"]==16
     assert c["output_label_matched_direct_event_symbols_total"]==64
     assert c["output_label_matched_direct_output_label_channel_values_total"]==128
@@ -31,6 +31,6 @@ def test_summary_reports_seed_bootstrap():
     s=summarize([row(1,.8),row(2,1.0)],1000)
     assert s["seed_count"]==2
     assert s["training_episodes_per_seed_per_route"]==512
-    paired=s["paired_comparisons"]["direct_rpni_equal_supervision"]
+    paired=s["paired_comparisons"]["direct_rpni_input_event_matched"]
     assert paired["mean_exact_sequence_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.1)
     assert paired["exact_composed_task_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.2)
