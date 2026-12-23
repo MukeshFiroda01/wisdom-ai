@@ -21,4 +21,4 @@ def test_summary_reports_seed_bootstrap():
     assert s["training_episodes_per_seed_per_route"]==512
     paired=s["paired_comparisons"]["direct_rpni_equal_supervision"]
     assert paired["mean_exact_sequence_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.1)
-    assert paired["mean_exact_composed_task_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.2)
+    assert paired["exact_composed_task_rate"]["mean_paired_delta_compositional_minus_direct"]==pytest.approx(.2)
