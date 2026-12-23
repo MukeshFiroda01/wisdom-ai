@@ -51,6 +51,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
     policies = ("active", "fixed", "behavior_uniform", "mdl_behavior")
     order_rng = random.Random(seed ^ 0x5A17C0DE)
     policy_order_counts = {name: 0 for name in policies}
+    policy_execution_orders = []
     shared_setup_wall = []
     shared_setup_cpu = []
     records = {name: {
@@ -77,6 +78,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
 
         task_order = list(policies)
         order_rng.shuffle(task_order)
+        policy_execution_orders.append(list(task_order))
         for policy in task_order:
             policy_order_counts[policy] += 1
             kwargs = {"signature_inputs": probes} if policy in ("behavior_uniform", "mdl_behavior") else {}
@@ -152,6 +154,7 @@ def run(seed: int = 20261218, tasks: int = 100, train_examples: int = 4,
         "policy_execution_order_randomized_per_task": True,
         "policy_execution_order_seed": seed ^ 0x5A17C0DE,
         "policy_execution_counts": policy_order_counts,
+        "policy_execution_orders": policy_execution_orders,
         "mean_shared_task_setup_wall_ms": mean(shared_setup_wall),
         "mean_shared_task_setup_cpu_ms": mean(shared_setup_cpu),
         "timing_scope": (
