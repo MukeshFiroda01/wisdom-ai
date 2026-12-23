@@ -338,3 +338,16 @@ Suggested paired protocol for the default binary, length-8 setting:
 - Strict disjoint: same command with `--disjoint-sequences`.
 
 These are two distinct evaluation estimands. Compare them side-by-side; do not replace the original IID result or combine their rows. The strict-disjoint mode is implemented and has integration tests, but its full benchmark has not yet been run or validated by CI.
+
+
+## 11. G1 boundary-jump diagnostic prototype
+
+A separate G1 diagnostic prototype has been added on its own branch/PR. It uses the training-selected feature and threshold, then fits separate local quadratic regressions in fixed left/right validation windows. The gate coordinate and its square are included in each local regression, along with centered nuisance covariates; the difference between fitted boundary limits is estimated with HC3 robust covariance.
+
+The prototype is deliberately labelled **uncalibrated**. It is intended to distinguish a smooth local trend from a hard level jump more directly than the existing residual-mean test. It is not yet a valid replacement gate:
+- empirical type-I error is unknown;
+- bandwidth sensitivity and threshold-selection effects are not calibrated;
+- multiple comparisons and correlated gate features remain unresolved;
+- heavy-tail and heteroskedastic calibration remains outstanding.
+
+The new deterministic tests compare a continuous tanh control with a hard step and verify abstention for insufficient local samples. CI is pending. Even if these tests pass, the prototype must not be used for G1 acceptance until the predeclared null calibration reaches at least 10,000 independent tasks per condition and the false-acceptance floor is met with the required uncertainty bound.
