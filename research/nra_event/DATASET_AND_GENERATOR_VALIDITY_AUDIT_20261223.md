@@ -416,3 +416,14 @@ This is a synthetic binary Mealy-machine task. The two routes receive both infor
 The temporal and dispatch domains both use linear estimation via least squares (the dispatch model fits separate per-server cost functions); they are distinct synthetic application/data-generating domains, but not independent learning paradigms. The finite-state experiment uses a different structural-learning family and now has an equal-supervision control. Even with these three/four task families, the repository has not demonstrated one unchanged NRA discovery/reuse mechanism transferred across three independent domains under a common protocol. No external real-world domain benchmark has been completed.
 
 Therefore G4 remains **open / not passed**. The results above should be preserved as positive bounded evidence, while the shared-mechanism and external-validity gaps remain explicit.
+
+
+## 14. G1 calibration harness and G6 strict-disjoint multi-seed sweep — 2026-12-23
+
+### G1 calibration harness (PR #56)
+A separate calibration module now evaluates the full training-time contextual candidate selection followed by independent validation-time boundary testing. It predeclares seven null families and reports each family separately, including per-bandwidth and any-bandwidth false acceptance, Wilson intervals, discovery coverage and abstention counts. The PR workflow uses a bounded smoke run; a manual workflow dispatch supports 10,000 tasks per family. This is implementation only: the full calibration has not been executed and no G1 result changes.
+
+### G6 strict-disjoint sweep (PR #55)
+A separate multi-seed sweep now invokes the existing stateful learner benchmark with strict unique/disjoint input sequences across two state-complexity tiers and five budgets. It preserves seed-level summaries and aggregates across seeds without pooling task rows. The workflow uploads the strict-disjoint artifact independently of the existing IID result. The full run is queued/pending; no strict-disjoint accuracy result is yet available.
+
+These additions do not alter the frozen seven-gate thresholds or official status.
