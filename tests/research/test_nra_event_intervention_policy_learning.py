@@ -7,15 +7,15 @@ from research.nra_event.intervention_policy_learning import (
 
 def test_intervention_randomizes_server_assignment_independently_of_latent_difficulty():
     rng = np.random.default_rng(42)
-    x, arm, _ = _intervention_sample(rng, 30000)
-    # x is returned; assignment must not systematically depend on job size.
+    x, z, arm, _ = _intervention_sample(rng, 30000)
     assert abs(float(np.corrcoef(x, arm)[0, 1])) < 0.02
+    assert abs(float(np.corrcoef(z, arm)[0, 1])) < 0.02
 
 
 def test_observational_assignment_is_selection_biased():
     rng = np.random.default_rng(43)
-    x, arm, _ = _observational_sample(rng, 30000)
-    assert abs(float(np.corrcoef(x, arm)[0, 1])) > 0.05
+    x, z, arm, _ = _observational_sample(rng, 30000)
+    assert float(np.corrcoef(z, arm)[0, 1]) > 0.5
 
 
 def test_randomized_fit_improves_dispatch_policy_regret():
