@@ -743,3 +743,80 @@ Official statuses unchanged: G1 failed; G2 failed; G3 passed only within bounded
 - Evidence-ledger update commit `870626eae5a1ddee37384267cd9012c3561ff2b2` is on the existing research evidence branch; its primitive-wide CI remains in progress/queued.
 
 No scientific gate status changed. All G1 shard and G4 repaired-artifact statements remain pending the actual complete artifact and aggregate, not merely regression success.
+
+
+### Completed G1/G4 artifact inspections — 2026-12-23 14:25 UTC
+
+#### G1 heavy-tail verifier — complete 30-seed artifact set
+
+Workflow run: `51325525076`  
+Branch commit: `336356195ef463667f86114b11c768960b67f181`  
+Artifacts: all 30 predeclared seeds, 20 tasks per family per seed; all 30 seed ZIPs downloaded and JSON-parsed. The final seed artifact (20270129) was retrieved by filtering the workflow's artifact list by its exact name because the listing's first page did not include it.
+
+Protocol: train size 500, validation size 2,000, standardized Student-t noise (df=3), correlated context features 0 and 5 (rho=0.85), predeclared alpha 0.05. Full mechanism recovery requires exact gate feature/supports, threshold within fixed 0.1 absolute tolerance, coefficients within fixed 0.1 absolute tolerance, and independent held-out verifier acceptance.
+
+| Family / measure | Numerator / denominator | Result | Seed-cluster bootstrap 95% CI |
+|---|---:|---:|---:|
+| True-switch full mechanism recovered | 551/600 requested tasks | 91.83% | 89.17%–94.33% |
+| Variance-only null false acceptance among tested proposals | 18/462 | 3.90% | 2.29%–5.75% |
+| Distinct correlated-variance null false acceptance among tested proposals | 20/462 | 4.33% | 2.81%–5.90% |
+
+For true-switch tasks, 551 candidates were proposed, 49 tasks abstained, and all 551 proposals passed the verifier and matched the full mechanism. Report the 91.83% full-recovery rate against all 600 requested tasks; do not hide abstentions by using only proposed candidates as denominator.
+
+For the two null families, false acceptance is reported among independently tested proposals, not as an unconditional task rate. The 1% false-discovery floor is missed in both families. This run independently reproduces the earlier heavy-tail direction and does not pass G1.
+
+#### G1 alternative-null matrix — all 210 shards aggregated
+
+Workflow run: `51338481255`  
+Branch commit: `74f76dd5626c105662023aa32091328e456cbc8e`  
+Aggregate artifact: `17670334216`, `nra-g1-alternative-null-aggregate-complete-210`  
+Artifact ZIP SHA-256: `f66277b3c00fd9fb80d10fe07c62eb392a54695b393549561c5cdde83dc5c07e`  
+Protocol: 30 seeds × 7 families = 210 shards; all 210 validated; 20,000 seed-cluster bootstrap replicates. The zero-proposal-safe aggregator completed successfully. Per-seed rates with zero tested proposals remain null/undefined rather than being silently converted to zero.
+
+The six alternative-null families are:
+
+| Null family | False accepts / tested | Pooled rate | Seed-cluster bootstrap 95% CI |
+|---|---:|---:|---:|
+| Homoskedastic correlated | 4/53 | 7.55% | 1.72%–15.91% |
+| Heteroskedastic independent | 21/448 | 4.69% | 2.80%–6.80% |
+| Heteroskedastic correlated | 18/479 | 3.76% | 2.08%–5.70% |
+| Smooth nonlinear | 94/94 | 100.00% | 100.00%–100.00% |
+| Heavy-tail contamination | 33/408 | 8.09% | 5.34%–11.06% |
+| High-dimensional selection | 6/87 | 6.90% | 2.11%–12.94% |
+| Combined six-family mixture | 176/1,569 | 11.22% | 9.82%–12.70% |
+
+The combined mixture is a predeclared six-family stress mixture, not a universal deployment FDR estimate. Family-specific rates and denominators must remain visible. Two p-values were unavailable; the aggregator explicitly records these separately. Five seed-level homoskedastic-correlated rates were undefined because those seeds had zero tested proposals; these are not treated as zero false discoveries.
+
+The smooth-nonlinear null is especially adverse: every tested proposal was accepted. The full alternative-null matrix therefore provides strong evidence that the current verifier/discovery pipeline is not sufficiently selective. G1 remains failed.
+
+The separate `true_switch` family in this alternative-null workflow is a positive-control / training-reuse diagnostic, not the heavy-tail full-mechanism recovery measure above. Do not conflate its acceptance rate with exact mechanism recovery or with null FDR.
+
+#### G4 dispatch-policy domain — repaired 30-seed artifact inspected
+
+Push workflow run: `51340281615`  
+Artifact ID: `17668789530`, `nra-g4-intervention-policy-30-seed`  
+Artifact ZIP SHA-256: `c8176b3af2fdbcc76487a08fa7fc289675ec033a3725411bb4740d5c56c182da`  
+The fresh artifact parses as strict JSON without repair, confirming the serialization fix and CLI regression.
+
+Protocol: 30 independent seeds; matched observational/intervention sample sizes 250, 1,000 and 4,000; 5,000 held-out jobs per seed/condition; 10,000 seed-bootstrap replicates. Historical server assignment depends on latent difficulty plus job size; randomized intervention assignment is independent of both. The policy sees job size only. Primary metric is held-out expected policy-regret reduction.
+
+| Matched sample size | Mean relative regret reduction | 95% seed-bootstrap CI | Seeds improved |
+|---:|---:|---:|---:|
+| 250 | 92.12% | 86.75%–96.58% | 30/30 |
+| 1,000 | 98.58% | 97.93%–99.14% | 30/30 |
+| 4,000 | 99.58% | 99.39%–99.74% | 30/30 |
+
+This is a strong result for the synthetic dispatch-policy task and confirms the repaired artifact is reproducible within the same project environment. It remains a task-specific per-arm OLS procedure, not the common NRA discovery/reuse algorithm required for cross-domain transfer. It does not independently establish a real scheduling benefit. G4 remains open.
+
+#### Official status after these inspections
+
+No gate status changes:
+- G1 failed: full recovery and false-discovery floors missed.
+- G2 failed.
+- G3 passed only within the bounded nine-operator DSL.
+- G4 open: domain-specific results exist, but no single unchanged discovery/reuse mechanism has transferred across all required domains.
+- G5 failed.
+- G6 failed.
+- G7 open: external independent reproduction still absent.
+
+No acceptance floor, benchmark threshold, or denominator was relaxed. No PR was merged.
