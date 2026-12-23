@@ -168,6 +168,9 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
                 "selection_elapsed_ms": result["selection_elapsed_ms"],
                 "library_build_elapsed_ms": result["library_build_elapsed_ms"],
                 "elapsed_ms": result["elapsed_ms"],
+                "global_total_elapsed_ms": (
+                    discovery["enumeration_elapsed_ms"] + result["elapsed_ms"]
+                ),
                 "candidate_evaluations": result["candidate_evaluations"],
                 "library_size": len(result["library"]),
                 "library_definition_tokens": sum(len(v) + 1 for v in result["library"].values()),
@@ -225,7 +228,7 @@ def summarize(rows, bootstrap_replicates=5000):
             },
             **{
                 key: float(np.mean([row[key] for row in per_seed]))
-                for key in ("selection_elapsed_ms", "library_build_elapsed_ms", "elapsed_ms", "candidate_evaluations", "library_size", "library_definition_tokens")
+                for key in ("selection_elapsed_ms", "library_build_elapsed_ms", "elapsed_ms", "global_total_elapsed_ms", "candidate_evaluations", "library_size", "library_definition_tokens")
             }
         }
     return summary
