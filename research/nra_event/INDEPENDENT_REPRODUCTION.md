@@ -729,3 +729,17 @@ PR #31 head `fae760c659d31897fa851b6b7a56c4a0c825e741`. The fresh PR workflow ru
 
 Official statuses unchanged: G1 failed; G2 failed; G3 passed only within bounded nine-operator DSL; G4 open; G5 failed; G6 failed; G7 open. All PRs remain unmerged. No threshold or pass criterion changed.
 
+
+
+### PR validation refresh — 2026-12-23 13:22 UTC
+
+- G1 branch PR-triggered workflows `51338497148` (heavy-tail verifier) and `51338497102` (alternative-null audit) both completed regression tests successfully. Their expensive push-only shard/aggregate jobs were skipped on the PR event; this is not an audit completion.
+- G1 branch primitive-wide test workflow `51338497095` remained in progress.
+- G1 retry push run `51338481255`: regression passed; retry shards still queued/in progress, with only the heteroskedastic-correlated seed-20270108 shard newly completed and uploaded (artifact `17667741705`). The zero-proposal-safe aggregate has not run yet.
+- G1 heavy-tail push run `51325525076`: 20 of 30 shard artifacts are now visible; remaining jobs have not all completed, so no 30-seed aggregate is available.
+- G1 alternative-null matrix run `51331888173`: four shard artifacts visible; most of the 210 family/seed matrix remains queued or in progress. No aggregate.
+- G4 dispatch-policy PR #31: the new CLI serialization regression passed in PR workflow `51340287923`; its full multi-seed job was skipped on PR event. Push-triggered 30-seed run `51340281615` remains queued, so the repaired artifact has not yet been independently inspected.
+- G4 equal-supervision pytest `51337897283` and G7 environment capture `51338794549` plus pytest `51338794583` all passed.
+- Evidence-ledger update commit `870626eae5a1ddee37384267cd9012c3561ff2b2` is on the existing research evidence branch; its primitive-wide CI remains in progress/queued.
+
+No scientific gate status changed. All G1 shard and G4 repaired-artifact statements remain pending the actual complete artifact and aggregate, not merely regression success.
