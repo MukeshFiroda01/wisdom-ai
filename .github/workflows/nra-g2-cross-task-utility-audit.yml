@@ -34,7 +34,6 @@ jobs:
       - run: python -m pytest -q tests/research/test_nra_event_g2_cross_task_utility_generalization.py
 
   confirmatory-scale-audit:
-    if: github.event_name != 'pull_request'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 120
