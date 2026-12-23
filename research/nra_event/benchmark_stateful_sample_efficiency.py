@@ -269,7 +269,9 @@ def run(
                     if model is None:
                         results.append({
                             "family": family, "task": task, "budget": budget,
-                            "learner": learner_name, "valid": False, **machine_meta,
+                            "learner": learner_name, "valid": False,
+                            "train_test_sequence_overlap_count": sequence_overlap_count,
+                            **machine_meta,
                         })
                         continue
                     start = perf_counter()
