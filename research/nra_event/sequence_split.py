@@ -16,9 +16,29 @@ def sample_disjoint_sequences(
     sequence_length: int,
     alphabet_size: int,
 ) -> tuple[list[tuple[int, ...]], list[tuple[int, ...]]]:
-    """Return unique train/test sequences with no cross-split overlap."""
-    if min(train_count, test_count, sequence_length, alphabet_size) < 1:
+    """Return unique train/test sequences with no cross-split overlap.
+
+    Counts and dimensions are deliberately restricted to plain integers:
+    bool is an int subclass in Python, but accepting True as a count or
+    alphabet size silently turns malformed experiment configuration into a
+    one-item request.
+    """
+    if not isinstance(rng, random.Random):
+        raise TypeError("rng must be an instance of random.Random")
+
+    parameters = {
+        "train_count": train_count,
+        "test_count": test_count,
+        "sequence_length": sequence_length,
+        "alphabet_size": alphabet_size,
+    }
+    invalid = [name for name, value in parameters.items() if type(value) is not int]
+    if invalid:
+        raise TypeError(f"{', '.join(invalid)} must be integers (bool is not accepted)")
+
+    if min(parameters.values()) < 1:
         raise ValueError("counts, sequence length, and alphabet size must be positive")
+
     capacity = alphabet_size ** sequence_length
     requested = train_count + test_count
     if requested > capacity:
