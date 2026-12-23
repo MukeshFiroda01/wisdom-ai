@@ -121,8 +121,6 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
       "compositional_output_label_symbols_total":total*train_length,
       "direct_output_label_symbols_total":2*total*train_length,
       "output_label_matched_direct_output_label_symbols_total":2*output_matched_per_pair*(components_per_side**2)*train_length,
-      "compositional_output_label_symbols_total":total*train_length,
-      "direct_output_label_symbols_total":2*total*train_length,
       "direct_to_compositional_output_label_ratio":2.0,
       "direct_label_encoding":"2*intermediate_output + final_output; both supervision channels available on each direct episode",
       "intermediate_supervision":"input-event budget matched only; component route has one output channel per event, direct route has two; direct output-label volume is 2x",
@@ -165,7 +163,7 @@ def run_many(seeds=DEFAULT_SEEDS):
     rows=[_seed_run(s) for s in seeds]
     return {"protocol":{"seeds":list(seeds),"independent_seed_count":len(seeds),"episodes_per_route":2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES,
       "event_symbols_per_route":2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES*TRAIN_LENGTH,
-      "direct_supervision":"paired intermediate/final labels; input-event budget matched, output-label volume is 2x the compositional route","bootstrap_unit":"independent seed",
+      "direct_supervision":"two direct arms: input-event-matched (512 episodes) and output-label-matched (256 episodes); both intermediate and final labels observed per direct event","output_label_matched_direct_episodes":(2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES)//2,"output_label_matched_direct_output_labels_match_compositional":True,"bootstrap_unit":"independent seed",
       "bootstrap_replicates":BOOTSTRAP_REPLICATES},"summary":summarize(rows),"per_seed":rows}
 
 if __name__=="__main__":
