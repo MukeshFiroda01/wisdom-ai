@@ -105,6 +105,7 @@ def run_calibration(
         }
         candidate_count = 0
         diagnostic_available_any = 0
+        any_bandwidth_false_accepts = 0
         for task_index in range(tasks_per_family):
             task_seed = seed + family_index * 1_000_003 + task_index
             rng = np.random.default_rng(task_seed)
@@ -118,6 +119,7 @@ def run_calibration(
                 continue
             candidate_count += 1
             any_available = False
+            any_accepted = False
             for bandwidth in bandwidths:
                 result = diagnose_boundary_jump(
                     x_validation,
@@ -132,7 +134,9 @@ def run_calibration(
                     any_available = True
                     counts[bandwidth]["available"] += 1
                     counts[bandwidth]["accepted"] += int(result["accepted"])
+                    any_accepted = any_accepted or bool(result["accepted"])
             diagnostic_available_any += int(any_available)
+            any_bandwidth_false_accepts += int(any_accepted)
 
         per_bandwidth = {}
         for bandwidth, values in counts.items():
@@ -156,6 +160,9 @@ def run_calibration(
             "candidate_discovery_count": candidate_count,
             "candidate_discovery_rate": candidate_count / tasks_per_family,
             "diagnostic_available_any_bandwidth": diagnostic_available_any,
+            "any_bandwidth_false_accepts": any_bandwidth_false_accepts,
+            "any_bandwidth_false_acceptance_rate_all_tasks": any_bandwidth_false_accepts / tasks_per_family,
+            "any_bandwidth_false_acceptance_wilson_95": _wilson(any_bandwidth_false_accepts, tasks_per_family),
             "per_bandwidth": per_bandwidth,
             "predeclared_null": True,
             "interpretation": "Any accepted boundary jump is a false positive for this no-hard-mean-switch generator.",
