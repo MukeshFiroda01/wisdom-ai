@@ -150,3 +150,13 @@ def test_manifest_rejects_non_numeric_or_non_finite_thresholds(tmp_path, thresho
     errors = validate_manifest(manifest_path)
 
     assert any("finite numeric value" in error for error in errors)
+
+
+def test_manifest_rejects_boolean_schema_version(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["schema_version"] = True
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("schema_version must equal 1" in error for error in errors)
