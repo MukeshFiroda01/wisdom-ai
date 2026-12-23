@@ -94,6 +94,9 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
     return {"seed":seed,"configuration":{"components_per_side":components_per_side,"composed_tasks":components_per_side**2,
       "component_episodes_each":component_episodes,"direct_episodes_each_composed_task":direct_per_pair,
       "training_episodes_total_per_route":total,"training_event_symbols_total_per_route":total*train_length,
+      "compositional_output_label_symbols_total":total*train_length,
+      "direct_output_label_symbols_total":2*total*train_length,
+      "direct_to_compositional_output_label_ratio":2.0,
       "direct_label_encoding":"2*intermediate_output + final_output; both supervision channels available on each direct episode",
       "intermediate_supervision":"matched: component route receives first and second component labels; direct route receives paired intermediate/final labels",
       "heldout_sequences_total":heldout_total},"methods":results}
@@ -133,7 +136,7 @@ def run_many(seeds=DEFAULT_SEEDS):
     rows=[_seed_run(s) for s in seeds]
     return {"protocol":{"seeds":list(seeds),"independent_seed_count":len(seeds),"episodes_per_route":2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES,
       "event_symbols_per_route":2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES*TRAIN_LENGTH,
-      "direct_supervision":"paired intermediate/final output labels on each direct episode","bootstrap_unit":"independent seed",
+      "direct_supervision":"paired intermediate/final labels; input-event budget matched, output-label volume is 2x the compositional route","bootstrap_unit":"independent seed",
       "bootstrap_replicates":BOOTSTRAP_REPLICATES},"summary":summarize(rows),"per_seed":rows}
 
 if __name__=="__main__":
