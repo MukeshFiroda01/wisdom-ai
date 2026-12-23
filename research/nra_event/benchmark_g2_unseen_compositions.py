@@ -21,7 +21,7 @@ from research.nra_event.program_library_synthesis import synthesize_with_library
 OP_NAMES = tuple(OPERATORS)
 MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)[:34]
 def _training_tails(motif_index: int):
-    start = (motif_index * 3) % len(OP_NAMES)
+    start = motif_index % len(OP_NAMES)
     return tuple(OP_NAMES[(start + offset) % len(OP_NAMES)] for offset in range(3))
 
 
