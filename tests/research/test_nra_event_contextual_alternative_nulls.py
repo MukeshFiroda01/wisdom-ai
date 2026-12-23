@@ -13,3 +13,22 @@ def test_alternative_null_audit_accounts_for_every_task_and_keeps_primary_holdou
         assert family["candidate_proposed"] + family["discovery_abstained"] == 4
         assert family["independent_verifier_accepts"] <= family["p_values_tested"]
         assert family["invalid_train_reuse_accepts"] <= family["invalid_train_reuse_tested"]
+
+
+def test_family_filter_runs_one_predeclared_family_without_changing_protocol():
+    result = run(tasks_per_family=2, seeds=(20261231,), train_size=120,
+                 validation_size=200, families=("heteroskedastic_independent",))
+    assert result["protocol"]["families"] == ["heteroskedastic_independent"]
+    assert len(result["results"]) == 1
+    assert result["results"][0]["family"] == "heteroskedastic_independent"
+    assert result["results"][0]["tasks_requested"] == 2
+
+
+def test_family_filter_rejects_unknown_or_duplicate_families():
+    import pytest
+    with pytest.raises(ValueError, match="families"):
+        run(tasks_per_family=1, seeds=(1,), train_size=60, validation_size=40,
+            families=("not_a_family",))
+    with pytest.raises(ValueError, match="families"):
+        run(tasks_per_family=1, seeds=(1,), train_size=60, validation_size=40,
+            families=("true_switch", "true_switch"))

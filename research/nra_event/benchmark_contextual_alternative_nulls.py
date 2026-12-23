@@ -82,13 +82,16 @@ def run(
     validation_size: int = 2000,
     noise: float = 0.04,
     alpha: float = 0.05,
+    families: tuple[str, ...] = FAMILIES,
 ):
     if tasks_per_family < 1 or not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("positive task count and unique seeds required")
     if train_size < 60 or validation_size < 40 or noise <= 0 or not 0 < alpha < 1:
         raise ValueError("invalid sample sizes, noise, or alpha")
+    if not families or len(set(families)) != len(families) or any(name not in FAMILIES for name in families):
+        raise ValueError("families must be a non-empty unique subset of the predeclared families")
     results = []
-    for family in FAMILIES:
+    for family in families:
         proposed = abstained = tested = unavailable = accepted = 0
         train_reuse_tested = train_reuse_accepted = 0
         reasons = {}
@@ -168,7 +171,7 @@ def run(
         })
     return {
         "protocol": {
-            "seeds": list(seeds), "tasks_per_family_per_seed": tasks_per_family,
+            "seeds": list(seeds), "families": list(families), "tasks_per_family_per_seed": tasks_per_family,
             "train_size": train_size, "validation_size": validation_size,
             "alpha_predeclared": alpha, "noise_scale": noise,
             "max_features": 2, "minimum_improvement_bic": 6.0,
@@ -197,6 +200,8 @@ if __name__ == "__main__":
     parser.add_argument("--validation-size", type=int, default=2000)
     parser.add_argument("--noise", type=float, default=0.04)
     parser.add_argument("--alpha", type=float, default=0.05)
+    parser.add_argument("--families", nargs="+", choices=FAMILIES, default=list(FAMILIES))
     args = parser.parse_args()
     print(json.dumps(run(args.tasks_per_family, tuple(args.seeds), args.train_size,
-                         args.validation_size, args.noise, args.alpha), indent=2))
+                         args.validation_size, args.noise, args.alpha,
+                         tuple(args.families)), indent=2))
