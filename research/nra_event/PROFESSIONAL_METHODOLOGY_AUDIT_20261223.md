@@ -284,3 +284,24 @@ A direct source inspection of `research/nra_event/benchmark_active_version_space
 - The per-policy wall/CPU timer starts immediately before `synthesize_by_version_space_queries` and stops after held-out program evaluation. Task construction, input generation, oracle demonstration generation, and any external oracle/network service are outside the timed interval. This is a synthesis-plus-held-out-evaluation interval, not the full discovery-to-reuse lifecycle.
 
 Accordingly, retain the existing timings under their measured scope, but do not call them full lifecycle cost. A confirmatory G5 rerun should randomize/counterbalance policy order, define the lifecycle boundary before timing, and separately report synthesis-only, held-out evaluation, setup/data/oracle costs, and end-to-end totals. The frozen G5 threshold remains unchanged.
+
+
+## G3, G4, G6 and G7 additional source-level checks (2026-12-23)
+
+### G3 — semantic identity is still observational
+
+The bounded composition result is valid only for the declared nine-operator grammar and test protocol. A finite signature on a finite probe set establishes equality only on those probes. It cannot establish extensional equivalence over the full input domain unless the operator semantics and domain permit exhaustive evaluation or a sound decision procedure. Future reports must distinguish (a) equality on training examples, (b) equality on held-out probes, and (c) proven semantic equivalence. Do not describe (a) or (b) as a proof of (c). The existing bounded G3 pass is not upgraded by this audit.
+
+### G4 — the first composition comparison was supervision-confounded
+
+The source for `benchmark_stateful_composition.py` explicitly says the compositional route receives intermediate-symbol supervision for each component while the direct route receives only end-to-end traces. The script reports episode counts and timing but correctly warns that these supervision budgets are not information-equivalent. Therefore, its original accuracy comparison cannot support an unqualified compositional-learning advantage. The later equal-supervision FSM control is the appropriate corrective evidence for that task family; it remains synthetic and does not establish one unchanged mechanism across three independent domains. Keep G4 open.
+
+### G6 — strict disjointness is necessary but not sufficient
+
+For binary inputs of length 8, the entire sequence space contains only 256 distinct sequences. The existing 64-train/100-test protocol can be disjoint, but it samples from a small finite universe and cannot support broad claims about long-horizon generalization. The additional horizon-12 and horizon-16 runs expand the sequence spaces to 4,096 and 65,536 respectively. They are useful stress tests, not automatic evidence of distribution-shift robustness: report state count, alphabet size, sequence length, exact overlap, task/seed unit, and performance by each condition. A zero-overlap assertion verifies split integrity, not robustness by itself.
+
+### G7 — reproducibility manifest is a guardrail, not reproduction
+
+The manifest validator can reject malformed provenance and artifact records, but passing it proves only that a submitted manifest satisfies its schema and integrity checks. It does not verify that the scientific result is correct, that the environment is truly clean-room, or that an independent group reproduced it. A qualifying G7 package still needs immutable source and data identifiers, executable commands, complete environment capture (including BLAS/thread settings and native dependencies), raw outputs and checksums, and an independent rerun with predeclared tolerances. No independent reproduction is claimed here.
+
+These are source-level methodological findings, not new benchmark results. Frozen thresholds and gate status are unchanged.
