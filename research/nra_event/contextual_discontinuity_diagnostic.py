@@ -70,6 +70,8 @@ def diagnose_boundary_jump(
     if (
         isinstance(alpha, bool) or not isinstance(alpha, Real)
         or not isfinite(float(alpha)) or not 0.0 < float(alpha) < 1.0
+        or isinstance(threshold, bool) or not isinstance(threshold, Real)
+        or not isfinite(float(threshold))
         or isinstance(bandwidth, bool) or not isinstance(bandwidth, Real)
         or not isfinite(float(bandwidth)) or float(bandwidth) <= 0.0
         or isinstance(minimum_region_samples, bool)
@@ -80,6 +82,7 @@ def diagnose_boundary_jump(
     ):
         raise ValueError("alpha and bandwidth must be finite real numbers; gate_feature and minimum_region_samples must be integers; alpha must be in (0,1), bandwidth >0, and minimum_region_samples >=4")
     alpha = float(alpha)
+    threshold = float(threshold)
     bandwidth = float(bandwidth)
     try:
         x_array = np.asarray(x_validation, dtype=float)
