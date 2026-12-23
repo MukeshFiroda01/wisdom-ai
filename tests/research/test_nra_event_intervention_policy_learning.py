@@ -33,7 +33,7 @@ def test_randomized_fit_improves_dispatch_policy_regret():
 
 def test_policy_regret_is_nonnegative_for_oracle_policy():
     x = np.linspace(0, 2, 1000)
-    # True expected cost curves cross at x=1.25.
+    # True expected cost curves cross at x=5/3.
     model_a = np.array([1.0, 1.4])
     model_b = np.array([2.0, 0.6])
     regret, accuracy = _policy_regret(model_a, model_b, x)
