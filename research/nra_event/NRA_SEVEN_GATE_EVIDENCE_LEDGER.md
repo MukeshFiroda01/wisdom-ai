@@ -854,3 +854,16 @@ One-seed, 100-task, depth-2 known nine-operator DSL result:
 - Active examined 90 programs/task vs fixed 90; measured candidate+heldout evaluations 38,419 vs 39,209.
 
 This is a one-seed exploratory artifact from the earlier, non-counterbalanced run and is not a confirmatory estimate. It reinforces that fewer oracle queries do not establish lower total computational cost. The ten-seed counterbalanced study remains the stronger G5 evidence and misses the frozen ≥10% end-to-end saving / >5% lower confidence-bound requirement. G5 remains failed.
+
+
+## 2026-12-23 G2 PSB2 adapter source audit — edge/random duplicate leakage
+
+A source-and-test audit of the project-defined PSB2 adapter found that its original split placed all edge examples in training but sampled the random pool independently. If the same example appears in both source files, that exact example could enter both training and test. Existing tests used disjoint synthetic IDs and did not exercise this cross-file duplicate case.
+
+Corrective code committed on PR #55:
+- Canonicalized JSON objects (sorted keys, compact separators) to compare exact structured examples.
+- Excluded random-pool rows that duplicate mandatory edge training examples before reservoir sampling.
+- Added an explicit `edge_random_overlap_excluded_count` to the split result.
+- Added a regression test where an identical edge example is deliberately repeated in the random source file.
+
+The random reservoir remains sampled without replacement, so selected random training and test rows do not overlap by row identity. This patch does not yet prove that the real PSB2 source files are duplicate-free within the random pool, does not resolve the dataset's explicit-license blocker, and has not yet been confirmed by a completed CI run. Do not claim PSB2 benchmark evidence or G2 passage from this adapter change. The adapter remains a split-integrity implementation pending validation against authorized, checksum-pinned data.
