@@ -545,3 +545,62 @@ Further inspection of `.github/workflows/nra-g1-alternative-null-audit.yml` foun
 - G5 memory profile: corrected branch filter and job guard committed; two new profile runs queued.
 
 No gate status changes follow from these queue updates.
+
+
+### G4 equal-supervision control — 30-seed artifact inspected
+
+Draft PR #50: https://github.com/MukeshFiroda01/wisdom-ai/pull/50  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51325391452  
+Artifact ID: `17662747751` (`g4-equal-supervision-control`; downloaded and inspected).
+
+Protocol: 30 independent seeds; 512 training episodes and 4,096 event-symbol positions per route/seed; 1,600 held-out sequences per seed; direct learner receives paired intermediate/final output labels encoded as `2*intermediate+final`; 10,000 seed-bootstrap replicates. Results:
+
+| Method | Exact held-out sequence rate (95% seed-bootstrap CI) | Exact composed-task rate (95% CI) |
+|---|---:|---:|
+| Compositional reuse | 100.00% (100.00–100.00) | 100.00% (100.00–100.00) |
+| Direct RPNI, equal supervision | 96.25% (94.75–97.53) | 85.00% (80.21–89.38) |
+| Direct EDSM, equal supervision | 98.04% (96.93–98.88) | 90.42% (86.88–93.54) |
+
+A paired seed-bootstrap comparison derived from the per-seed artifact rows (10,000 replicates, seed 20281230) gives compositional-minus-direct sequence-rate deltas of +3.75 pp (95% CI +2.48 to +5.20) versus RPNI and +1.96 pp (+1.11 to +3.10) versus EDSM. Exact-task-rate deltas are +15.00 pp (+10.63 to +19.79) and +9.58 pp (+6.67 to +12.92), respectively. Compositional reuse won on 25/30 seeds versus RPNI and 24/30 versus EDSM, with no direct-learner wins in either comparison.
+
+This is materially stronger evidence that component reuse can help even when direct learners receive both supervision channels. It remains one synthetic deterministic binary Mealy domain; the direct learner uses a four-valued joint label while the component route learns two binary component labels, so representation/inductive-bias differences remain. It cannot satisfy the frozen three-independent-domain G4 floor. A follow-up code commit adds paired comparisons directly to the benchmark output and tests: `040cd1e87805b19d26bb626eede145c0ced794f1` and `b3be097d2b5dc3b7bc1d697b76b4255576acfc7a`; fresh CI and artifact are pending. G4 remains open.
+
+### G6 fixed-budget repetition/diversity sweep — 30-seed artifact inspected
+
+Draft PR #49: https://github.com/MukeshFiroda01/wisdom-ai/pull/49  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51330847784  
+Artifact ID: `17662677126` (`nra-g6-repetition-diversity-sweep`; downloaded and inspected).
+
+Protocol: 30 seeds × 20 four-state deterministic binary Mealy tasks/seed; 16 raw oracle episodes × 8 symbols = 128 raw event-symbol positions per condition; 100 held-out sequences/task; output noise 0%, 1%, 5%, 10%; repetition factors 1, 2, 4, 8; prefix-tree, state-merging and EDSM learners; 10,000 seed-bootstrap replicates. All conditions retain the same raw observation budget, but the number of unique input sequences falls from 16 to 8, 4 and 2 as repetition increases. Majority-denoised learners receive 16/factor compressed traces.
+
+EDSM majority-denoised exact held-out rates by repetition factor were:
+
+| Noise | 1× (16 unique) | 2× (8 unique) | 4× (4 unique) | 8× (2 unique) |
+|---|---:|---:|---:|---:|
+| 0% | 98.21% | 82.10% | 60.87% | 40.80% |
+| 1% | 47.37% | 51.69% | 60.25% | 40.80% |
+| 5% | 2.64% | 12.68% | 50.52% | 40.80% |
+| 10% | 0.00% | 1.50% | 32.44% | 38.66% |
+
+For factor 4, EDSM's clean-advantage retention against the same-design prefix-tree baseline was 98.98% at 1% noise (95% CI 98.05–99.75), 82.57% at 5% (80.08–85.02), and 52.68% at 10% (47.98–57.44). Thus a fourfold repetition design narrowly clears the 80% retention floor at 5% corruption in this exploratory setting, but fails it at 10%; factor 1 and 2 perform much worse at 5–10%. The acquisition-diversity trade-off is substantial: clean EDSM exactness falls from 98.21% with 16 unique sequences to 60.87% with four. This supports targeted denoising under moderate noise, not a general robustness claim. It is an exploratory sweep, not a replacement for the frozen primary G6 audit; G6 remains failed.
+
+The corrected PR #49 commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d` has a successful full pytest run and successful regression plus multi-seed sweep jobs. The broader primitive-test workflow was still in progress at the latest check.
+
+### G5 version-space peak-memory profile — 30-seed artifact inspected
+
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51331819439  
+Artifact ID: `17662809137` (`nra-g5-version-space-peak-memory-30-seed`; downloaded and inspected).
+
+Protocol: 30 seeds × 100 tasks/seed; active, fixed, behavior-uniform and MDL-behavior policies. Active versus fixed exact held-out task rate remained identical (delta 0.00). Active policy mean end-to-end wall-time saving was 1.06% (paired seed-bootstrap 95% CI 0.80–1.35%); CPU saving was 1.04% (0.77–1.33%); oracle-query saving was 14.61% (12.61–16.68%). Mean peak Python heap was 31,192 bytes/task active (95% CI 30,194–32,165) versus 31,096 fixed (30,133–32,017), effectively no mean heap reduction. Maximum observed task peak was 207,392 bytes active versus 280,016 fixed. Important scope limitation: `tracemalloc` measures incremental Python heap and excludes native NumPy allocations and OS RSS. This does not approach G5's 10% end-to-end saving floor and does not establish a memory advantage; G5 remains failed.
+
+### Updated CI execution snapshot — 2026-12-23 13:00 UTC
+
+- G1 retry run `51317284896`: all 10 missing-shard retry jobs completed successfully; `aggregate-complete-210` remains queued. The aggregate is not yet available.
+- G1 heavy-tail verifier run `51325525076`: 12/30 shard jobs succeeded, 3 are in progress, 15 queued; no complete aggregate.
+- G1 alternative-null push run `51331888173`: queued after the workflow guard correction; the latest pull-request run skipped workload/shard/aggregation stages by design.
+- G1 paired-global diagnostic job `158546105153` was cancelled; a rerun request was accepted, but no rerun result/artifact yet.
+- G4 equal-supervision first 30-seed artifact inspected as above. A follow-up commit adds paired seed-bootstrap deltas to the benchmark; fresh PR checks `51337608170`, `51337608270`, and `51337608304` are queued.
+- G6 repetition/diversity 30-seed audit completed successfully; full pytest passed on corrected commit; primitive-test workflow still in progress.
+- G5 memory-profile run `51331819439` completed successfully and artifact inspected; another run `51331830961` had its heap-profile job skipped, so only the successful artifact is used.
+
+These results and CI transitions do not change the frozen gate thresholds or official statuses. No PRs were merged.
