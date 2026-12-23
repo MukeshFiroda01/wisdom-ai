@@ -599,3 +599,19 @@ This artifact is a single-seed, 100-task, depth-two bounded-known-DSL run (two d
 The shared task setup was 0.43958 ms/task and equally amortized across policies. The reported timing still excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance. The artifact itself warns that finite probe signatures establish only observational equivalence on those probes and that the target programs are synthetic compositions in a known DSL.
 
 **Decision:** this is a preliminary one-seed result, not a multi-seed estimate and not a G5 pass. It shows a query-count reduction without a wall/CPU cost reduction in the measured local execution. The point estimate is opposite to the required ≥10% end-to-end saving; no 95% CI can be inferred from this single seed. Keep G5 failed. The longer multi-depth benchmark and redundant-grammar controls in the same workflow were still running when this artifact was inspected; do not treat this partial artifact as the final PR #59 benchmark report.
+
+
+### G6 supplemental stress evidence — randomly prefix-truncated training episodes (2026-12-23)
+
+The same PR #59-branch research workflow run [51369595819](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595819) uploaded artifact `stateful-truncation` (artifact ID `17680408612`; ZIP SHA-256 `504021fa53236780800945605d534e0ebdbf875b7e8539f0b7b374f804e1c9f3`; extracted JSON SHA-256 `f4d577b1233e59445e60b3e44a3ac1b0c4126827e7834ecc7c77613bff120abb`). It contains 2,592 task-level records and aggregates three seeds (20261228–20261230), 12 tasks/state size/seed, nominal state sizes 4 and 8, budgets 16/32/64, and maximum observed training-prefix lengths 2/4/6/8. Training uses 64 episodes of length 8 with random prefix truncation; held-out inputs are full length 8 with 100 sequences/task. The generator is synthetic deterministic random Mealy machines; labels are not noisy and there are no internal missing events.
+
+For EDSM, median exact-machine recovery (median across seed-level task medians; MAD shown) illustrates the effect of training-prefix length:
+
+| Nominal states | Budget | Prefix cap 2 | Prefix cap 4 | Prefix cap 6 | Prefix cap 8 |
+|---:|---:|---:|---:|---:|---:|
+| 4 | 64 | 22% (MAD 10 pp) | 96.5% (MAD 3.5 pp) | 100% (MAD 0) | 100% (MAD 0) |
+| 8 | 64 | 7% (MAD 1 pp) | 32% (MAD 1.5 pp) | 72.5% (MAD 6.5 pp) | 95% (MAD 3.5 pp) |
+
+At budget 16, the 8-state exact rate rises from 3% at prefix cap 2 to 51% at cap 8; the 4-state rate rises from 18.5% to 100%. Thus, longer training episodes substantially improve exact recovery, while short-prefix truncation is a severe stressor even with 64 episodes. These are descriptive medians/MADs across only three seed clusters, not confidence intervals.
+
+**Decision:** retain this as supplemental G6 stress evidence only. It does not report the frozen clean-condition advantage-retention calculation against a matched baseline, and it is not the strict-disjoint sequence sweep. It cannot pass G6 or replace the required ≥80% retention test. The PR #59 workflow was still running when this artifact was inspected; treat the artifact as an available partial result, not final workflow completion.
