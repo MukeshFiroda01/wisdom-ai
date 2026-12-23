@@ -109,7 +109,31 @@ def run_many(
             "per_seed": values.tolist(),
         }
 
+    memory_summary = {}
+    if measure_memory:
+        for policy in ("active", "fixed", "behavior_uniform", "mdl_behavior"):
+            values = np.asarray([
+                result["policies"][policy]["mean_peak_python_heap_bytes_per_task"]
+                for result in results
+            ], dtype=float)
+            memory_draws = rng.integers(
+                0, len(values), size=(bootstrap_replicates, len(values))
+            )
+            memory_means = values[memory_draws].mean(axis=1)
+            memory_summary[policy] = {
+                "mean_peak_python_heap_bytes_per_task": float(values.mean()),
+                "seed_bootstrap_95_ci": [
+                    float(np.quantile(memory_means, 0.025)),
+                    float(np.quantile(memory_means, 0.975)),
+                ],
+                "max_peak_python_heap_bytes": max(
+                    result["policies"][policy]["max_peak_python_heap_bytes"]
+                    for result in results
+                ),
+            }
+
     return {
+        "memory_summary": memory_summary if measure_memory else None,
         "seeds": seeds,
         "n_independent_seeds": len(seeds),
         "tasks_per_seed": tasks,
