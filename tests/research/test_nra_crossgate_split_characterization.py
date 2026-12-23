@@ -148,7 +148,7 @@ def test_g6_benchmark_strict_mode_reports_zero_sequence_overlap():
     )
 
     assert result["configuration"]["sequence_split_protocol"] == "strict_unique_disjoint"
-    assert result["configuration"]["train_test_sequence_overlap_count_by_task"] == "zero by construction"
+    assert result["configuration"]["train_test_sequence_overlap_reporting"] == "zero by construction"
     assert all(row["train_test_sequence_overlap_count"] == 0 for row in result["results"])
 
 
