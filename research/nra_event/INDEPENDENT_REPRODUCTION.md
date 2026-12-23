@@ -626,7 +626,7 @@ Added `research/nra_event/INDEPENDENT_REPRODUCTION_GUIDE.md` to the G7 branch, w
 
 - G1 retry/aggregation rerun `51338481255`: regression queued; the corrected 10-shard rerun and zero-denominator-safe aggregate have not completed.
 - G1 alternative-null full-matrix run `51331888173`: workload profile and regression succeeded; 210 family/seed matrix jobs were queued. A newer branch update has queued another run `51338472073`.
-- G1 heavy-tail verifier run `51325525076`: 15/30 shard jobs completed successfully, 4 in progress, 11 queued; no complete aggregate. The paired-global pilot rerun was accepted and is in progress.
+- G1 heavy-tail verifier run `51325525076`: 12/30 shard jobs completed successfully, 4 in progress, 14 queued; no complete aggregate. The paired-global pilot rerun was accepted and is in progress.
 - G4 equal-supervision PR #50: corrected test/paired-CI commit `2e1b0a532cfb4080ce8440354655efcfae53fa5f` has fresh PR checks queued/pending. The earlier failure was the test field-name mismatch described above.
 - G6 repetition/diversity PR #49: 30-seed audit and full pytest passed on `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`; primitive-wide test workflow remains in progress.
 - G5 memory profile artifact `17662809137` inspected; it confirms only ~1.06% mean end-to-end wall saving (95% CI 0.80–1.35%) and no mean Python-heap reduction. G5 remains failed.
