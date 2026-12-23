@@ -208,3 +208,94 @@ A 30-seed, 20-task-per-seed stress audit tests deterministic Mealy learners at 0
 ### G2 expanded-seed run
 
 The G2 workflow seed list has been expanded from 10 to 30 independent seeds while retaining the same 204 held-out programs, 102 training programs, six demonstrations, eight held-out examples, and 95% acceptance floor. The expanded run has not yet completed. Do not replace the 10-seed artifact with an assumed 30-seed result.
+
+
+## Evidence refresh — 2026-12-23 (verified artifacts)
+
+### G1 exact mechanism recovery — 29/30 seed shards complete
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51218372727  
+Draft audit: https://github.com/MukeshFiroda01/wisdom-ai/pull/29  
+Tolerance-validator correction: https://github.com/MukeshFiroda01/wisdom-ai/pull/35
+
+The 29 completed seed artifacts cover 580 requested true-switch tasks. Preliminary pooled full-mechanism recovery is 503/580 = 86.72%; the seed-cluster bootstrap 95% interval over these 29 completed seeds is 85.17%–88.28%. All 503 proposed candidates matched every measured mechanism component; 77 tasks abstained (57 global-fit failures and 20 ambiguous-threshold cases). The final seed shard is still running, so this is not the final 30-seed aggregate.
+
+The strict aggregator initially had a protocol mismatch: it expected coefficient tolerance 0.10 while the shard benchmark declared 0.15. PR #35 corrects the validator and adds a cross-check against the benchmark constant. Until that correction passes CI and the final shard completes, do not cite an official aggregate. The broader G1 gate remains failed: the separate 30-seed null audit found 4.11% combined null false acceptance, above the 1% floor, and 91.83% full-mechanism recovery in its earlier heavy-tail protocol.
+
+### G2 expanded 30-seed unseen-composition audit — complete
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51224811443  
+Draft PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/30  
+Artifact SHA-256: `17f376a4489b465feac7087fc0b46db268a6a1392e117b3515df0046401bc309`
+
+Protocol: 30 independent seeds; 204 distinct held-out depth-three programs per seed (6,120 task-seed evaluations); 102 training programs per seed; six training demonstrations and eight held-out I/O examples; supplied nine-operator DSL. Conventional breadth-first synthesis searches to depth three; the shared-library method learns motifs from demonstrations and searches to depth two.
+
+| Method | Mean exact held-out rate | Seed-bootstrap 95% CI |
+|---|---:|---:|
+| Conventional BFS | 98.06% | 97.70%–98.40% |
+| Shared learned library | 86.68% | 86.24%–87.08% |
+
+The paired seed-bootstrap interval for shared-library minus BFS is −11.80 to −10.96 percentage points. Zero of 30 seeds reached the 95% library acceptance floor. This is a clear G2 failure for the current shared-library method, despite the conventional BFS baseline exceeding 95%.
+
+A separate ten-seed demonstration-count sensitivity compared 6, 12 and 24 examples per training task. Library exact rates were 86.76%, 86.47% and 86.76%; exact recovery of the generating two-operator motif bodies was 30.88%, 32.35% and 32.35%. More examples did not materially repair the library. A follow-up audit now measures whether the true program/motif is present in the exact-fit candidate set and whether the selection procedure chooses it; that diagnostic is still running. Do not interpret exact direct-motif recall as a complete measure of hierarchical macro equivalence.
+
+### G4 third task-domain dispatch-policy audit — complete, scope-limited
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51225067950  
+Draft PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/31  
+Artifact SHA-256: `42d6aa5f838d2b1d890b86bcc569ededd77fb3867ab042d4b0f29217c5020d86`
+
+This synthetic task family assigns jobs to one of two service systems. Historical assignment depends on latent job difficulty, while intervention assignment is randomized. The learner sees job size and assigned-server cost, not latent difficulty; it estimates per-server expected cost curves and chooses a dispatch policy. The primary metric is held-out expected policy regret against a same-size observational-only baseline.
+
+| Randomized intervention assignments per seed | Mean regret reduction | Seed-bootstrap 95% CI | Seeds improved |
+|---:|---:|---:|---:|
+| 250 | 92.12% | 86.75%–96.58% | 30/30 |
+| 1,000 | 98.58% | 97.93%–99.14% | 30/30 |
+| 4,000 | 99.58% | 99.39%–99.74% | 30/30 |
+
+This is a positive third application-domain result, but it remains synthetic and uses per-arm linear least squares, as do the other intervention studies. It should not be treated as proof of a third independent learning mechanism or broad NRA transfer. G4 remains open pending an explicit independence review and stronger evidence that the same discovered structure transfers across genuinely distinct domains.
+
+### G5 peak Python heap and end-to-end cost — complete
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51219382108  
+Draft PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/32  
+Artifact SHA-256: `2fb5afed0c9400896bd51d0b8387381013acb79d4d6c9f67dcfce23a66e0aa9e`
+
+The 30-seed, 3,000-task paired active-versus-fixed audit reports:
+- End-to-end wall-time saving: 1.00%; seed-bootstrap 95% CI 0.72%–1.30%.
+- CPU-time saving: 0.99%; CI 0.71%–1.29%.
+- Oracle-query saving: 14.61%; CI 12.61%–16.68%.
+- Program-evaluation saving: 1.51%; CI 1.19%–1.87%.
+- Held-out exact-task-rate difference: 0.00 percentage points.
+
+The optional Python heap profile measured 31,192 bytes mean peak per task for active versus 31,096 bytes for fixed. The paired relative heap difference was approximately −0.31% (active slightly higher), with a seed-bootstrap 95% interval of −0.89% to +0.33%. `tracemalloc` excludes native NumPy allocations and OS-level RSS. The timing improvement remains far below the frozen 10% point-estimate and 5% lower-confidence-bound requirements. **G5 fails.**
+
+### G6 corrupted-demonstration robustness — complete; fails the retention floor
+
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51225145802  
+Draft PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/33  
+Artifact SHA-256: `984fa819960f238c9cd1d349c1f15598b2f4bba4ade1d3478e9a7ec62490e383`
+
+Protocol: 30 seeds, 20 four-state binary-output Mealy tasks per seed, 16 training episodes of length eight, 100 held-out sequences per task, and independent Bernoulli output-symbol corruption at 0%, 1%, 5% and 10%.
+
+| Learner | Clean exact rate | 1% corruption | 5% corruption | 10% corruption |
+|---|---:|---:|---:|---:|
+| Prefix tree | 5.90% | 2.88% | 0.19% | 0.00% |
+| State merging | 95.81% | 44.73% | 2.37% | 0.00% |
+| EDSM Mealy | 98.37% | 45.74% | 2.50% | 0.00% |
+
+EDSM retained only 46.32% of its clean advantage over the prefix-tree baseline at 1% corruption, 2.49% at 5%, and 0% at 10%. State merging retained 46.44%, 2.44%, and 0%, respectively. The frozen requirement is at least 80% retention under stress. **G6 fails.** The prefix-tree comparator is a weak baseline; retention is reported because it is the predeclared metric, not because that baseline is a strong modern learner.
+
+The G6 artifact, like the initial G4 artifact, had a literal backslash-n appended after the JSON document. Draft PR #38 and PR #37 correct only the artifact terminators; they do not change experiment results.
+
+### Gate status after these runs
+
+- G1: failed; exact-recovery audit still finishing its final seed and aggregate validation.
+- G2: failed; shared-library generalization is materially below BFS.
+- G3: passed only within its bounded nine-operator, depth-2–5 test scope.
+- G4: promising three synthetic task domains, but independent-domain status remains unresolved.
+- G5: failed; approximately 1% end-to-end wall-time reduction.
+- G6: failed; advantage retention falls below 80% under even 1% corruption.
+- G7: no independent external reproduction yet.
+
+A passing CI workflow means the experiment executed and its tests passed. It does not change these scientific gate assessments.
