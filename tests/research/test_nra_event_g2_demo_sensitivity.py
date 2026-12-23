@@ -35,7 +35,7 @@ def test_identifiability_summary_separates_candidate_presence_from_selection():
         {"training_identifiability": {"training_tasks": 10, "exact_true_program_present_in_candidate_set": 6, "true_motif_prefix_present_in_candidate_set": 8, "true_motif_prefix_selected": 4, "exact_true_program_selected": 3, "mean_exact_fit_candidates_per_training_task": 14.0}},
     ]
     from research.nra_event.benchmark_g2_demo_sensitivity import summarize_training_identifiability
-    result = summarize_training_identifiability(rows)
+    result = summarize_training_identifiability([row["training_identifiability"] for row in rows])
     assert result["mean_exact_true_program_candidate_rate"] == 0.7
     assert result["mean_true_motif_candidate_rate"] == 0.85
     assert result["mean_true_motif_selection_rate"] == 0.5
