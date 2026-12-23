@@ -64,16 +64,20 @@ def select_shard_artifacts(original: Iterable[dict], retry: Iterable[dict]) -> l
         name = artifact.get("name", "")
         canonical = canonical_name(name)
         if canonical in expected and canonical not in missing and name.startswith(ORIGINAL_PREFIX):
-            if canonical in selected:
-                raise ValueError(f"duplicate original artifact: {canonical}")
-            selected[canonical] = artifact
+            current = selected.get(canonical)
+            if current is None or (
+                artifact.get("created_at", "") > current.get("created_at", "")
+            ):
+                selected[canonical] = artifact
     for artifact in retry:
         name = artifact.get("name", "")
         canonical = canonical_name(name)
         if canonical in expected and canonical in missing and name.startswith(RETRY_PREFIX):
-            if canonical in selected:
-                raise ValueError(f"duplicate retry artifact: {canonical}")
-            selected[canonical] = artifact
+            current = selected.get(canonical)
+            if current is None or (
+                artifact.get("created_at", "") > current.get("created_at", "")
+            ):
+                selected[canonical] = artifact
     absent = sorted(expected - set(selected))
     extra = sorted(set(selected) - expected)
     if absent or extra or len(selected) != 210:
