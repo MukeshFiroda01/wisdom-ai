@@ -14,6 +14,11 @@ def test_corruption_audit_reports_abstention_and_wrong_acceptance_separately():
     assert len(result["summary"]) == 6
     for row in result["summary"]:
         assert row["task_count"] == 9
+        if row["learner"] != "prefix_tree":
+            retention = row["advantage_retention"]
+            assert retention["comparison_baseline"] == "prefix_tree"
+            assert retention["gate_floor"] == 0.80
+            assert retention["positive_clean_advantage_seeds"] <= 3
         for metric in (
             "exact_rate_all_tasks",
             "proposal_rate",
