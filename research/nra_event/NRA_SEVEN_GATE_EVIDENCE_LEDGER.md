@@ -576,3 +576,7 @@ The active version-space benchmark is being updated to randomize policy executio
 The existing strict-disjoint sweep has been extended to horizons 12 and 16, in addition to the existing horizon-8 run. The longer binary sequence spaces contain 4,096 and 65,536 possible inputs, respectively. Each horizon emits a separate artifact. CI is pending; no new robustness result is claimed. Zero overlap is a split-integrity condition, not proof of robustness.
 
 **Overall status unchanged: 1/7 (G3 bounded known-DSL scope only).** No thresholds changed; no PR merged.
+
+
+### G6 source audit — state-tier aggregation correction (2026-12-23)
+A source-level review of the strict-disjoint multi-seed sweep found that its modular generator does not use the random-Mealy state-count parameter, yet the original aggregation repeated those modular control rows under every random-Mealy state tier. PR #55 now records modular controls once per seed with an unstratified state-tier label, while retaining separate state-tier rows only for random-Mealy tasks. A regression assertion checks that modular aggregate rows carry no random-Mealy state-tier label. This avoids duplicated, misleading control strata; it is a reporting/protocol correction, not new performance evidence. Fresh CI is pending and no G6 result or gate pass is claimed.
