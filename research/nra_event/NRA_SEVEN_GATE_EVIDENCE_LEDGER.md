@@ -686,3 +686,27 @@ The same completed research workflow uploaded artifact `bounded-loop-gcd-audit` 
 - PR #39's test workflow passed; its primitive workflow was queued after the latest ledger update.
 
 No gate status is upgraded by these artifacts. Official overall status remains 1/7, with G3 passed only within its bounded known-DSL scope.
+
+
+## 2026-12-23 continuation — strict-disjoint G6 artifacts, horizons 8/12/16
+
+Three strict-disjoint artifacts from workflow run [51371432782](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51371432782) were downloaded and parsed:
+- horizon 8, artifact ID `17681568117`, SHA-256 `49127ca95aac4294873e269fdb05286910f3ac63baf557f18da3af84a16c955c`;
+- horizon 12, artifact ID `17681208780`, SHA-256 `e61afa59fe15d1eec340249c52221c8dd4a8ba73ca05200e59ceb1b9049329a7`;
+- horizon 16, artifact ID `17680604788`, SHA-256 `9ccc4280685d48ad07d12a688c551b45b93f86604c28df829a81f265f5d72e65`.
+
+Each artifact contains three seeds (20261223–20261225), 20 tasks/family/seed, 4- and 8-state random Mealy-machine tiers, budgets 4/8/16/32/64, 100 held-out sequences/task, and strict unique train/test sequence disjointness. The binary input-sequence universe grows from 256 (horizon 8) to 4,096 (horizon 12) to 65,536 (horizon 16). Reported aggregate is median and MAD across per-seed task medians; do not pool tasks or interpret these as confidence intervals. Each artifact explicitly records zero exact train/test sequence overlap by construction.
+
+For the 8-state random-Mealy tier at budget 16, median exact-machine recovery:
+
+| Horizon | EDSM-Mealy | State-merging |
+|---:|---:|---:|
+| 8 | 96.0% (MAD 1.0 pp) | 80.5% (MAD 5.0 pp) |
+| 12 | 100% (MAD 0 pp) | 77.5% (MAD 9.0 pp) |
+| 16 | 100% (MAD 0 pp) | 69.5% (MAD 8.5 pp) |
+
+At budget 32, both EDSM and state-merging reached 100% median exact recovery in all three horizons for the 8-state tier. For the 4-state tier, EDSM and state-merging were 100% at budgets 16/32/64 across all three horizons. Prefix-tree exact-machine recovery was 0% at budgets 16/32/64 in the reported random-Mealy rows, although its defined-rate was also 0%; undefined/incomplete learner outcomes must not be conflated with wrong predictions.
+
+**Interpretation:** this is a meaningful strict-unseen-input generalisation result for EDSM and state-merging on these synthetic deterministic Mealy-machine tasks. It removes exact sequence overlap and expands the held-out input universe across three horizons. It does not demonstrate generalisation to unseen machine families, noisy observations, longer-than-training horizons, or external domains. It also does not test NRA's primitive-discovery/reuse mechanism directly: these are baseline learner comparisons. Three seeds and per-seed medians/MAD are descriptive, not high-powered inferential evidence.
+
+**G6 decision:** strict-disjoint input evaluation improves the validity of the stateful generalisation evidence but does not calculate the frozen clean-versus-stress ≥80% advantage-retention statistic. G6 remains NOT PASSED. The workflow's primitive-test job was still in progress when the artifacts were downloaded; these artifacts are complete outputs, but do not infer the overall job has completed successfully.
