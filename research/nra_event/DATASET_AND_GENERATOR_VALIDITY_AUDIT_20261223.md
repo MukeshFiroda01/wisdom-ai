@@ -298,3 +298,25 @@ This source check does not invalidate the separate 94/94 smooth-control result i
 PR #52 adds `tests/research/test_nra_event_g1_construct_validity.py` on a clean one-file branch. It checks (a) continuity of a smooth tanh function at the proposed threshold, (b) a nonzero jump for a hard step, and (c) that the current residual-mean verifier nevertheless accepts the smooth tanh control. The third test deliberately characterizes the known limitation; it is not a fix and must be replaced when a continuity-aware verifier is implemented.
 
 No new G1 benchmark result or gate pass is claimed by these source-level checks.
+
+
+## 10. Follow-up G6 train/test sequence overlap audit
+
+A closer inspection of `benchmark_stateful_sample_efficiency.py` found that its machine RNG and episode-input RNG are independent, but **training and held-out input sequences are not generated from disjoint pools**. The same `data_rng` is consumed first for training episodes and then for held-out sequences. Both are sampled with replacement.
+
+For the default binary alphabet and eight-symbol horizon, the input space has only (2^8=256) sequences. At a 32-episode training budget and 100 held-out sequences, repeated train/test sequences are expected. This means:
+- the current benchmark is an IID-with-replacement sequence evaluation, not a strict unseen-sequence evaluation;
+- a prefix-tree baseline can encounter exact sequence repeats in its test set, so the measured result mixes memorization/repeated-input coverage with generalization to unseen sequences;
+- independent RNG streams alone do not guarantee disjoint train/test examples.
+
+This is a split-definition issue, not proof that the labels are wrong or that the entire G6 result is unusable. Preserve the existing IID result under that label. Add a paired strict-disjoint evaluation and report both protocols separately. If requested train+test unique sequences exceed the finite input space, fail explicitly rather than silently reusing inputs.
+
+### Cross-gate source checks added
+
+A new characterization suite is being added in `tests/research/test_nra_crossgate_split_characterization.py`:
+- G2: confirms task examples are unique/disjoint and every motif/tail component remains represented in training while pairings are held out.
+- G5: confirms the generated unique pool is sliced into disjoint train/query/probe/held-out subsets.
+- G6: records that the current with-replacement protocol can produce exact train/test sequence overlap, and tests a separate strict-disjoint sampler.
+- A new `sequence_split.py` helper implements the strict-disjoint protocol without changing the original G6 benchmark.
+
+These are executable source/protocol checks, not new performance results. CI must pass before treating the new test suite as verified.
