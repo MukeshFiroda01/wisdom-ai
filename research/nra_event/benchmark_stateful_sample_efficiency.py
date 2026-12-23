@@ -303,11 +303,21 @@ def run(
                     and row.get("learner") == learner
                     and row.get("valid")
                 ]
+                task_overlap = {
+                    row["task"]: row["train_test_sequence_overlap_count"]
+                    for row in results
+                    if row.get("family") == family and row.get("budget") == budget
+                }
+                overlap_values = list(task_overlap.values())
                 summary.append({
                     "family": family,
                     "budget": budget,
                     "learner": learner,
                     "valid_tasks": len(rows),
+                    "tasks_with_train_test_sequence_overlap": sum(value > 0 for value in overlap_values),
+                    "mean_train_test_sequence_overlap_per_task": (
+                        sum(overlap_values) / len(overlap_values) if overlap_values else None
+                    ),
                     "median_exact_rate": median([r["exact_rate"] for r in rows]) if rows else None,
                     "median_defined_rate": median([r["defined_rate"] for r in rows]) if rows else None,
                     "median_event_accuracy_on_defined": median([r["event_accuracy_on_defined"] for r in rows]) if rows else None,
@@ -336,8 +346,9 @@ def run(
             "sequence_split_protocol": (
                 "strict_unique_disjoint" if disjoint_sequences else "iid_with_replacement"
             ),
-            "train_test_sequence_overlap_count_by_task": (
-                "zero by construction" if disjoint_sequences else "measured per learner row"
+            "train_test_sequence_overlap_reporting": (
+                "zero by construction" if disjoint_sequences
+                else "reported per task and summarized by family, budget, and learner"
             ),
             "finite_sequence_space_capacity": 2 ** train_length if test_length == train_length else None,
         },
