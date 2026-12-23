@@ -98,7 +98,6 @@ def test_external_dataset_requires_version_license_and_checksum(tmp_path):
     assert any("sha256" in error for error in errors)
 
 
-
 def test_manifest_rejects_absolute_artifact_path(tmp_path):
     manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
     manifest["artifacts"][0]["path"] = str((tmp_path.parent / "outside.json").resolve())
@@ -125,3 +124,29 @@ def test_manifest_rejects_symlink_artifact_escape(tmp_path):
     errors = validate_manifest(manifest_path)
 
     assert any("escapes the manifest directory" in error for error in errors)
+
+def test_external_dataset_rejects_placeholder_license(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/data",
+        "version": "1.0",
+        "license": "TBD",
+        "sha256": "c" * 64,
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("actual license or rights statement" in error for error in errors)
+
+
+@pytest.mark.parametrize("threshold", [True, "0.99", float("nan"), float("inf")])
+def test_manifest_rejects_non_numeric_or_non_finite_thresholds(tmp_path, threshold):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["protocol"]["thresholds"]["minimum_accuracy"] = threshold
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("finite numeric value" in error for error in errors)
