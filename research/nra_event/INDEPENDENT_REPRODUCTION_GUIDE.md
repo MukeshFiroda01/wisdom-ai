@@ -105,7 +105,12 @@ Reproduce the separate 30-seed version-space memory profile. Report oracle-query
 First reproduce the frozen random-episode primary audit using branch `research/nra-g6-repeated-trace-denoising`, commit `3896789ab799b039035d57647d9dadc6fb29e6a9`:
 
 ```bash
-git fetch origin research/nra-g6-repeated-trace-denoising\ngit checkout --detach 3896789ab799b039035d57647d9dadc6fb29e6a9\npython -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json\n```\n\nThen reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
+git fetch origin research/nra-g6-repeated-trace-denoising
+git checkout --detach 3896789ab799b039035d57647d9dadc6fb29e6a9
+python -m research.nra_event.benchmark_g6_repeated_trace_denoising --tasks 20 --output artifacts/g6-primary.json
+```
+
+Then reproduce the exploratory fixed-budget sweep using branch `research/nra-g6-repetition-diversity-sweep`, commit `b8e88ac0a722f69f1c9e4963e6392bc2cd739b0d`:
 
 ```bash
 git fetch origin research/nra-g6-repetition-diversity-sweep
