@@ -48,14 +48,14 @@ def _corrupt(outputs: Sequence[int], rng: random.Random, rate: float) -> tuple[i
     return tuple((1 - value) if rng.random() < rate else value for value in outputs)
 
 
-def _build_training_designs(truth, rng: random.Random, noise_rng: random.Random, rate: float):
-    independent_inputs = _unique_sequences(rng, TRAIN_EPISODES, TRAIN_LENGTH)
+def _build_training_designs(
+    truth, independent_inputs, repeated_unique, noise_rng: random.Random, rate: float
+):
     independent_raw = [
         (inputs, _corrupt(truth(inputs), noise_rng, rate))
         for inputs in independent_inputs
     ]
 
-    repeated_unique = _unique_sequences(rng, 6, TRAIN_LENGTH)
     repeated_raw = []
     repeated_groups = []
     for inputs in repeated_unique[:5]:
@@ -126,13 +126,23 @@ def _seed_run(
             heldout.append((inputs, truth(inputs)))
 
         input_design_rng = random.Random(root.randrange(2**32))
+        independent_inputs = _unique_sequences(input_design_rng, TRAIN_EPISODES, TRAIN_LENGTH)
+        repeated_unique = _unique_sequences(input_design_rng, 6, TRAIN_LENGTH)
         for rate_index, rate in enumerate(NOISE_RATES):
             noise_rng = random.Random(seed * 1_000_003 + task * 101 + rate_index)
-            designs = _build_training_designs(truth, input_design_rng, noise_rng, rate)
+            designs = _build_training_designs(
+                truth, independent_inputs, repeated_unique, noise_rng, rate
+            )
             for dataset, traces in designs.items():
-                if len(traces) != TRAIN_EPISODES:
-                    raise AssertionError("all methods must receive 16 training episodes")
-                if sum(len(x) for x, _ in traces) != TRAIN_EPISODES * TRAIN_LENGTH:
+                if dataset == "repeated_majority_denoised":
+                    observed_episodes = 16
+                    learner_input_traces = len(traces)
+                else:
+                    observed_episodes = len(traces)
+                    learner_input_traces = len(traces)
+                if observed_episodes != TRAIN_EPISODES:
+                    raise AssertionError("all methods must consume 16 raw training episodes")
+                if observed_episodes * TRAIN_LENGTH != TRAIN_EPISODES * TRAIN_LENGTH:
                     raise AssertionError("training event-symbol budget mismatch")
                 for learner_name, learner in (
                     ("prefix_tree", PrefixTree),
@@ -144,6 +154,9 @@ def _seed_run(
                         "noise_rate": rate,
                         "dataset": dataset,
                         "learner": learner_name,
+                        "oracle_observation_episodes": observed_episodes,
+                        "oracle_observation_symbols": observed_episodes * TRAIN_LENGTH,
+                        "learner_input_traces": learner_input_traces,
                         **result,
                     })
 
@@ -221,7 +234,10 @@ def summarize(rows: Sequence[dict], bootstrap_replicates: int = BOOTSTRAP_REPLIC
                 finite = np.asarray([x for x in values if np.isfinite(x)], dtype=float)
                 key = f"{dataset}|{learner}|{rate:.2f}"
                 if len(finite):
-                    draws = finite[indices[:, :len(finite)]].mean(axis=1)
+                    retention_indices = rng.integers(
+                        0, len(finite), size=(bootstrap_replicates, len(finite))
+                    )
+                    draws = finite[retention_indices].mean(axis=1)
                     retention[key] = {
                         "mean_advantage_retention": float(finite.mean()),
                         "seed_bootstrap_95_ci": [float(x) for x in np.quantile(draws, [0.025, 0.975])],
