@@ -178,7 +178,8 @@ def summarize(rows, bootstrap_replicates=5000):
     if not rows:
         raise ValueError("at least one seed result is required")
     summary = {}
-    for name in ("bfs", "phrase", "global"):
+    names = ("bfs", "phrase", *(f"global_{budget}" for budget in GLOBAL_PRIMITIVE_BUDGETS))
+    for name in names:
         rates = [row["heldout"][name]["exact_rate"] for row in rows]
         nodes = [row["heldout"][name]["mean_search_nodes"] for row in rows]
         summary[name] = {
@@ -190,14 +191,18 @@ def summarize(rows, bootstrap_replicates=5000):
         "exact_true_program_candidate_rate",
         "true_motif_candidate_rate",
         "phrase_selector_true_motif_rate",
-        "global_selector_true_motif_rate",
         "phrase_discovery_elapsed_ms",
-        "global_selection_elapsed_ms",
-        "global_selection_candidate_evaluations",
         "phrase_library_size",
-        "global_library_size",
     ):
         summary[metric] = float(np.mean([row[metric] for row in rows]))
+    summary["global_selection_by_budget"] = {}
+    for budget in GLOBAL_PRIMITIVE_BUDGETS:
+        per_seed = [row["global_selection_by_budget"][str(budget)] for row in rows]
+        summary["global_selection_by_budget"][str(budget)] = {
+            key: float(np.mean([row[key] for row in per_seed]))
+            for key in ("true_motif_selection_rate", "elapsed_ms", "candidate_evaluations",
+                        "library_size", "library_definition_tokens")
+        }
     return summary
 
 
