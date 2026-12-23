@@ -1,6 +1,7 @@
 name: NRA G1 pooled-global abstention diagnostic
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - research/nra-g1-global-abstention-diagnostic
@@ -37,7 +38,7 @@ jobs:
       - run: python -m pytest -q tests/research/test_nra_event_g1_global_abstention_diagnostic.py tests/research/test_nra_event_contextual_alternative_nulls.py
 
   paired-pilot:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 60
