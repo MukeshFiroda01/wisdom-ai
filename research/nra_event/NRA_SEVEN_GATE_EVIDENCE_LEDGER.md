@@ -551,3 +551,7 @@ PR #55 additionally hardens the PSB2 leakage-safe loader:
 - Adds regression tests for booleans, floats, negative capacities and deterministic split input constraints.
 
 This is protocol/input validation only. It does not add new PSB2 task coverage, execute the external dataset, or establish G2's 95% unseen-task floor. The frozen G2 result remains failed.
+
+
+### G7 follow-up — artifact path escape regression coverage (PR #57)
+The reproduction-manifest test suite now checks both absolute artifact paths and symlink targets that resolve outside the manifest directory. A matching checksum does not permit an artifact to escape the declared evidence root. These are validator hardening tests only; no independent group has reproduced the results.
