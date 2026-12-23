@@ -39,8 +39,10 @@ def run_disjoint_sweep(
         raise ValueError("seeds and state_sizes must be unique")
     if len(set(budgets)) != len(budgets):
         raise ValueError("budgets must be unique")
-    if any(value < 1 for value in (*seeds, *state_sizes, *budgets)):
-        raise ValueError("seeds, state sizes, and budgets must be positive")
+    if any(type(seed) is not int for seed in seeds):
+        raise ValueError("seeds must be integers")
+    if any(value < 1 for value in (*state_sizes, *budgets)):
+        raise ValueError("state sizes and budgets must be positive")
     if train_length < 1 or test_sequences < 1:
         raise ValueError("train_length and test_sequences must be positive")
     capacity = 2 ** train_length
