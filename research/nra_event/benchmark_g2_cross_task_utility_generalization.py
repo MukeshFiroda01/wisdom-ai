@@ -34,6 +34,40 @@ DEFAULT_SEEDS = tuple(range(20280101, 20280131))
 BOOTSTRAP_REPLICATES = 10_000
 
 
+
+
+def _heldout_motif_coverage(programs, candidate_phrases, selected_phrases):
+    """Audit whether true adjacent motifs are identifiable and selected.
+
+    This is a post-selection diagnostic over the frozen held-out programs; it
+    never feeds held-out information back into discovery or selection.
+    """
+    candidate = {tuple(p) for p in candidate_phrases}
+    selected = {tuple(p) for p in selected_phrases}
+    rows = []
+    for program in programs:
+        true_phrases = [tuple(program[i:i + 2]) for i in range(len(program) - 1)]
+        candidate_hits = [p for p in true_phrases if p in candidate]
+        selected_hits = [p for p in true_phrases if p in selected]
+        rows.append({
+            "program": list(program),
+            "true_adjacent_phrases": [list(p) for p in true_phrases],
+            "candidate_pool_hits": [list(p) for p in candidate_hits],
+            "selected_library_hits": [list(p) for p in selected_hits],
+            "identifiable": bool(candidate_hits),
+            "selected": bool(selected_hits),
+        })
+    return {
+        "heldout_programs": len(rows),
+        "programs_with_candidate_pool_hit": sum(r["identifiable"] for r in rows),
+        "candidate_pool_coverage_rate": sum(r["identifiable"] for r in rows) / len(rows) if rows else 0.0,
+        "programs_with_selected_library_hit": sum(r["selected"] for r in rows),
+        "selected_library_coverage_rate": sum(r["selected"] for r in rows) / len(rows) if rows else 0.0,
+        "per_program": rows,
+        "interpretation": "Candidate-pool misses indicate a discovery/identifiability limitation; candidate-pool hits not selected indicate a selector limitation. A selected adjacent phrase is only a structural coverage signal, not proof that library synthesis will find or correctly reuse it.",
+    }
+
+
 def _median_runtime(fn, repetitions: int = 3) -> float:
     fn()  # warm-up is deliberately excluded
     samples = []
@@ -60,6 +94,10 @@ def run_seed(seed: int, heldout_limit: int | None = None) -> dict:
         max_primitives=8,
     )
     library = selection["library"]
+    motif_coverage = _heldout_motif_coverage(
+        HELDOUT_PROGRAMS if heldout_limit is None else HELDOUT_PROGRAMS[:heldout_limit],
+        selection["candidate_phrases"], selection["selected_phrases"],
+    )
     serialization_start = time.perf_counter()
     serialized_library = json.dumps(library, sort_keys=True, separators=(",", ":")).encode("utf-8")
     serialization_ms = (time.perf_counter() - serialization_start) * 1000.0
@@ -128,6 +166,7 @@ def run_seed(seed: int, heldout_limit: int | None = None) -> dict:
         "heldout_examples_per_program": 8,
         "learned_primitives": {name: list(body) for name, body in library.items()},
         "learned_primitive_count": len(library),
+        "heldout_motif_coverage_diagnostic": motif_coverage,
         "library_storage_bytes": len(serialized_library),
         "discovery_wall_ms": float(selection["discovery_wall_ms"]),
         "selection_wall_ms": float(selection["selection_wall_ms"]),
