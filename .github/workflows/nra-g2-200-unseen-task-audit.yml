@@ -6,15 +6,18 @@ on:
       - research/nra-g2-200-unseen-task-audit
     paths:
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
-      - "tests/research/test_nra_event_g2_unseen_compositions.py"
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/program_library_synthesis.py"
+      - "research/nra_event/program_induction.py"
+      - "tests/research/test_nra_event_g2_unseen_compositions.py"
       - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
   pull_request:
     paths:
-      - "research/nra_event/benchmark_joint_program_library.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/program_library_synthesis.py"
+      - "research/nra_event/program_induction.py"
+      - "tests/research/test_nra_event_g2_unseen_compositions.py"
       - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
 
 permissions:
@@ -23,16 +26,17 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install pytest
-      - name: Test synthesis and library implementations
+      - run: python -m pip install numpy pytest
+      - name: Test G2 held-out task generator and synthesis baselines
         run: |
           python -m pytest -q \
+            tests/research/test_nra_event_g2_unseen_compositions.py \
             tests/research/test_nra_event_joint_program_library.py \
             tests/research/test_nra_event_program_induction.py \
             tests/research/test_nra_event_program_library.py \
@@ -48,17 +52,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - run: python -m pip install numpy
       - name: Run 204 unique held-out compositions against conventional BFS baseline
         run: |
           mkdir -p artifacts
-          python -m research.nra_event.benchmark_joint_program_library \
-            --seeds 20261217 20261218 20261219 20261220 20261221 20261222 20261223 20261224 20261225 20261226 20261227 20261228 20261229 20261230 20261231 20261232 20261233 20261234 20261235 20261236 20261237 20261238 20261239 20261240 20261241 20261242 20261243 20261244 20261245 20261246 20261247 20261248 20261249 20261250 \
-            --train-examples 6 \
+          python -m research.nra_event.benchmark_g2_unseen_compositions \
+            --seeds 20270101 20270102 20270103 20270104 20270105 \
+                    20270106 20270107 20270108 20270109 20270110 \
+            --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
             --output artifacts/g2-204-unique-unseen-compositions.json
       - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nra-g2-204-unique-unseen-compositions
-          path: artifacts/g2-204-unseen-task-instances.json
+          path: artifacts/g2-204-unique-unseen-compositions.json
           if-no-files-found: warn
