@@ -633,3 +633,42 @@ Added `research/nra_event/INDEPENDENT_REPRODUCTION_GUIDE.md` to the G7 branch, w
 - G7 guide commit `b1694e1c3b1cdc7b14e09319c5383affc411906c` has fresh CI queued; no independent external group is recorded.
 
 All gate floors remain frozen. No PRs were merged and no gate status was upgraded.
+
+
+### Confirmatory reruns and corrected execution snapshot — 2026-12-23 13:10 UTC
+
+#### G4 equal-supervision control — fresh paired-artifact rerun
+
+PR #50; workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51337897376  
+Artifact ID: `17666140148` (`nra-g4-equal-supervision-control`; downloaded and inspected).  
+Code commit: `2e1b0a532cfb4080ce8440354655efcfae53fa5f`.
+
+The corrected 30-seed multi-seed job completed successfully and emitted the paired-comparison artifact. Protocol remains 512 episodes and 4,096 event-symbol positions per route/seed, 1,600 held-out sequences per seed, and 10,000 seed-bootstrap replicates. Results:
+
+| Method | Exact sequence rate (95% seed-bootstrap CI) | Exact composed-task rate (95% CI) | Median setup |
+|---|---:|---:|---:|
+| Compositional reuse | 100.00% (100.00–100.00) | 100.00% (100.00–100.00) | 4.16 ms |
+| Direct RPNI, equal supervision | 96.25% (94.75–97.53) | 85.00% (80.21–89.38) | 8.12 ms |
+| Direct EDSM, equal supervision | 98.04% (96.93–98.88) | 90.42% (86.88–93.54) | 14.06 ms |
+
+Paired compositional-minus-direct exact-sequence differences were +3.75 pp (95% CI +2.48 to +5.20) against RPNI and +1.96 pp (+1.11 to +3.10) against EDSM. Exact composed-task differences were +15.00 pp (+10.63 to +19.79) and +9.58 pp (+6.67 to +12.92), respectively. Compositional reuse won on 25/30 seeds against RPNI and 24/30 against EDSM, with no direct-learner wins. This corroborates the earlier equal-supervision result, but remains one synthetic deterministic binary Mealy domain; joint-label versus component-label representation is still a possible inductive-bias difference. G4 remains open because three independent domains are required. The separate full pytest run `51337897283` was still queued at this snapshot.
+
+#### G2 cross-task utility confirmatory rerun — independently inspected
+
+Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51317145368  
+Artifact ID: `17659158746` (`nra-g2-cross-task-utility-generalization`; downloaded and re-inspected).
+
+The 30-seed rerun covers 6,120 task-seed evaluations (204 held-out programs/seed). Conventional baseline exact rate was 97.843% (95% CI 97.598–98.105%); cross-task-utility selector exact rate was 74.020% (95% CI 73.415–74.542%). Paired delta was −23.824 pp (95% CI −24.428 to −23.301); zero of 30 seeds reached the 95% floor. Mean end-to-end cost saving was −350.91 (95% CI −353.42 to −348.25), with median setup 15,270.49 ms. The artifact explicitly limits the claim to the supplied nine-operator DSL and predeclared three-operator motif family; it is not open-world primitive invention. This confirms the negative direction of the selector audit; G2 remains failed.
+
+#### Current Actions snapshot
+
+- G1 zero-proposal-safe retry/aggregation run `51338481255`: regression job queued; no corrected aggregate yet.
+- G1 alternative-null matrix run `51331888173`: workload profile and regression passed; all 210 matrix jobs queued. Newer run `51338472073` has workload-profile and regression queued.
+- G1 heavy-tail verifier run `51325525076`: 16/30 shard jobs completed successfully, 2 in progress, 12 queued; no complete aggregate.
+- G1 paired-global diagnostic run `51317134223`: paired pilot in progress; regression passed.
+- G4 equal-supervision PR #50: regression and multi-seed audit passed in `51337897376`; separate pytest run `51337897283` queued.
+- G6 repetition/diversity PR #49: corrected 30-seed audit and full pytest passed; primitive-wide test workflow `51330847773` completed successfully.
+- G7 reproduction guide PR #47: pytest `51338794583` passed; environment capture `51338794549` remained queued.
+- All listed PRs remain open and unmerged. These CI outcomes do not change gate status.
+
+Official gate statuses remain: G1 failed, G2 failed, G3 passed only within the bounded nine-operator DSL, G4 open, G5 failed, G6 failed, G7 open. No acceptance floor has changed.
