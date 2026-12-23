@@ -366,3 +366,52 @@ Artifact: `nra-reproduction-environment` (artifact ID `17655866563`).
 The manifest was downloaded and inspected. It records commit `55afdfd93d81aa7b05fff5b79982ca88c5ec3393`, CPython 3.11.18, Linux x86_64 runner, AMD EPYC 7763, four logical CPUs, NumPy 2.4.6, SciPy 1.17.1, and SciPy OpenBLAS 0.3.31.188.0, including BLAS/LAPACK build details. The workflow completed successfully.
 
 This closes an environment-metadata gap in the reproduction kit. It does not constitute independent reproduction; G7 remains open until an external group reproduces the result within ±20%.
+
+
+## Evidence addendum — 2026-12-23 (new parallel audits inspected)
+
+### G2 cross-task utility selector — full 30-seed result; negative
+
+Draft PR #44: https://github.com/MukeshFiroda01/wisdom-ai/pull/44  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51315469101  
+Artifact ID: `17658040543` (`nra-g2-cross-task-utility-generalization`; downloaded and inspected).
+
+The confirmatory-scale exploratory audit completed all 30 seeds × 204 distinct held-out depth-three programs (6,120 task-seed evaluations), using 102 training programs per seed and six training demonstrations per program. The selector retains a macro only when it increases the number of distinct training tasks solved at depth two. Conventional breadth-first synthesis is the comparator.
+
+| Method | Mean exact held-out rate | Seed-bootstrap 95% CI |
+|---|---:|---:|
+| Conventional BFS depth 3 | 97.84% | 97.60%–98.10% |
+| Cross-task utility library | 74.02% | 73.42%–74.54% |
+
+The paired difference (library minus BFS) was −23.82 percentage points (95% CI −24.43 to −23.30). Zero of 30 seeds reached the 95% acceptance floor. Median library setup time was 15,129.6 ms; mean end-to-end cost saving was −358.74 (95% CI −361.21 to −356.22), i.e. substantially more costly than the direct baseline under this benchmark's accounting. The selector's 8-macro median-size result does not rescue generalization. This is a clear negative result for this predeclared selector on the full held-out grid. It does not alter the frozen G2 primary result or the 95% floor; G2 remains failed.
+
+### G4 finite-state composition domain — completed, promising but confounded
+
+Draft PR #45: https://github.com/MukeshFiroda01/wisdom-ai/pull/45  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51315493669  
+Artifact ID: `17658611057` (`nra-g4-matched-budget-fsm-domain`; downloaded and inspected).
+
+The 30-seed experiment covers 16 composed tasks per seed and 1,600 held-out sequences per seed. Both routes receive 512 training episodes and 4,096 event symbols per seed. Exact sequence rates were 100.00% for compositional reuse (95% seed-bootstrap CI 100.00%–100.00%), 94.05% for direct RPNI-style state merging (91.56%–95.98%), and 96.44% for direct EDSM (94.57%–97.85%). Fully exact composed-task rates were 100.00%, 79.38%, and 86.04%, respectively.
+
+Critical limitation: equal episode/event-symbol counts are not information-equivalent supervision. The compositional learner receives intermediate-symbol labels; direct learners receive only final outputs. The domain is synthetic deterministic binary Mealy machines. This is one promising candidate domain, not a G4 pass and not sufficient to establish three independent domains. A follow-up must match supervision or explicitly quantify the information advantage before attributing the difference to compositional reuse.
+
+### G5 active-query oracle-cost sensitivity — completed, no gate pass
+
+Draft PR #46: https://github.com/MukeshFiroda01/wisdom-ai/pull/46  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51317162258  
+Artifact ID: `17657212404` (`nra-g5-oracle-cost-sensitivity`; downloaded and inspected).
+
+Protocol: 30 seeds × 100 tasks; active, fixed, behavior-uniform, and MDL-behavior policies; 100 held-out examples per task. Active and fixed both achieved 100% held-out exactness. Active used 0.2170 mean oracle queries/task versus 0.2613 for fixed (16.55% query reduction). Measured local wall time was 0.36029 ms/task active versus 0.35713 ms/task fixed; at 0 ms assumed oracle latency the measured cost-saving fraction was −0.895% (95% CI −1.198% to −0.577%). The measured median break-even oracle latency was 0.088 ms/query.
+
+At modeled 1 ms/query, projected saving was 6.47% (95% CI 5.33%–7.66%); at 10 ms it was 14.42% (12.47%–16.38%). These nonzero latency rows are modeled, not measured deployment costs. They cannot establish the frozen G5 floor. The audit itself explicitly records that no modeled scenario passes the gate on its own. **G5 remains failed** until deployment-specific external oracle cost is measured and total end-to-end savings meet the frozen ≥10% point estimate and >5% lower confidence bound.
+
+### Current parallel execution status
+
+- G1 seven-family null audit: regression tests passed on the latest branch revision. The ten-shard retry workflow is queued; its regression job has not yet started. The paired pooled-baseline diagnostic has passed regression but its 10-seed pilot remains queued. No new aggregate or gate status change.
+- G2: the 30-seed cross-task utility audit above is complete and negative.
+- G4: the finite-state audit above is complete and promising but supervision-confounded; independence review remains open.
+- G5: 30-seed oracle-cost sensitivity audit complete; no gate pass.
+- G6: repeated-trace denoising regression tests passed; the 30-seed audit job remains queued. No result is available.
+- G7: environment manifest capture succeeded, but no external independent reproduction has occurred.
+
+The seven frozen acceptance floors remain unchanged. Workflow success is execution evidence, not scientific gate passage.
