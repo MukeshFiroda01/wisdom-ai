@@ -580,3 +580,22 @@ The existing strict-disjoint sweep has been extended to horizons 12 and 16, in a
 
 ### G6 source audit — state-tier aggregation correction (2026-12-23)
 A source-level review of the strict-disjoint multi-seed sweep found that its modular generator does not use the random-Mealy state-count parameter, yet the original aggregation repeated those modular control rows under every random-Mealy state tier. PR #55 now records modular controls once per seed with an unstratified state-tier label, while retaining separate state-tier rows only for random-Mealy tasks. A regression assertion checks that modular aggregate rows carry no random-Mealy state-tier label. This avoids duplicated, misleading control strata; it is a reporting/protocol correction, not new performance evidence. Fresh CI is pending and no G6 result or gate pass is claimed.
+
+
+## 2026-12-23 follow-up — counterbalanced G5 active-query smoke result (PR #59)
+
+The PR #59 branch's NRA research workflow run [51369595819](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595819) uploaded an `active-version-space-benchmark` artifact (artifact ID `17679741027`; ZIP digest `sha256:2a21eb36ce30bc7f6992253efc8119beaec86a0e83558979213e7ba2551f43b1`). The extracted `active-version-space.json` SHA-256 is `3b0ab4103f558b4d9aa503c92218eb561f6a4eb1614c047456512e5403af1a4a`.
+
+This artifact is a single-seed, 100-task, depth-two bounded-known-DSL run (two demonstrations/task, 40-query pool, 16 independent signature probes, 100 held-out examples/task). Policy execution order was randomized per task, and each policy ran exactly 100 tasks.
+
+| Measure | Active | Fixed order | Interpretation |
+|---|---:|---:|---|
+| Mean oracle queries/task | 0.20 | 0.26 | Active used 23.08% fewer queries |
+| Held-out exact tasks | 100/100 | 100/100 | Equal observed task accuracy |
+| Amortized wall ms/task, including shared task setup | 0.37694 | 0.37380 | Active was about 0.84% slower |
+| Amortized CPU ms/task, including shared task setup | 0.37702 | 0.37385 | Active was about 0.85% slower |
+| Candidate + held-out evaluations | 38,419 | 39,209 | Active used about 2.02% fewer measured evaluations |
+
+The shared task setup was 0.43958 ms/task and equally amortized across policies. The reported timing still excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance. The artifact itself warns that finite probe signatures establish only observational equivalence on those probes and that the target programs are synthetic compositions in a known DSL.
+
+**Decision:** this is a preliminary one-seed result, not a multi-seed estimate and not a G5 pass. It shows a query-count reduction without a wall/CPU cost reduction in the measured local execution. The point estimate is opposite to the required ≥10% end-to-end saving; no 95% CI can be inferred from this single seed. Keep G5 failed. The longer multi-depth benchmark and redundant-grammar controls in the same workflow were still running when this artifact was inspected; do not treat this partial artifact as the final PR #59 benchmark report.
