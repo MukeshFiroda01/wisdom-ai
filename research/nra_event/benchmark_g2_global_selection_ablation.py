@@ -84,6 +84,8 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
 
     phrase_prefix_selected = 0
     global_prefix_selected = {budget: 0 for budget in GLOBAL_PRIMITIVE_BUDGETS}
+    global_exact_selected = {budget: 0 for budget in GLOBAL_PRIMITIVE_BUDGETS}
+    phrase_exact_selected = 0
     exact_program_candidate_present = 0
     true_motif_candidate_present = 0
     for index, true_program in enumerate(TRAIN_PROGRAMS):
@@ -95,9 +97,13 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
             for candidate in candidates
         ))
         phrase_prefix_selected += int(tuple(phrase_choice[:2]) == tuple(true_program[:2]))
+        phrase_exact_selected += int(tuple(phrase_choice) == tuple(true_program))
         for budget, result in global_by_budget.items():
             global_prefix_selected[budget] += int(
                 tuple(result["chosen"][index][:2]) == tuple(true_program[:2])
+            )
+            global_exact_selected[budget] += int(
+                tuple(result["chosen"][index]) == tuple(true_program)
             )
 
     counts = {
@@ -150,9 +156,11 @@ def run_seed(seed, train_examples=6, max_sweeps=2):
         "exact_true_program_candidate_rate": exact_program_candidate_present / len(TRAIN_PROGRAMS),
         "true_motif_candidate_rate": true_motif_candidate_present / len(TRAIN_PROGRAMS),
         "phrase_selector_true_motif_rate": phrase_prefix_selected / len(TRAIN_PROGRAMS),
+        "phrase_selector_exact_program_rate": phrase_exact_selected / len(TRAIN_PROGRAMS),
         "global_selection_by_budget": {
             str(budget): {
                 "true_motif_selection_rate": global_prefix_selected[budget] / len(TRAIN_PROGRAMS),
+                "exact_program_selection_rate": global_exact_selected[budget] / len(TRAIN_PROGRAMS),
                 "elapsed_ms": result["elapsed_ms"],
                 "candidate_evaluations": result["candidate_evaluations"],
                 "library_size": len(result["library"]),
@@ -191,6 +199,7 @@ def summarize(rows, bootstrap_replicates=5000):
         "exact_true_program_candidate_rate",
         "true_motif_candidate_rate",
         "phrase_selector_true_motif_rate",
+        "phrase_selector_exact_program_rate",
         "phrase_discovery_elapsed_ms",
         "phrase_library_size",
     ):
@@ -199,9 +208,19 @@ def summarize(rows, bootstrap_replicates=5000):
     for budget in GLOBAL_PRIMITIVE_BUDGETS:
         per_seed = [row["global_selection_by_budget"][str(budget)] for row in rows]
         summary["global_selection_by_budget"][str(budget)] = {
-            key: float(np.mean([row[key] for row in per_seed]))
-            for key in ("true_motif_selection_rate", "elapsed_ms", "candidate_evaluations",
-                        "library_size", "library_definition_tokens")
+            **{
+                key: {
+                    "mean": float(np.mean([row[key] for row in per_seed])),
+                    "seed_bootstrap_95_ci": _mean_ci(
+                        [row[key] for row in per_seed], 20261230 + budget + len(key), bootstrap_replicates
+                    ),
+                }
+                for key in ("true_motif_selection_rate", "exact_program_selection_rate")
+            },
+            **{
+                key: float(np.mean([row[key] for row in per_seed]))
+                for key in ("elapsed_ms", "candidate_evaluations", "library_size", "library_definition_tokens")
+            }
         }
     return summary
 
