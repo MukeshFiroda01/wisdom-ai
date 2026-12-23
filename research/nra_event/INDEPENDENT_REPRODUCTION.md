@@ -311,4 +311,25 @@ Across ten seeds and 6/12/24 demonstrations per training task, the exact generat
 
 Mean exact-fit candidate counts were 7.76, 7.53 and 7.47 per training task at 6, 12 and 24 demonstrations, respectively. This evidence localizes the current failure to candidate selection/library construction rather than missing the correct program in the enumerated candidate sets. It does not prove that every candidate is semantically identifiable on all possible inputs; it shows that the exact generating candidate is present under this benchmark's demonstrations.
 
-Draft PR #40 adds an exploratory comparison of phrase-greedy selection against the existing global compression-cost coordinate-descent selector on the same candidate sets. Its multi-seed run is pending. The frozen G2 primary result remains failed unless a future predeclared method clears the original 95% floor against the conventional baseline.
+Draft PR #40 adds an exploratory comparison of phrase-greedy selection against the existing global compression-cost coordinate-descent selector on the same candidate sets. Its five-seed exploratory run is now complete; the detailed results and limitations are recorded below. The frozen G2 primary result remains failed unless a future predeclared method clears the original 95% floor against the conventional baseline.
+
+
+### G2 global selector ablation — completed exploratory result
+
+Draft PR #40: https://github.com/MukeshFiroda01/wisdom-ai/pull/40  
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51313017703  
+Artifact: `nra-g2-global-selection-ablation` (artifact ID `17653882660`; downloaded and inspected)
+
+The five-seed exploratory ablation compared conventional BFS, phrase-support greedy selection, and global compression-cost coordinate descent over the same exact-fit candidate sets. It retained 102 training programs, 204 held-out programs per seed, six demonstrations, eight held-out I/O examples, the supplied nine-operator DSL, and two global-selector sweeps. This is not the frozen 30-seed G2 primary audit.
+
+| Method | Mean exact held-out rate | Seed-bootstrap 95% CI |
+|---|---:|---:|
+| Conventional BFS | 97.75% | 96.86%–98.63% |
+| Phrase selector | 86.86% | 86.18%–87.55% |
+| Global selector, budget 8 | 72.35% | 71.47%–73.24% |
+| Global selector, budget 16 | 84.90% | 83.53%–86.08% |
+| Global selector, budget 34 | 84.90% | 83.53%–86.08% |
+
+The exact generating program and true motif were present in 100% of candidate sets. The global selector chose a true-motif candidate in 21.57% of tasks at budget 8 and 21.96% at budgets 16 and 34; exact-program selection was 20.59%, 20.78%, and 20.78%, respectively. Raising the budget from 16 to 34 did not change held-out accuracy or mean library size (14.2). Global selection plus library construction took approximately 2.20 seconds at budget 8 and 3.68–3.73 seconds at budgets 16/34; phrase discovery took approximately 116.7 ms. Search-node counts were lower than phrase selection at budget 8 but higher at budgets 16/34; this does not establish end-to-end efficiency because global selection overhead is substantial.
+
+Interpretation: this selector did not repair G2. It further supports the diagnosis that selecting useful reusable structure from an available candidate set is the bottleneck. No gate threshold or frozen primary benchmark setting changed. G2 remains failed; conventional BFS remains materially more accurate in this experiment.
