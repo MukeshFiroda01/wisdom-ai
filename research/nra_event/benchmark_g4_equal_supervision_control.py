@@ -49,18 +49,12 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
     first_truth=[_machine(mr) for _ in range(components_per_side)]
     second_truth=[_machine(mr) for _ in range(components_per_side)]
     comp_ms=0.0; learned_first=[]; learned_second=[]
-    for machine in first_truth+second_truth:
-        traces=[_trace(machine,dr,train_length) for _ in range(component_episodes)]
-        start=time.perf_counter(); learned=discover_stateful_primitive(traces); comp_ms+=(time.perf_counter()-start)*1000
-        if learned is None: raise AssertionError("component learner rejected deterministic traces")
-        (learned_first if machine in first_truth else learned_second).append(learned)
-    # Preserve list order explicitly if two truth objects compare equal.
-    if len(learned_first)!=components_per_side or len(learned_second)!=components_per_side:
-        learned_first=[]; learned_second=[]
-        for group,target in ((first_truth,learned_first),(second_truth,learned_second)):
-            for machine in group:
-                traces=[_trace(machine,dr,train_length) for _ in range(component_episodes)]
-                target.append(discover_stateful_primitive(traces))
+    for group,target in ((first_truth,learned_first),(second_truth,learned_second)):
+        for machine in group:
+            traces=[_trace(machine,dr,train_length) for _ in range(component_episodes)]
+            start=time.perf_counter(); learned=discover_stateful_primitive(traces); comp_ms+=(time.perf_counter()-start)*1000
+            if learned is None: raise AssertionError("component learner rejected deterministic traces")
+            target.append(learned)
     rows={k:[] for k in ("compositional_reuse","direct_rpni_equal_supervision","direct_edsm_equal_supervision")}
     comp_build=direct_rpni_ms=direct_edsm_ms=0.0; heldout_total=0
     for i,first in enumerate(first_truth):
@@ -82,11 +76,14 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
           "composed_tasks":1,"heldout_sequences":len(held),"mean_exact_sequence_rate":0.0,
           "mean_defined_rate":0.0,"exact_composed_tasks":0,"exact_composed_task_rate":0.0})
     def aggregate(items):
-        return {"composed_tasks":len(items),"heldout_sequences":sum(x.get("total_sequences",x["heldout_sequences"]) for x in items),
-          "mean_exact_sequence_rate":statistics.mean(x.get("exact_rate",x["mean_exact_sequence_rate"]) for x in items),
-          "mean_defined_rate":statistics.mean(x.get("defined_rate",x["mean_defined_rate"]) for x in items),
-          "exact_composed_tasks":sum(x.get("task_exact",bool(x["exact_composed_task_rate"])) for x in items),
-          "exact_composed_task_rate":statistics.mean(x.get("task_exact",bool(x["exact_composed_task_rate"])) for x in items)}
+        def field(row,primary,fallback):
+            return row[primary] if primary in row else row[fallback]
+        task_exact=[row["task_exact"] if "task_exact" in row else bool(row["exact_composed_task_rate"]) for row in items]
+        return {"composed_tasks":len(items),"heldout_sequences":sum(field(x,"total_sequences","heldout_sequences") for x in items),
+          "mean_exact_sequence_rate":statistics.mean(field(x,"exact_rate","mean_exact_sequence_rate") for x in items),
+          "mean_defined_rate":statistics.mean(field(x,"defined_rate","mean_defined_rate") for x in items),
+          "exact_composed_tasks":sum(task_exact),
+          "exact_composed_task_rate":statistics.mean(float(v) for v in task_exact)}
     # The helper aggregation accepts both source row schemas.
     results={}
     for key,items in rows.items():
