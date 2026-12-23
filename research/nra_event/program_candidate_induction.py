@@ -118,6 +118,7 @@ def select_candidates_by_global_compression_cost(
     max_phrase_length: int = 3,
     min_task_support: int = 3,
     max_sweeps: int = 6,
+    max_primitives: int = 8,
 ) -> tuple[tuple[Program, ...], tuple[Program, ...], int]:
     """Coordinate-descent selection minimizing corpus description length.
 
@@ -129,7 +130,7 @@ def select_candidates_by_global_compression_cost(
     """
     if not candidate_sets or any(not candidates for candidates in candidate_sets):
         raise ValueError("every task must have at least one exact-fit candidate")
-    if max_phrase_length < 2 or min_task_support < 2 or max_sweeps < 1:
+    if max_phrase_length < 2 or min_task_support < 2 or max_sweeps < 1 or max_primitives < 1:
         raise ValueError("invalid global-selection configuration")
 
     chosen = [
@@ -143,7 +144,7 @@ def select_candidates_by_global_compression_cost(
             programs,
             min_frequency=min_task_support,
             max_primitive_length=max_phrase_length,
-            max_primitives=8,
+            max_primitives=max_primitives,
         )
         declaration_and_body_cost = sum(len(body) + 1 for body in learned.library.values())
         encoded_cost = sum(len(program) for program in learned.compressed_programs)
