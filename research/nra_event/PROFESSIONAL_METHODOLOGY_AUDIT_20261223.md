@@ -274,3 +274,13 @@ The canonical Zenodo record identifies PSB2 dataset version 1.0.1, describes 25 
 The PSB2 authors' own guidance says the edge cases are included in training, random cases are sampled for training and a larger random set is held out for testing. Their published discussion also recommends success rate as the primary synthesis metric: a run succeeds only when the candidate passes every training and test case. Therefore, any NRA adapter split should be labelled as a project-defined protocol unless it follows and documents that setup; report all 25 problems, all-run success, and exact test-set correctness rather than presenting partial random-sample accuracy as canonical PSB2 success.
 
 Sources checked: https://zenodo.org/records/5084812 ; https://github.com/thelmuth/psb2-python ; https://cs.hamilton.edu/~thelmuth/PSB2/PSB2.html ; Helmuth & Kelly, PSB2 paper, https://doi.org/10.1145/3449639.3459285 .
+
+
+## G5 benchmark instrumentation note (2026-12-23)
+
+A direct source inspection of `research/nra_event/benchmark_active_version_space.py` confirms two concrete accounting limits in the current implementation:
+
+- Policies are executed in a fixed tuple order (`active`, `fixed`, `behavior_uniform`, `mdl_behavior`) for every task. The current timer therefore does not randomize or counterbalance policy order; warm-up and order effects remain possible.
+- The per-policy wall/CPU timer starts immediately before `synthesize_by_version_space_queries` and stops after held-out program evaluation. Task construction, input generation, oracle demonstration generation, and any external oracle/network service are outside the timed interval. This is a synthesis-plus-held-out-evaluation interval, not the full discovery-to-reuse lifecycle.
+
+Accordingly, retain the existing timings under their measured scope, but do not call them full lifecycle cost. A confirmatory G5 rerun should randomize/counterbalance policy order, define the lifecycle boundary before timing, and separately report synthesis-only, held-out evaluation, setup/data/oracle costs, and end-to-end totals. The frozen G5 threshold remains unchanged.
