@@ -156,3 +156,55 @@ Regression tests and the one-task workload profile succeeded, but all 30 seed sh
 
 Draft PR #27: https://github.com/MukeshFiroda01/wisdom-ai/pull/27  
 The added temporal transition benchmark is pending CI validation. It is not merged and is not a G4 pass. If CI passes, it supplies a second synthetic domain design; the third domain and multi-seed confirmatory evidence are still outstanding.
+
+
+## Evidence addendum — 2026-12-23
+
+### G1 exact mechanism recovery audit (execution pending)
+
+Draft PR #29: https://github.com/MukeshFiroda01/wisdom-ai/pull/29
+
+A separate 30-seed audit now compares the discovered context feature, threshold, both regional supports, intercepts, and coefficients against the known generator. The frozen audit uses exact context-feature/support matching, threshold absolute error ≤0.10, and coefficient absolute error ≤0.15. Abstentions count as failures in the all-requested-task denominator. PR regression tests passed, but the 30-seed push workflow has not completed. No new G1 recovery rate is available yet. These tolerances are benchmark-specific and must not be presented as universal equivalence criteria.
+
+### G2 204-composition unseen-task audit (first 10-seed result)
+
+Draft PR #30: https://github.com/MukeshFiroda01/wisdom-ai/pull/30  
+Run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51220000110  
+Commit: `d1234ae16e9f0927a0ff703284fcc69739139275`  
+Artifact: `nra-g2-204-unique-unseen-compositions` (SHA-256 `ee4c153d6274901da593e269d744f4ca093c652de7425a6995ca6a70c30c1436`).
+
+The audit uses 204 distinct held-out three-operator programs per seed, 102 separate training programs per seed, six demonstrations per program, and eight held-out I/O examples. It compares conventional breadth-first synthesis to depth three with learned shared-motif synthesis to depth two, using the supplied nine-operator DSL. The artifact contains 10 independent seeds (2,040 task-seed evaluations), not 30:
+
+| Method | Exact held-out rate | Seed-bootstrap 95% CI |
+|---|---:|---:|
+| Conventional BFS | 97.745% | 97.157%–98.382% |
+| Shared learned library | 86.765% | 86.275%–87.255% |
+
+The paired seed-bootstrap interval for shared-library minus BFS is −11.765 to −10.196 percentage points. No seed's shared-library exact rate reached 95%. The shared library learned a median of 19 motifs, yet reduced held-out generalization and increased mean search nodes. **This G2 method fails the frozen 95% floor.** The workflow was then expanded to 30 seeds for a stronger confirmatory estimate; that expanded run is pending. This bounded DSL experiment does not test unknown primitive invention.
+
+### G4 third-domain dispatch policy audit (pending corrected CI)
+
+Draft PR #31: https://github.com/MukeshFiroda01/wisdom-ai/pull/31
+
+A third task family has been added: dispatching jobs to one of two service systems when historical assignment depends on latent job difficulty, followed by randomized server assignment. It evaluates held-out expected policy regret rather than transition RMSE and uses a sample-matched observational baseline. The first CI exposed a return-value mismatch in the intervention sampler; the sampler was corrected to return latent difficulty for randomization diagnostics. The corrected CI and 30-seed result are still pending. Do not count this as a validated third domain yet.
+
+### G4 corrected temporal-domain result
+
+Draft PR #27: https://github.com/MukeshFiroda01/wisdom-ai/pull/27  
+The corrected 30-seed sample-matched system-identification experiment completed. At intervention sizes 250, 1,000, and 4,000, mean held-out interventional RMSE reductions versus same-size observational-only OLS were 43.485%, 43.609%, and 43.645%, respectively. Seed-bootstrap 95% intervals were 43.117%–43.853%, 43.246%–43.954%, and 43.289%–43.978%; all 30 seeds improved at each size. This is a synthetic linear temporal system-identification result. It supports intervention value in that setup, not general causal discovery or NRA-wide transfer. The third domain remains unvalidated.
+
+### G5 peak-memory measurement (pending)
+
+Draft PR #32: https://github.com/MukeshFiroda01/wisdom-ai/pull/32
+
+An opt-in `tracemalloc` profile has been added to the version-space benchmark, with per-policy/task peak Python heap and seed-bootstrap intervals. It excludes native NumPy allocations and OS-level RSS, so it is not total process memory. Existing end-to-end timing evidence remains below the frozen G5 floor; this instrumentation does not change that result.
+
+### G6 corrupted-demonstration audit (pending)
+
+Draft PR #33: https://github.com/MukeshFiroda01/wisdom-ai/pull/33
+
+A 30-seed, 20-task-per-seed stress audit tests deterministic Mealy learners at 0%, 1%, 5%, and 10% output-symbol corruption. It separates end-to-end exact accuracy, proposal coverage, wrong accepted models, and accuracy conditional on proposal, with seed-cluster bootstrap intervals. The deterministic learners are not assumed to be noise tolerant. CI and the raw multi-seed artifact are pending; this is not a G6 pass.
+
+### G2 expanded-seed run
+
+The G2 workflow seed list has been expanded from 10 to 30 independent seeds while retaining the same 204 held-out programs, 102 training programs, six demonstrations, eight held-out examples, and 95% acceptance floor. The expanded run has not yet completed. Do not replace the 10-seed artifact with an assumed 30-seed result.
