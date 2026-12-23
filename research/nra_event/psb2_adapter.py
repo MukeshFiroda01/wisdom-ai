@@ -184,7 +184,7 @@ def load_psb2_split(
     edge_random_overlap_excluded = [0]
     random_duplicate_rows_excluded = [0]
     filtered_random_stream = _exclude_edge_duplicates(
-        _read_jsonl(random_path), edge_train,
+        _read_jsonl(random_path), edge_rows,
         edge_random_overlap_excluded, random_duplicate_rows_excluded,
     )
     sampled, random_count = _reservoir_sample(
