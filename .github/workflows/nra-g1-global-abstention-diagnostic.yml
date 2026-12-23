@@ -28,7 +28,7 @@ on:
       - ".github/workflows/nra-g1-global-abstention-diagnostic.yml"
 
 concurrency:
-  group: nra-g1-paired-pilot-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: nra-g1-paired-pilot-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
