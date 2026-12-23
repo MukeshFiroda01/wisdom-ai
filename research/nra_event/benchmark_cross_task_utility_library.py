@@ -125,6 +125,7 @@ def _select_by_cross_task_utility(
     return {
         "library": library,
         "selected_phrases": selected,
+        "candidate_phrases": phrases,
         "baseline_training_utility": baseline,
         "final_training_utility": current,
         "selection_trace": trace,

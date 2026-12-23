@@ -34,6 +34,56 @@ DEFAULT_SEEDS = tuple(range(20280101, 20280131))
 BOOTSTRAP_REPLICATES = 10_000
 
 
+
+
+def _heldout_motif_coverage(programs, candidate_phrases, selected_phrases):
+    """Post-selection motif audit; held-out programs never affect selection."""
+    candidate = {tuple(p) for p in candidate_phrases}
+    selected = {tuple(p) for p in selected_phrases}
+    rows = []
+    occurrence_total = candidate_occurrences = selected_occurrences = 0
+    unique_total = candidate_unique = selected_unique = 0
+    for program in programs:
+        true_phrases = [tuple(program[i:i + 2]) for i in range(len(program) - 1)]
+        unique_phrases = set(true_phrases)
+        candidate_hits = [p for p in true_phrases if p in candidate]
+        selected_hits = [p for p in true_phrases if p in selected]
+        candidate_unique_hits = unique_phrases & candidate
+        selected_unique_hits = unique_phrases & selected
+        occurrence_total += len(true_phrases)
+        candidate_occurrences += len(candidate_hits)
+        selected_occurrences += len(selected_hits)
+        unique_total += len(unique_phrases)
+        candidate_unique += len(candidate_unique_hits)
+        selected_unique += len(selected_unique_hits)
+        rows.append({
+            "program": list(program),
+            "true_adjacent_phrases": [list(p) for p in true_phrases],
+            "candidate_pool_hits": [list(p) for p in candidate_hits],
+            "selected_library_hits": [list(p) for p in selected_hits],
+            "identifiable": bool(candidate_hits),
+            "selected": bool(selected_hits),
+            "candidate_unique_motif_fraction": len(candidate_unique_hits) / len(unique_phrases) if unique_phrases else 0.0,
+            "selected_unique_motif_fraction": len(selected_unique_hits) / len(unique_phrases) if unique_phrases else 0.0,
+        })
+    n = len(rows)
+    return {
+        "heldout_programs": n,
+        "programs_with_candidate_pool_hit": sum(r["identifiable"] for r in rows),
+        "candidate_pool_coverage_rate": sum(r["identifiable"] for r in rows) / n if n else 0.0,
+        "programs_with_selected_library_hit": sum(r["selected"] for r in rows),
+        "selected_library_coverage_rate": sum(r["selected"] for r in rows) / n if n else 0.0,
+        "candidate_occurrence_weighted_motif_recall": candidate_occurrences / occurrence_total if occurrence_total else 0.0,
+        "selected_occurrence_weighted_motif_recall": selected_occurrences / occurrence_total if occurrence_total else 0.0,
+        "candidate_unique_motif_recall": candidate_unique / unique_total if unique_total else 0.0,
+        "selected_unique_motif_recall": selected_unique / unique_total if unique_total else 0.0,
+        "mean_candidate_unique_motif_fraction_per_program": statistics.mean(r["candidate_unique_motif_fraction"] for r in rows) if rows else 0.0,
+        "mean_selected_unique_motif_fraction_per_program": statistics.mean(r["selected_unique_motif_fraction"] for r in rows) if rows else 0.0,
+        "per_program": rows,
+        "interpretation": "Program any-hit rates are coarse. Occurrence-weighted and unique-motif recall quantify coverage more fully. These are structural diagnostics, not proof that synthesis will correctly reuse a motif.",
+    }
+
+
 def _median_runtime(fn, repetitions: int = 3) -> float:
     fn()  # warm-up is deliberately excluded
     samples = []
@@ -60,6 +110,10 @@ def run_seed(seed: int, heldout_limit: int | None = None) -> dict:
         max_primitives=8,
     )
     library = selection["library"]
+    motif_coverage = _heldout_motif_coverage(
+        HELDOUT_PROGRAMS if heldout_limit is None else HELDOUT_PROGRAMS[:heldout_limit],
+        selection["candidate_phrases"], selection["selected_phrases"],
+    )
     serialization_start = time.perf_counter()
     serialized_library = json.dumps(library, sort_keys=True, separators=(",", ":")).encode("utf-8")
     serialization_ms = (time.perf_counter() - serialization_start) * 1000.0
@@ -128,6 +182,7 @@ def run_seed(seed: int, heldout_limit: int | None = None) -> dict:
         "heldout_examples_per_program": 8,
         "learned_primitives": {name: list(body) for name, body in library.items()},
         "learned_primitive_count": len(library),
+        "heldout_motif_coverage_diagnostic": motif_coverage,
         "library_storage_bytes": len(serialized_library),
         "discovery_wall_ms": float(selection["discovery_wall_ms"]),
         "selection_wall_ms": float(selection["selection_wall_ms"]),
