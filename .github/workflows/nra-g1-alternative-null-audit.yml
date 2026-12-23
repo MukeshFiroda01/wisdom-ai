@@ -44,7 +44,7 @@ jobs:
         run: python -m pytest -q tests/research/test_nra_event_contextual_alternative_nulls.py tests/research/test_nra_event_contextual_g1_workload.py tests/research/test_nra_event_aggregate_contextual_alternative_null_shards.py
 
   workload-profile:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: warn
 
   alternative-null-shards:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: regression-tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -97,7 +97,7 @@ jobs:
           if-no-files-found: warn
 
   aggregate-alternative-null-results:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: alternative-null-shards
     runs-on: ubuntu-latest
     timeout-minutes: 10
