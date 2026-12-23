@@ -91,14 +91,22 @@ def _seed_run(
     component_build_ms = 0.0
     learned_first = []
     learned_second = []
-    for machine in first_truth + second_truth:
+    for machine in first_truth:
         traces = [_trace(machine, data_rng, train_length) for _ in range(component_episodes)]
         started = time.perf_counter()
         learned = discover_stateful_primitive(traces)
         component_build_ms += (time.perf_counter() - started) * 1000.0
         if learned is None:
-            raise AssertionError("component learner rejected consistent deterministic traces")
-        (learned_first if machine in first_truth else learned_second).append(learned)
+            raise AssertionError("first-component learner rejected consistent deterministic traces")
+        learned_first.append(learned)
+    for machine in second_truth:
+        traces = [_trace(machine, data_rng, train_length) for _ in range(component_episodes)]
+        started = time.perf_counter()
+        learned = discover_stateful_primitive(traces)
+        component_build_ms += (time.perf_counter() - started) * 1000.0
+        if learned is None:
+            raise AssertionError("second-component learner rejected consistent deterministic traces")
+        learned_second.append(learned)
 
     compositional_rows = []
     direct_rpni_rows = []
