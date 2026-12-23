@@ -867,3 +867,46 @@ Corrective code committed on PR #55:
 - Added a regression test where an identical edge example is deliberately repeated in the random source file.
 
 The random reservoir remains sampled without replacement, so selected random training and test rows do not overlap by row identity. This patch does not yet prove that the real PSB2 source files are duplicate-free within the random pool, does not resolve the dataset's explicit-license blocker, and has not yet been confirmed by a completed CI run. Do not claim PSB2 benchmark evidence or G2 passage from this adapter change. The adapter remains a split-integrity implementation pending validation against authorized, checksum-pinned data.
+
+
+
+## 2026-12-23 G6 strict-disjoint truncation artifact — inspected and hash-verified
+
+**Corrected research workflow:** [51389664196](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51389664196), artifact `stateful-truncation-disjoint`, ID `17689995404`.  
+**Archive SHA-256:** `24402e6bd36452840588ae26ebe5b05a5a587e65cf462dab0e1d8b686dbae9d4` (matches GitHub artifact digest).  
+**JSON payload SHA-256:** `79078e0baf4a74d2a39c553b5673cc9d326da41870b60adbfd536646d69b0dfd`.
+
+The artifact was downloaded and its raw JSON inspected independently:
+- 2,592 per-task/learner records; all 2,592 marked valid.
+- Per-record `train_test_sequence_overlap_count`: maximum 0 and sum 0.
+- Configuration declares `strict_unique_disjoint`; 3 seeds (20261228–20261230), nominal generator tiers 4/8, 12 tasks per tier/seed, budgets 16/32/64, prefix caps 2/4/6/8, 64 training episodes and 100 full-length held-out sequences per task.
+- Scope remains synthetic deterministic Mealy machines, without noisy labels or internal missing events.
+- Aggregation is median and MAD across seed-level task medians; these are not confidence intervals.
+
+At budget 64, EDSM exact-machine recovery (median across seed-level task medians) was:
+
+| Nominal generator tier | Prefix cap 2 | Prefix cap 4 | Prefix cap 6 | Prefix cap 8 |
+|---:|---:|---:|---:|---:|
+| 4 | 19.5% | 100% | 100% | 100% |
+| 8 | 6% | 34.5% | 73% | 95% |
+
+For nominal tier 8, EDSM event accuracy/coverage was 71.0%/71.0% at cap 2 and 99.31%/98.94% at cap 8. At tier 4, it was 83.0%/83.0% at cap 2 and 100%/100% at cap 8.
+
+At tier 8, state-merging exact recovery at budget 64 was 6%, 27%, 66.5%, and 93% at caps 2/4/6/8, respectively. Prefix-tree exact recovery was 0% throughout these conditions and its event coverage was 0%; this is an abstaining/memorization control, not a valid positive-coverage G6 denominator.
+
+**Interpretation:** the strict-disjoint full-sequence split correction is now empirically verified in the artifact. The task remains difficult when training episodes expose only very short prefixes, especially for nominal tier 8. At cap 8, EDSM and state-merging approach high exact recovery. This is descriptive evidence across only three seeds and a narrow binary-input, length-8 synthetic setting. It does not establish the frozen ≥80% clean-advantage retention criterion: a confirmatory clean comparator and retention denominator were not predeclared for this experiment.
+
+**Decision:** this supersedes the immediately preceding ledger note saying the strict-disjoint benchmark had not yet run. G6 remains NOT PASSED.
+
+
+## 2026-12-23 G2 PSB2 adapter follow-up — within-random duplicates and all-edge exclusion
+
+Further source review found two residual edge cases in the first correction: repeated identical examples within the random JSONL source could be assigned across train/test, and when the edge set exceeded the edge-training budget, an unselected edge example could still appear in the random test pool.
+
+The adapter now:
+- Excludes every canonical edge example from the random stream, not only the selected edge-training subset.
+- Deduplicates canonical JSON examples within the random stream before reservoir sampling.
+- Counts edge/random exclusions and repeated random rows separately.
+- Has regression tests for repeated random rows and for an edge example not selected into the limited edge-training subset.
+
+Latest PR #55 commit: `d6038310f26f7729b3c302cf25f19635b80308ec`. These last changes have not yet passed a completed CI run. The project-defined split remains distinct from canonical PSB2 evaluation; dataset license and independently pinned trusted digests remain unresolved. G2 remains NOT PASSED.
