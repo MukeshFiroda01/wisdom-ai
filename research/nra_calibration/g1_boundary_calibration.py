@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from math import sqrt
+from math import isfinite, sqrt
 from pathlib import Path
 from typing import Iterable
 
@@ -94,8 +94,8 @@ def run_calibration(
         raise ValueError("tasks must be positive, train_size >=100, validation_size >=200")
     if not families or any(family not in FAMILIES for family in families):
         raise ValueError("families must be a non-empty subset of the predeclared null families")
-    if not bandwidths or any(value <= 0 for value in bandwidths):
-        raise ValueError("bandwidths must be positive and non-empty")
+    if not bandwidths or any(not isfinite(value) or value <= 0 for value in bandwidths):
+        raise ValueError("bandwidths must be finite, positive, and non-empty")
 
     family_results = []
     for family_index, family in enumerate(families):
