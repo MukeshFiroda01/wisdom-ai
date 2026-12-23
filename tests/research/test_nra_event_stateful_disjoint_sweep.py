@@ -22,6 +22,9 @@ def test_disjoint_sweep_uses_zero_overlap_and_preserves_seed_level_results():
         for row in result["aggregate"]
     )
     assert all(row["seed_count"] == 2 for row in result["aggregate"])
+    modular_rows = [row for row in result["aggregate"] if row["family"] == "modular"]
+    assert modular_rows
+    assert all(row["random_mealy_nominal_states"] is None for row in modular_rows)
 
 
 def test_disjoint_sweep_rejects_capacity_overflow_and_duplicate_seeds():
