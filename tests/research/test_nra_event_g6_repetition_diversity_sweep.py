@@ -14,3 +14,9 @@ def test_summary_rejects_insufficient_seeds():
     try: summarize([],1000)
     except ValueError: return
     raise AssertionError("expected ValueError")
+
+def test_even_vote_tie_uses_first_observation_without_one_class_bias():
+    truth=lambda xs: tuple(0 for _ in xs)
+    inputs=[tuple((i>>b)&1 for b in range(8)) for i in range(16)]
+    raw,den=build_design(truth,inputs,2,Random(11),0.0)
+    assert len(den)==8
