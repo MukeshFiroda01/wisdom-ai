@@ -7,6 +7,10 @@ on:
     paths:
       - ".github/workflows/nra-g1-alternative-null-retry.yml"
 
+concurrency:
+  group: nra-g1-null-retry-${{ github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
