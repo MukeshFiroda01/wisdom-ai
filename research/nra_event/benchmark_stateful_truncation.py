@@ -78,18 +78,23 @@ def run(
                     train_inputs, heldout_inputs = _sample_disjoint_sequences(
                         data_rng, train_episodes, test_sequences, train_length, alphabet_size=2
                     )
+                    full_episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
+                    uniforms = [data_rng.random() for _ in range(train_episodes)]
+                    heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
                 else:
-                    train_inputs = [
-                        tuple(data_rng.randrange(2) for _ in range(train_length))
-                        for _ in range(train_episodes)
-                    ]
+                    # Preserve the original IID RNG draw order for historical comparability.
+                    full_episodes = []
+                    uniforms = []
+                    for _ in range(train_episodes):
+                        inputs = tuple(data_rng.randrange(2) for _ in range(train_length))
+                        full_episodes.append((inputs, oracle(inputs)))
+                        uniforms.append(data_rng.random())
                     heldout_inputs = [
                         tuple(data_rng.randrange(2) for _ in range(train_length))
                         for _ in range(test_sequences)
                     ]
-                full_episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
-                uniforms = [data_rng.random() for _ in range(train_episodes)]
-                heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
+                    heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
+                    train_inputs = [inputs for inputs, _ in full_episodes]
                 sequence_overlap_count = len(set(train_inputs).intersection(heldout_inputs))
                 if disjoint_sequences and sequence_overlap_count != 0:
                     raise AssertionError("strict-disjoint split contains train/held-out overlap")
