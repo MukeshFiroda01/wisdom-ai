@@ -697,3 +697,35 @@ On 2026-12-23, PR #31 was updated:
 
 This supplies a third distinct synthetic task design alongside the FSM composition and temporal system-identification studies. However, these are separate task-specific benchmark procedures, not yet a demonstrated single NRA discovery-and-reuse mechanism transferred unchanged across three domains. Therefore the three-domain evidence is promising but does not by itself satisfy G4's cross-domain transfer claim. G4 remains open.
 
+
+
+### Fresh continuation check — 2026-12-23 13:20 UTC
+
+#### G4 temporal intervention domain — confirmatory matched-sample artifact re-inspected
+
+PR #27; run `51132785348`; artifact ID `17579281536`. The downloaded JSON parses cleanly and the protocol is 30 independent seeds, 2,000 observational rows, 2,000 independent interventional test rows, and intervention training sizes 250, 1,000, 4,000. The primary comparison is correctly sample-matched observational-only OLS versus intervention-only OLS, using the same estimator and equal training-row counts.
+
+| Intervention training rows | Mean matched interventional RMSE reduction | 95% seed-bootstrap CI |
+|---:|---:|---:|
+| 250 | 43.49% | 43.12%–43.85% |
+| 1,000 | 43.61% | 43.25%–43.95% |
+| 4,000 | 43.64% | 43.29%–43.98% |
+
+The model estimates a known one-step linear transition under latent disturbance confounding. It is a synthetic temporal system-identification task, not physical plant validation. The benchmark's own domain note explicitly says the estimator is still OLS and the task semantics/intervention protocol differ from the static regression domain. This is useful evidence for intervention-based identification, not yet evidence of a common NRA-discovered reusable primitive.
+
+#### G4 dispatch-policy artifact repair — checks
+
+PR #31 head `fae760c659d31897fa851b6b7a56c4a0c825e741`. The fresh PR workflow run `51340287923` completed with regression success; its multi-seed job was skipped because this was a pull-request event. The push-triggered full 30-seed rerun `51340281615` was queued at this snapshot. The previous artifact (run `51225067950`) had the documented invalid JSON suffix. The repaired artifact must be obtained from the new push run before the result is counted as reproducible. The CLI serialization regression test passed in the PR regression job.
+
+#### Queue refresh
+
+- G1 zero-proposal-safe retry/aggregation `51338481255`: regression passed; retry matrix had 1 shard in progress and 9 queued. No aggregate yet.
+- G1 alternative-null matrix `51331888173`: workload profile/regression passed; 4 shards completed, 4 in progress, 22 queued at this snapshot. Newer run `51338472073` still had its initial workload-profile and regression jobs queued.
+- G1 heavy-tail verifier `51325525076`: regression passed; 18/30 shards completed, 1 in progress, 11 queued. No full aggregate.
+- G1 paired-global diagnostic `51317134223`: regression passed; paired pilot still in progress.
+- G4 equal-supervision PR #50: pytest `51337897283` now passed; the multi-seed audit had already passed. This remains one synthetic FSM domain.
+- G7 environment capture `51338794549` and pytest `51338794583` both passed.
+- Evidence-ledger branch update at commit `770629cc9cfb58713351fcefea2c1e1fcb0ccb61` triggered its own tests and primitive-wide CI; the newest primitive-wide run `51340366153` was in progress and standard tests `51340365797` were queued.
+
+Official statuses unchanged: G1 failed; G2 failed; G3 passed only within bounded nine-operator DSL; G4 open; G5 failed; G6 failed; G7 open. All PRs remain unmerged. No threshold or pass criterion changed.
+
