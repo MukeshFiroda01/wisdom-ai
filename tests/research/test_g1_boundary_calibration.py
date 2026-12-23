@@ -52,3 +52,15 @@ def test_calibration_reports_joint_false_acceptance_across_bandwidths():
     assert max(individual, default=0) <= joint <= sum(individual)
     assert 0 <= family["any_bandwidth_false_acceptance_rate_all_tasks"] <= 1
     assert len(family["any_bandwidth_false_acceptance_wilson_95"]) == 2
+
+
+@pytest.mark.parametrize("bandwidth", [float("nan"), float("inf"), float("-inf")])
+def test_calibration_rejects_non_finite_bandwidths(bandwidth):
+    with pytest.raises(ValueError, match="finite, positive"):
+        run_calibration(
+            tasks_per_family=1,
+            train_size=120,
+            validation_size=400,
+            families=("smooth_nonlinear",),
+            bandwidths=(bandwidth,),
+        )
