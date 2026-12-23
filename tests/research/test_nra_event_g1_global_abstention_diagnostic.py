@@ -1,0 +1,14 @@
+from research.nra_event.benchmark_g1_global_abstention_diagnostic import run
+
+
+def test_paired_abstention_diagnostic_keeps_true_and_null_families():
+    result = run(seeds=(20271201, 20271202), tasks_per_family=1)
+    assert len(result["per_family"]) == 7
+    true_switch = result["per_family"][0]
+    assert true_switch["family"] == "true_switch"
+    assert true_switch["strict"]["proposed"] <= 2
+    assert true_switch["permissive_global"]["proposed"] <= 2
+    assert all(row["is_null_control"] for row in result["per_family"][1:])
+    assert result["protocol"]["only_changed_parameter"].startswith(
+        "allow_ambiguous_global_baseline"
+    )
