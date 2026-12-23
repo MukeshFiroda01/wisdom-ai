@@ -55,8 +55,17 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
             start=time.perf_counter(); learned=discover_stateful_primitive(traces); comp_ms+=(time.perf_counter()-start)*1000
             if learned is None: raise AssertionError("component learner rejected deterministic traces")
             target.append(learned)
-    rows={k:[] for k in ("compositional_reuse","direct_rpni_equal_supervision","direct_edsm_equal_supervision")}
-    comp_build=direct_rpni_ms=direct_edsm_ms=0.0; heldout_total=0
+    if direct_per_pair % 2:
+        raise ValueError("episode budget must be even for output-label-matched control")
+    output_matched_per_pair = direct_per_pair // 2
+    rows={k:[] for k in (
+        "compositional_reuse", "direct_rpni_input_event_matched",
+        "direct_edsm_input_event_matched", "direct_rpni_output_label_matched",
+        "direct_edsm_output_label_matched",
+    )}
+    comp_build=direct_rpni_ms=direct_edsm_ms=0.0
+    direct_rpni_output_matched_ms=direct_edsm_output_matched_ms=0.0
+    heldout_total=0
     for i,first in enumerate(first_truth):
       for j,second in enumerate(second_truth):
         truth=compose_stateful_primitives(first,second)
@@ -68,11 +77,21 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
         # encoded jointly as one four-valued output symbol per input event.
         training=[_paired_trace(first,second,dr,train_length) for _ in range(direct_per_pair)]
         start=time.perf_counter(); rpni=discover_stateful_primitive(training); direct_rpni_ms+=(time.perf_counter()-start)*1000
-        rows["direct_rpni_equal_supervision"].append(_score_final_projection(rpni,held) if rpni else {
+        rows["direct_rpni_input_event_matched"].append(_score_final_projection(rpni,held) if rpni else {
           "composed_tasks":1,"heldout_sequences":len(held),"mean_exact_sequence_rate":0.0,
           "mean_defined_rate":0.0,"exact_composed_tasks":0,"exact_composed_task_rate":0.0})
         start=time.perf_counter(); edsm=discover_edsm_mealy(training); direct_edsm_ms+=(time.perf_counter()-start)*1000
-        rows["direct_edsm_equal_supervision"].append(_score_final_projection(edsm,held) if edsm else {
+        rows["direct_edsm_input_event_matched"].append(_score_final_projection(edsm,held) if edsm else {
+          "composed_tasks":1,"heldout_sequences":len(held),"mean_exact_sequence_rate":0.0,
+          "mean_defined_rate":0.0,"exact_composed_tasks":0,"exact_composed_task_rate":0.0})
+        # Nested half-budget arm: two label-channel values per event, half as many events.
+        output_training=training[:output_matched_per_pair]
+        start=time.perf_counter(); rpni_out=discover_stateful_primitive(output_training); direct_rpni_output_matched_ms+=(time.perf_counter()-start)*1000
+        rows["direct_rpni_output_label_matched"].append(_score_final_projection(rpni_out,held) if rpni_out else {
+          "composed_tasks":1,"heldout_sequences":len(held),"mean_exact_sequence_rate":0.0,
+          "mean_defined_rate":0.0,"exact_composed_tasks":0,"exact_composed_task_rate":0.0})
+        start=time.perf_counter(); edsm_out=discover_edsm_mealy(output_training); direct_edsm_output_matched_ms+=(time.perf_counter()-start)*1000
+        rows["direct_edsm_output_label_matched"].append(_score_final_projection(edsm_out,held) if edsm_out else {
           "composed_tasks":1,"heldout_sequences":len(held),"mean_exact_sequence_rate":0.0,
           "mean_defined_rate":0.0,"exact_composed_tasks":0,"exact_composed_task_rate":0.0})
     def aggregate(items):
@@ -89,18 +108,30 @@ def _seed_run(seed,components_per_side=COMPONENTS_PER_SIDE,component_episodes=CO
     for key,items in rows.items():
         results[key]=aggregate(items)
     results["compositional_reuse"].update({"component_learning_wall_ms":comp_ms,"composition_wall_ms":comp_build,"setup_wall_ms":comp_ms+comp_build})
-    results["direct_rpni_equal_supervision"].update({"learning_wall_ms":direct_rpni_ms,"setup_wall_ms":direct_rpni_ms})
-    results["direct_edsm_equal_supervision"].update({"learning_wall_ms":direct_edsm_ms,"setup_wall_ms":direct_edsm_ms})
+    results["direct_rpni_input_event_matched"].update({"learning_wall_ms":direct_rpni_ms,"setup_wall_ms":direct_rpni_ms})
+    results["direct_edsm_input_event_matched"].update({"learning_wall_ms":direct_edsm_ms,"setup_wall_ms":direct_edsm_ms})
+    results["direct_rpni_output_label_matched"].update({"learning_wall_ms":direct_rpni_output_matched_ms,"setup_wall_ms":direct_rpni_output_matched_ms})
+    results["direct_edsm_output_label_matched"].update({"learning_wall_ms":direct_edsm_output_matched_ms,"setup_wall_ms":direct_edsm_output_matched_ms})
+    # A direct paired output is encoded as one four-valued symbol (2*m+f),
+    # but represents two binary label-channel values. Count channel values,
+    # not serialized integer symbols, in the supervision-volume comparison.
     return {"seed":seed,"configuration":{"components_per_side":components_per_side,"composed_tasks":components_per_side**2,
       "component_episodes_each":component_episodes,"direct_episodes_each_composed_task":direct_per_pair,
+      "direct_output_label_matched_episodes_each_composed_task":output_matched_per_pair,
       "training_episodes_total_per_route":total,"training_event_symbols_total_per_route":total*train_length,
+      "output_label_matched_direct_episodes_total":output_matched_per_pair*(components_per_side**2),
+      "output_label_matched_direct_event_symbols_total":output_matched_per_pair*(components_per_side**2)*train_length,
+      "compositional_output_label_channel_values_total":total*train_length,
+      "direct_output_label_channel_values_total":2*total*train_length,
+      "output_label_matched_direct_output_label_channel_values_total":2*output_matched_per_pair*(components_per_side**2)*train_length,
+      "direct_to_compositional_output_label_channel_value_ratio":2.0,
       "direct_label_encoding":"2*intermediate_output + final_output; both supervision channels available on each direct episode",
-      "intermediate_supervision":"matched: component route receives first and second component labels; direct route receives paired intermediate/final labels",
+      "intermediate_supervision":"input-event budget matched only; component route has one output channel per event, direct route has two; direct output-label channel-value volume is 2x",
       "heldout_sequences_total":heldout_total},"methods":results}
 
 def summarize(rows,bootstrap_replicates=BOOTSTRAP_REPLICATES):
     if len(rows)<2 or bootstrap_replicates<1000: raise ValueError("need >=2 seeds and >=1000 bootstrap replicates")
-    names=("compositional_reuse","direct_rpni_equal_supervision","direct_edsm_equal_supervision")
+    names=("compositional_reuse","direct_rpni_input_event_matched","direct_edsm_input_event_matched","direct_rpni_output_label_matched","direct_edsm_output_label_matched")
     rng=np.random.default_rng(20281228); ix=rng.integers(0,len(rows),size=(bootstrap_replicates,len(rows)))
     out={}
     for name in names:
@@ -113,7 +144,7 @@ def summarize(rows,bootstrap_replicates=BOOTSTRAP_REPLICATES):
           "median_setup_wall_ms":float(statistics.median(r["methods"][name]["setup_wall_ms"] for r in rows))}
     paired_rng=np.random.default_rng(20281230)
     paired={}
-    for comparator in ("direct_rpni_equal_supervision","direct_edsm_equal_supervision"):
+    for comparator in ("direct_rpni_input_event_matched","direct_edsm_input_event_matched","direct_rpni_output_label_matched","direct_edsm_output_label_matched"):
         paired[comparator]={}
         for metric in ("mean_exact_sequence_rate","exact_composed_task_rate"):
             delta=np.asarray([r["methods"]["compositional_reuse"][metric]-r["methods"][comparator][metric] for r in rows],dtype=float)
@@ -124,16 +155,18 @@ def summarize(rows,bootstrap_replicates=BOOTSTRAP_REPLICATES):
               "seeds_direct_wins":int((delta<0).sum())}
     return {"seed_count":len(rows),"training_episodes_per_seed_per_route":rows[0]["configuration"]["training_episodes_total_per_route"],
       "training_event_symbols_per_seed_per_route":rows[0]["configuration"]["training_event_symbols_total_per_route"],
+      "output_label_matched_direct_episodes_per_seed":rows[0]["configuration"]["output_label_matched_direct_episodes_total"],
+      "output_label_matched_direct_event_symbols_per_seed":rows[0]["configuration"]["output_label_matched_direct_event_symbols_total"],
       "heldout_sequences_per_seed":rows[0]["configuration"]["heldout_sequences_total"],"methods":out,
       "paired_comparisons":paired,
-      "scope_warning":"Synthetic deterministic binary Mealy domain. Both routes receive intermediate and final supervision, but label encoding differs. One domain cannot establish G4's three-independent-domain criterion."}
+      "scope_warning":"Synthetic deterministic binary Mealy domain. Input-event-matched and output-label-matched direct arms are both reported; the latter uses half as many episodes and input events. No single arm matches both budgets simultaneously. One domain cannot establish G4's three-independent-domain criterion."}
 
 def run_many(seeds=DEFAULT_SEEDS):
     if len(seeds)<2 or len(set(seeds))!=len(seeds): raise ValueError("need >=2 unique seeds")
     rows=[_seed_run(s) for s in seeds]
     return {"protocol":{"seeds":list(seeds),"independent_seed_count":len(seeds),"episodes_per_route":2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES,
       "event_symbols_per_route":2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES*TRAIN_LENGTH,
-      "direct_supervision":"paired intermediate/final output labels on each direct episode","bootstrap_unit":"independent seed",
+      "direct_supervision":"two direct arms: input-event-matched (512 episodes) and output-label-matched (256 episodes); both intermediate and final labels observed per direct event","output_label_matched_direct_episodes":(2*COMPONENTS_PER_SIDE*COMPONENT_EPISODES)//2,"output_label_matched_direct_label_channel_values_match_compositional":True,"bootstrap_unit":"independent seed",
       "bootstrap_replicates":BOOTSTRAP_REPLICATES},"summary":summarize(rows),"per_seed":rows}
 
 if __name__=="__main__":
