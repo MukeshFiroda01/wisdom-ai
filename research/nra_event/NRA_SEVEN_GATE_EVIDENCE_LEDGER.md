@@ -516,3 +516,28 @@ The raw CI artifacts for the temporal intervention, dispatch-policy, and correct
 - **FSM equal-supervision control (30 seeds):** compositional reuse reaches 100% exact sequence and task rates. Direct RPNI reaches 96.252% sequence / 85.000% task rates; direct EDSM reaches 98.042% / 90.417%. The paired compositional advantages remain positive under seed-bootstrap intervals. This corrects the earlier unequal-supervision comparison; the original must remain labelled supervision-confounded.
 
 The temporal and dispatch tasks use least-squares linear estimation (per-arm for dispatch), so they are distinct synthetic domains but not distinct learning paradigms. FSM composition uses a different structural learner. Even so, one unchanged NRA discovery/reuse mechanism has not been demonstrated across three independent domains, and external domain validation is absent. **G4 remains open, not passed.** These are positive bounded synthetic results and do not alter the official 1/7 gate status.
+
+
+## 2026-12-23 follow-up — G1 calibration and strict G6 evaluation infrastructure
+
+This follow-up records additional committed code. No new gate result is claimed.
+
+### G1 — end-to-end null calibration harness (PR #56)
+- Added `research/nra_calibration/g1_boundary_calibration.py`.
+- The contextual candidate and threshold are selected on training data; the local boundary diagnostic is evaluated on a separately generated validation sample.
+- Seven predeclared no-hard-mean-switch families are reported separately: smooth nonlinear, smooth gradual transition, homoskedastic sparse-affine, heteroskedastic context, correlated heteroskedastic context, heavy-tailed sparse-affine, and high-dimensional smooth null.
+- Reports false accepts over all tasks, false acceptance conditional on an available diagnostic, Wilson 95% intervals, candidate discovery coverage, abstentions, and joint false acceptance across the bandwidth sweep.
+- A dedicated GitHub Actions workflow runs a small smoke calibration on PRs and supports a 10,000-task-per-family manual run.
+- The full calibration has **not** been executed. The harness is not a calibration result; G1 remains failed.
+
+### G6 — full strict-disjoint multi-seed sweep (PR #55)
+- Added `benchmark_stateful_disjoint_sweep.py`, which runs the existing stateful learners across multiple seeds and state-complexity tiers with unique, disjoint train/test input sequences.
+- The default binary length-8 setting checks capacity before running; 64 training sequences plus 100 held-out sequences fit within the 256-sequence space.
+- Per-seed summaries are preserved and aggregate medians/MADs are calculated across seed-level task medians, not pooled task rows.
+- A CI benchmark step uploads the strict-disjoint results as a separate artifact. The original IID-with-replacement benchmark and its results remain unchanged.
+- The full sweep is queued/pending CI and has not yet produced validated results. G6 remains failed under its frozen robustness-retention floor.
+
+### CI state at this update
+The new PR #55 and PR #56 workflow runs are queued. Earlier G1/G6 research workflows remain in progress; PR #57's manifest tests and PR #39's evidence-ledger tests are pending/in progress. No pending run is treated as a pass.
+
+**Official status unchanged:** 1/7 passed (G3 bounded to the declared nine-operator DSL); G1, G2, G5 and G6 failed; G4 and G7 open.
