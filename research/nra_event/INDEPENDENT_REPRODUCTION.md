@@ -450,3 +450,17 @@ The experiment separates observation budget from learner-input trace count: all 
 ### Divide-and-conquer execution note
 
 Work is kept in isolated gate branches and separate jobs. G1 recovery, G1 paired diagnostic, G2 held-out audit, G4 FSM audit, G5 cost sensitivity, G6 denoising and G7 reproduction packaging remain separate work packages. Completed artifacts are recorded independently; queued jobs are not treated as evidence. The G6 PR #49 sweep is a new independent follow-up and does not supersede the existing G6 primary audit.
+
+
+### G4 equal-supervision control (PR #50; pending CI)
+
+Draft PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/50  
+Branch: `research/nra-g4-equal-supervision-control`.
+
+The earlier FSM domain experiment matched episode and event-symbol counts but gave the component-learning route intermediate labels unavailable to direct learners. That is a material supervision confound. The new control gives direct learners paired intermediate/final labels encoded as a four-valued output symbol (`2 × intermediate + final`), then scores the final output projection. The component route still learns each component from its corresponding labels. Both routes receive 512 episodes and 4,096 event-symbol positions per seed. The experiment uses 30 seeds and seed-bootstrap intervals.
+
+This control tests whether the earlier compositional advantage survives when the direct learner also receives intermediate supervision. It remains a synthetic FSM domain and cannot alone satisfy G4's three-independent-domain requirement. Regression and multi-seed jobs are queued; no new result or gate change yet.
+
+### G1 heavy-tail verifier workflow correction
+
+The G1 heavy-tail verifier workflow had a skipped shard job on a pull-request event because its matrix job was guarded by `github.event_name == 'push'`. The workflow now also declares `workflow_dispatch`, and the branch workflow definition was committed at `336356195ef463667f86114b11c768960b67f181`. The prior skipped job is not evidence; a new push-triggered or manual run must complete and its shard artifacts must be inspected before reporting results.
