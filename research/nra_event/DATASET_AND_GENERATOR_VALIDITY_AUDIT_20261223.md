@@ -280,3 +280,21 @@ Current findings:
 The available source review does **not** show that all NRA datasets are corrupted. It shows that most are researcher-authored synthetic datasets, so their conclusions are necessarily bounded. G1 has a specific mismatch between a smooth nonlinear control and a residual-mean verifier. G2/G3/G5 use a known toy DSL; G4 uses three different synthetic methods rather than one common mechanism; G6 uses narrow synthetic automata; G7 has no external reproduction yet.
 
 The right response is not to discard all scores or to blame every failure on the datasets. It is to repair the confirmed measurement defect, independently validate the generators and labels, broaden the task distributions, and then rerun the frozen gates. Until that is done, the existing results are useful falsification evidence within their stated synthetic scope—not a final verdict on NRA's real-world potential.
+
+
+## 9. Follow-up G1 source check — negative-control coverage
+
+A separate source inspection of `benchmark_contextual_negative_controls.py` found a second smooth-control design, distinct from the tanh family described above:
+
+- `smooth_nonlinear_no_gate`: `clean = sin(1.25*x1) + 0.35*x2**2`; the proposed context feature is not used in the clean data-generating function.
+- `linear_heteroscedastic_noise`: the clean conditional mean is linear and fixed, while the noise scale changes with `x0).
+- Both controls use 220 training rows and 100 held-out rows per task.
+- The script's default is only **3 tasks per family**. That default is a smoke-test setting, not adequate evidence for a stable false-discovery-rate estimate. Any report using this script must record the actual `--tasks` value and show task-level intervals; the default output should not be promoted as confirmatory evidence.
+
+This source check does not invalidate the separate 94/94 smooth-control result in the alternative-null matrix. It establishes that the repository contains multiple distinct smooth/non-switch controls, which must not be pooled under one family label without recording their exact equations, feature roles, sample sizes and task counts.
+
+### New executable characterization
+
+PR #52 adds `tests/research/test_nra_event_g1_construct_validity.py` on a clean one-file branch. It checks (a) continuity of a smooth tanh function at the proposed threshold, (b) a nonzero jump for a hard step, and (c) that the current residual-mean verifier nevertheless accepts the smooth tanh control. The third test deliberately characterizes the known limitation; it is not a fix and must be replaced when a continuity-aware verifier is implemented.
+
+No new G1 benchmark result or gate pass is claimed by these source-level checks.
