@@ -56,6 +56,7 @@ jobs:
           tests/research/test_nra_event_stateful_edsm.py
           tests/research/test_nra_event_stateful_sample_efficiency.py
           tests/research/test_nra_crossgate_split_characterization.py
+          tests/research/test_nra_event_stateful_disjoint_sweep.py
           tests/research/test_nra_event_stateful_sample_efficiency_sweep.py
           tests/research/test_nra_event_stateful_composition.py
           tests/research/test_nra_event_stateful_truncation.py
@@ -178,6 +179,19 @@ jobs:
         with:
           name: stateful-complexity-sweep
           path: /tmp/stateful-sweep-results.json
+          if-no-files-found: error
+      - name: Run multi-seed strict-disjoint G6 unseen-sequence sweep
+        run: >-
+          python -m research.nra_event.benchmark_stateful_disjoint_sweep
+          --tasks 20 --seeds 20261223 20261224 20261225
+          --state-sizes 4 8 --budgets 4 8 16 32 64
+          --train-length 8 --test-sequences 100
+          --output /tmp/stateful-strict-disjoint-sweep.json
+      - name: Upload strict-disjoint G6 results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-strict-disjoint-sweep
+          path: /tmp/stateful-strict-disjoint-sweep.json
           if-no-files-found: error
       - name: Run multi-seed structural robustness benchmark
         run: >-
