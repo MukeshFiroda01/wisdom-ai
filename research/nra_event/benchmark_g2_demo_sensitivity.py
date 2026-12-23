@@ -161,4 +161,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     payload = run(args.seeds, args.demonstrations, args.bootstrap_replicates)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
