@@ -19,6 +19,10 @@ on:
       - ".github/workflows/nra-g2-cross-task-utility-audit.yml"
   workflow_dispatch:
 
+concurrency:
+  group: nra-g2-cross-task-utility-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
