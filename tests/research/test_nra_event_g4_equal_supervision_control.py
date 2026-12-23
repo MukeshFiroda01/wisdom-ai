@@ -6,15 +6,15 @@ def test_equal_supervision_budget_and_label_protocol():
     c=row["configuration"]
     assert c["training_episodes_total_per_route"]==32
     assert c["training_event_symbols_total_per_route"]==128
-    assert c["compositional_output_label_symbols_total"]==128
-    assert c["direct_output_label_symbols_total"]==256
-    assert c["direct_to_compositional_output_label_ratio"]==2.0
+    assert c["compositional_output_label_channel_values_total"]==128
+    assert c["direct_output_label_channel_values_total"]==256
+    assert c["direct_to_compositional_output_label_channel_value_ratio"]==2.0
     assert "input-event budget matched only" in c["intermediate_supervision"]
     assert "both supervision channels" in c["direct_label_encoding"]
     assert c["direct_output_label_matched_episodes_each_composed_task"]==1
     assert c["output_label_matched_direct_episodes_total"]==16
     assert c["output_label_matched_direct_event_symbols_total"]==64
-    assert c["output_label_matched_direct_output_label_symbols_total"]==128
+    assert c["output_label_matched_direct_output_label_channel_values_total"]==128
     assert set(row["methods"])=={
         "compositional_reuse", "direct_rpni_input_event_matched",
         "direct_edsm_input_event_matched", "direct_rpni_output_label_matched",
