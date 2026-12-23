@@ -1,0 +1,16 @@
+from random import Random
+from research.nra_event.benchmark_g6_repetition_diversity_sweep import build_design, summarize
+
+def test_designs_keep_raw_budget_and_reduce_unique_traces():
+    truth=lambda xs: tuple(xs)
+    inputs=[tuple((i>>b)&1 for b in range(8)) for i in range(16)]
+    for factor in (1,2,4,8):
+        raw,den=build_design(truth,inputs,factor,Random(7),0.0)
+        assert len(raw)==16
+        assert len(den)==16//factor
+        assert all(y==truth(x) for x,y in den)
+
+def test_summary_rejects_insufficient_seeds():
+    try: summarize([],1000)
+    except ValueError: return
+    raise AssertionError("expected ValueError")
