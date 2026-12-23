@@ -436,3 +436,17 @@ For EDSM, exact held-out rates were:
 For the predeclared clean-advantage-retention metric against the same-design prefix-tree baseline, EDSM majority-denoised retention was 95.05% at 1% corruption (95% seed-bootstrap CI 93.53%–96.43%), 70.40% at 5% (67.54%–73.29%), and 36.23% at 10% (32.96%–39.58%). State-merging retention was 95.84%, 73.08%, and 38.05%, respectively. Thus the repeated-majority design is a substantial improvement under this particular noise model and exceeds the 80% retention floor at 1%, but not at 5% or 10%.
 
 This does not replace the frozen G6 random-episode audit: the acquisition design changes input-sequence diversity, and repeated sequences give multiple noisy observations of the same input/output positions. It is exploratory evidence for a noise-mitigation strategy, not a G6 pass. The next useful test is a predeclared repetition/diversity sweep under the same 16-episode budget, with the frozen random design retained as the primary comparator. No gate threshold or official status is changed.
+
+
+### G6 follow-up work package — fixed-budget repetition/diversity sweep (PR #49; pending CI)
+
+Draft PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/49  
+Branch: `research/nra-g6-repetition-diversity-sweep`.
+
+This work package tests repetition factors 1, 2, 4 and 8 under a fixed budget of 16 raw oracle episodes × 8 symbols (128 symbols). It compares raw repeated traces with per-sequence majority-denoised traces across 0%, 1%, 5% and 10% output corruption, using prefix-tree, state-merging and EDSM learners. The experiment uses 30 seeds × 20 tasks/seed and seed-bootstrap intervals. For even-sized voting groups, ties fall back to the first observation to avoid a systematic class-1 bias.
+
+The experiment separates observation budget from learner-input trace count: all methods consume 16 raw episodes, while majority-denoised learners receive 16/factor compressed traces. Unique input-sequence diversity also changes with repetition factor. This is an exploratory design sweep, not a replacement for the frozen G6 random-episode audit. Regression and 30-seed jobs are queued; no result is available yet, and no gate status changes.
+
+### Divide-and-conquer execution note
+
+Work is kept in isolated gate branches and separate jobs. G1 recovery, G1 paired diagnostic, G2 held-out audit, G4 FSM audit, G5 cost sensitivity, G6 denoising and G7 reproduction packaging remain separate work packages. Completed artifacts are recorded independently; queued jobs are not treated as evidence. The G6 PR #49 sweep is a new independent follow-up and does not supersede the existing G6 primary audit.
