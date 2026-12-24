@@ -1003,3 +1003,42 @@ The current PR #55 head completed both research primitive and repository test wo
 ### Current overall decision
 
 No gate status changes. G3 remains a bounded pass only within the nine-operator DSL. G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall: 1/7 passed. No PR was merged.
+
+
+## 2026-12-24 follow-on source audit: G1 multiplicity and G5/G6 evidence scope
+
+### G1 — alpha/multiplicity mismatch found in PR #56 source
+
+Source inspected at PR #56 branch `research/g1-boundary-jump-diagnostic-20261223`:
+- `.github/workflows/nra-g1-calibration.yml` runs only a 20-task/family smoke on pull_request; the 10,000-task/family job runs only on workflow_dispatch. No workflow-dispatch action is available through the connected GitHub toolset in this session, so no full calibration was dispatched.
+- `research/nra_calibration/g1_boundary_calibration.py` evaluates three bandwidths (.25, .35, .50) at `alpha=0.05`, counts per-bandwidth acceptances, and separately reports whether any bandwidth accepts.
+- `research/nra_event/contextual_discontinuity_diagnostic.py` performs a nominal p-value test at the supplied alpha; its output explicitly says `calibrated:false`.
+
+Methodological consequence:
+- The frozen G1 false-discovery requirement is <=1%, but the current nominal per-bandwidth test uses alpha=.05.
+- Reporting the "any bandwidth" event compounds the selection issue because the same validation sample is searched across three bandwidths. These correlated bandwidth tests are not three independent replications, but the uncorrected union still cannot be assumed to have <=1% type-I error.
+- A larger run estimates the operating characteristics of this existing rule; it does not itself make the rule satisfy the 1% criterion.
+- Required next design decision: predeclare a single bandwidth before validation, or implement a predeclared family-wise correction (e.g. Holm/Bonferroni) for the three bandwidth tests, then independently calibrate the complete discovery-plus-diagnostic procedure. Keep all-task and conditional-on-availability rates, abstentions, candidate coverage, and per-family results. The final acceptance rule—not just each component—must meet the frozen <=1% criterion.
+- This is a newly identified methodology blocker, not a new measured false-positive rate. G1 remains FAILED.
+
+### G5 — current artifact is not evidence for the new counterbalanced instrumentation
+
+The current PR #59 source file `research/nra_event/benchmark_active_version_space.py` contains policy-order randomization and reports shared setup cost separately plus equally amortized setup metrics. However:
+- The current pull-request workflow run [51402859619](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859619) executed the pytest job only; it produced no benchmark artifact.
+- The active-version-space artifact from run [51402859463](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859463), artifact ID `17692177534`, is an older-format output and does not contain `policy_execution_order_randomized_per_task`, `mean_shared_task_setup_wall_ms`, or `mean_amortized_wall_ms_including_shared_task_setup`.
+- Therefore no inspected artifact yet demonstrates the PR #59 instrumentation in an actual benchmark run. Its tests and source are implementation evidence only. Do not cite the old artifact as a PR #59 counterbalanced result.
+- A benchmark must run from the exact PR #59 head and preserve per-task paired outcomes/order. Report per-policy amortized wall and CPU costs, paired task/seed uncertainty, query counts, held-out exactness, and clearly excluded costs. G5 remains FAILED.
+
+### G6 — structural-robustness artifact scope clarified
+
+Run [51402859463](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859463), artifact ID `17694988241`, contains `stateful-structural-robustness.json`:
+- 3 seeds (20261225–20261227), 8 tasks/configuration/seed, nominal states 4/8, input alphabets 2/3/4, output alphabets 2/4, budgets 4/16/32, horizon 8, 100 held-out sequences/task.
+- The protocol explicitly uses the same horizon and identical training/held-out sequences across learners. Aggregates are medians and MAD across three per-seed task medians.
+- This is a useful structural-complexity comparison, but not the predeclared G6 clean-versus-stress advantage-retention test; it also retains the finite horizon-8 sequence-space limitation.
+- Do not substitute this artifact for the strict-disjoint or clean/stress robustness protocol. G6 remains FAILED.
+
+### Operational status
+
+- PR #39 and PRs #54–#59 remain open/unmerged at the time of this audit.
+- Current-head CI passing is software execution evidence only.
+- No workflow dispatch was attempted through paid services or TinyFish. The G1 full calibration remains pending because the connected GitHub integration exposes no workflow-dispatch action.
