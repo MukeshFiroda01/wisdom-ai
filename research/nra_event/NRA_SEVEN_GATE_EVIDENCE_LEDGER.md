@@ -948,3 +948,58 @@ Five seeds (20261219–20261223), 200 training examples per cohort/seed, 2,000 p
 - Signed-zero-inclusive training: 5/5 synthesized programs; 10,000/10,000 positive held-out examples correct; 5,060/5,060 signed-zero boundary cases correct (100%; Wilson 95% CI 99.924–100%); zero wrong answers, exceptions or no-program outcomes.
 
 This is a fresh seed-range rerun of the same specification-boundary demonstration, not an independent task family, not PSB2, and not a 200-task unseen-task evaluation. It reinforces that the intended signed-zero semantics must be represented in demonstrations/specification. G2 remains NOT PASSED.
+
+
+## 2026-12-24 verified head/CI and artifact refresh
+
+This entry was added after checking the current heads of draft PRs #39 and #54–#59 and querying Actions runs for each exact head SHA. All seven PRs remain open, draft, and unmerged. The following pull-request-event workflows completed successfully on their respective current heads:
+
+| PR | Current head SHA (abbreviated) | Workflow conclusions |
+|---:|---|---|
+| #39 | c172ec8 | tests: success; NRA research primitive tests: success |
+| #54 | 9f272b7 | tests: success; NRA research primitive tests: success |
+| #55 | d603831 | tests: success; NRA research primitive tests: success |
+| #56 | e12c55b | tests: success; NRA research primitive tests: success; G1 null-calibration smoke: success |
+| #57 | c5c8641 | tests: success; NRA research primitive tests: success |
+| #58 | 6c6d695 | tests: success; NRA research primitive tests: success |
+| #59 | 3950296 | tests: success; NRA research primitive tests: success; behavior-normalized version-space benchmark: success |
+
+A successful workflow is software/experiment execution evidence, not by itself a scientific gate pass.
+
+### G1 — latest PR #56 smoke artifact inspected
+
+Workflow run [51402859525](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859525), artifact `nra-g1-null-calibration`, ID `17690629741`.
+- Archive SHA-256: `c4661d031f34ed1fab1f071c9215350f0f1f2c9e67e8bedd1322a660654178f6`.
+- JSON SHA-256: `029e1602af6ac67ba4e0f3166a1ff12bbf218471dbd309588e77ff0e21d81ce2`.
+- Only 20 tasks/family; training size 200; independent validation size 1,000; alpha .05; bandwidths .25/.35/.50.
+- False accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 (10%); all other five families 0/20.
+- Wilson 95% intervals for 0/20 still extend to 16.11%; for 1/20 they are 0.89–23.61%; for 2/20 they are 2.79–30.10%.
+- Candidate/diagnostic availability is limited in some families, so both all-task and conditional-on-availability rates remain necessary.
+- This is a pull-request smoke run, not the full 10,000-task-per-family dispatch. The full calibration is still outstanding. G1 remains FAILED; sensitivity remains below the frozen 99% threshold.
+
+### G5 — ten-seed multi-depth benchmark artifact inspected
+
+Workflow run [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445), artifact `nra-version-space-multiseed-compositions`, ID `17680314812`.
+- Archive SHA-256: `0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f`.
+- Aggregate JSON payload SHA-256 values:
+  - depth 2: `d54c86bed4d0dc5efe20b2f8922df74c40387ab40e181e2fdd1b1d93e4019870`
+  - depth 4: `b2cca2a7dde779b8c2f27d863115e24922b54237b2b7223240295be404262f01`
+  - depth 5: `bc86f357097de5db1a634957084d6028da89a58e3cccfb67052d47a824c0a2d2`
+- Ten seeds (20261218–20261227); depth 2 has 300 tasks, depth 4 has 200, depth 5 has 200. Every policy achieved 100% held-out exact task rate in these bounded known-DSL tasks.
+- Active vs fixed mean oracle queries/task: depth 2, 0.3033 vs 0.3533 (14.15% fewer); depth 4, 0.425 vs 0.590 (27.97% fewer); depth 5, 0.490 vs 0.685 (28.47% fewer).
+- Active vs fixed mean end-to-end wall ms/task: depth 2, 2.5015 vs 2.5283 (1.06% saving); depth 4, 451.0513 vs 454.3476 (0.73% saving); depth 5, 588.8056 vs 594.2467 (0.92% saving).
+- The reported intervals quantify seed variation, not independent-task external validity. Even the point estimates are far below the frozen ≥10% end-to-end cost reduction, and these measurements do not include all lifecycle costs such as external oracle/network latency, process startup, environment setup, and library learning/maintenance.
+- This is stronger multi-seed bounded-DSL evidence than a one-seed smoke run, but does not pass G5. G5 remains FAILED.
+
+### G6 — current PR #55 strict-disjoint artifacts and CI
+
+The current PR #55 head completed both research primitive and repository test workflows successfully (runs [51391597171](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597171) and [51391597423](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597423)). Downloaded artifacts:
+- Horizon-8 sweep archive SHA-256: `8d9927b7056bc5e4b7963ae8cd0de15326da1f4743653340f95862c5d5d3b1b3`; JSON SHA-256: `fea7fe10e1d2e2ab404a0d28db0f0038b0240c370ea311db51f35a1fe42f127a`.
+- Horizon-16 archive SHA-256: `177f9214cb86c5abe117c9aaff23162069fa72af20fe67554cd1d8f63d320c88`; JSON SHA-256: `e497ee34e63f945c081807a43a082232815c50964c932586bfabe01de2e74668`.
+- Both artifacts report zero train/test full-sequence overlap. Three seeds; nominal random-Mealy tiers 4 and 8; budgets 4/8/16/32/64; 20 tasks/family/seed; 100 held-out sequences/task.
+- For tier-8 tasks, EDSM median exact recovery at budget 16 was 96% at horizon 8 and 100% at horizon 16; at budget 64 it was 100% for tiers 4 and 8. These are median/MAD summaries across three seeds, not confidence intervals.
+- This establishes split integrity for these synthetic runs and shows horizon/budget sensitivity. It does not implement the frozen clean-advantage-retention comparison or establish ≥80% retention under stress. G6 remains FAILED.
+
+### Current overall decision
+
+No gate status changes. G3 remains a bounded pass only within the nine-operator DSL. G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall: 1/7 passed. No PR was merged.
