@@ -329,3 +329,31 @@ These are low-power smoke results, not stable type-I estimates. The 5% and 10% o
 A separate draft implementation PR (#59) now randomizes the four policy execution orders per task using a separate deterministic RNG stream, records the exact order and per-policy execution counts, times shared task construction separately, and reports its equal amortized share in each policy's wall/CPU totals. Regression tests check that the order varies across tasks and is reproducible for a fixed seed. This reduces fixed-order bias and makes shared setup visible.
 
 Remaining omissions are explicit: external oracle/network latency, process startup, environment setup, and library learning/maintenance remain outside the timed boundary. Therefore this is improved measurement instrumentation, not a complete discovery-to-reuse lifecycle cost and not a new G5 result. CI is pending; no G5 status change is claimed.
+
+## 2026-12-25 follow-up — corrections from live artifact and provenance review
+
+### PSB2 dataset license is now explicit
+
+The current Zenodo PSB2 record (https://zenodo.org/records/5084812), version 1.0.1, now displays MIT License under Rights (record lines 173–178). This supersedes the earlier statement that the dataset record had no visible license value. Do not confuse this dataset-level declaration with the separate EPL-2.0 license of the optional psb2-python sampling library (https://github.com/thelmuth/psb2-python). The adapter does not import that library. Preserve the MIT copyright/permission notice when copying or redistributing covered material.
+
+The PSB2 record describes 25 problem categories, each with edge cases and one million random cases. The authors' recommended split uses every edge case in training, randomly sampled additional training cases, and a larger unseen random test set. The paper's reported setup uses 200 training examples including edge cases, 2,000 unseen test examples, and a fixed 60-million program-execution budget. Sources: dataset record https://zenodo.org/records/5084812, PSB2 website https://cs.hamilton.edu/~thelmuth/PSB2/PSB2.html, GECCO 2021 paper https://doi.org/10.1145/3449639.3459285.
+
+PR #55 adapter updates record dataset version/license/DOI and now reject a training budget smaller than the edge set instead of randomly dropping required edge cases. This corrects a mismatch with the authors' recommended protocol. The adapter's hashes still need to be recorded for every actual downloaded edge/random file. No PSB2 experiment has yet run, so this does not pass G2.
+
+### G1 — current smoke still does not calibrate the gate
+
+Current PR #56 head's run 51703989228 / artifact 17817226260 has 20 tasks/family only. With the Bonferroni per-bandwidth alpha set to .003333, false accepts remain 1/20 in smooth gradual transition and 1/20 in heteroskedastic context; other five families show 0/20. These are wide-interval smoke results, not a ≤1% calibration. The full 10,000-task/family workflow requires manual dispatch, and no workflow-dispatch action is exposed by the connected GitHub integration. G1 remains failed.
+
+### G2 — signed-zero demonstration boundary
+
+Run 51703920525 / artifact 17817847955 shows positive-only demonstrations give 100% accuracy on positive held-out GCD cases but only 50.61% on signed-zero boundary cases (2,561/5,060; Wilson 95% CI 49.24–51.99%). Adding signed-zero demonstrations gives 5,060/5,060 boundary accuracy. This is one synthetic bounded-loop task and not PSB2 or 200 unseen tasks. It confirms that demonstration coverage must include semantic boundaries.
+
+### G6 — paired noise test finds no positive clean advantage
+
+Draft PR #64 run 51704142831 / artifact 17815987211 contains 1,200 paired tasks over ten seeds, two state sizes, three budgets and three training-label noise rates. Train/test sequences are disjoint. The NRA state-merging candidate has negative clean exact-rate advantage versus EDSM in all six state/budget groups (−0.07 to −9.27 percentage points). All 18 retention summaries fail the positive-clean-advantage prerequisite; the retention ratio is undefined. The original bootstrap valid-draw fraction is only 0–3.72%, so conditional intervals from the few positive-denominator resamples must not be presented as unconditional 95% intervals. PR #64 now corrects this reporting behavior and adds a regression test; those code changes are not new performance evidence.
+
+This strengthens the negative evidence: under this synthetic protocol, the candidate has no clean-condition advantage to retain and both learners become largely invalid under output-label corruption (293/1,200 valid at 1%, 22/1,200 at 5%, 0/1,200 at 10%). G6 remains failed. Broader robustness still requires other stress mechanisms and independent generators.
+
+### Current scientific status
+
+G3 remains bounded to the supplied nine-operator DSL. G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Current-head CI success does not change these decisions. The G5 multi-depth artifact still shows only 0.14–1.06% end-to-end wall savings, below the frozen 10% point floor. No PR was merged.
