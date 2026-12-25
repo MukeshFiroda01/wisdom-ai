@@ -1087,3 +1087,81 @@ Scope is only synthetic training-observation-noise robustness; it does not cover
 ### Gate decision
 
 No status changes: G3 remains passed only within the bounded nine-operator DSL; G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall 1/7 passed. All PRs remain unmerged.
+
+## 2026-12-25 morning monitor — current-head verification and new raw evidence
+
+### Current PR/CI state
+
+PRs #39 and #54–#59 remain open, draft and unmerged. Current-head pull-request workflows completed successfully:
+
+| PR | Head SHA | Pull-request runs (all success) | Push run (success) |
+|---:|---|---|---|
+| #39 | f9119345d5b4a0045891a7ebd23526426570f857 | 51703920570 tests; 51703920525 NRA research | 51703913529 |
+| #54 | 9f272b7cb3118590e6a8279ff2b2ad1a0f2acfc8 | 51359023645 tests; 51359023606 NRA research | 51358974315 |
+| #55 | d6038310f26f7729b3c302cf25f19635b80308ec | 51391597423 tests; 51391597171 NRA research | 51391584957 |
+| #56 | 3b8b0316380950e8a8e757d90b16e82b2c5aaa58 | 51703989271 tests; 51703989276 NRA research; 51703989228 G1 calibration smoke | 51703983992 |
+| #57 | c5c8641b4258ec5be2f7d7c7a39bd4649e25dcba | 51400230842 tests; 51400230893 NRA research | 51400219252 |
+| #58 | 6c6d6951bd5c0e4077b73538d26783871130cde5 | 51369694731 tests; 51369694724 NRA research | 51369678384 |
+| #59 | 3950296613f16d81aafc68d26116db5e34494ec2 | 51369595468 tests; 51369595819 NRA research; 51369595445 version-space benchmark | 51369582737 |
+
+Two older push runs for PR #55 were cancelled and are superseded by the successful current-head push run. No failed job exists on the listed current-head runs. CI success is not a scientific gate result.
+
+### G1 — latest corrected-threshold smoke, still inadequate
+
+Current PR #56 head run 51703989228, artifact nra-g1-null-calibration, ID 17817226260.
+- ZIP SHA-256: aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a.
+- JSON SHA-256: a92ebc01d238640a3cf8b37790e043eb910bfd164e761e37d9f234e48ba1e90b.
+- Seven predeclared null families; only 20 tasks/family, training size 200, independent validation size 1,000. Nominal alpha .05, target familywise alpha .01, Bonferroni per-bandwidth alpha .003333.
+- Any-bandwidth false accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 uncorrected and 1/20 after the per-bandwidth correction (5%); the other five families 0/20 each.
+- Wilson 95% upper bound for 0/20 is still 16.11%; 1/20 gives 0.89–23.61%; 2/20 gives 2.79–30.10%. Discovery availability is low in some families, so all-task rates and conditional-on-availability rates must both be reported.
+- This is still a smoke test, not the 10,000-task/family calibration. The connected GitHub integration exposes no workflow-dispatch action, so the full manual dispatch remains blocked. True-switch recovery remains 551/600 = 91.83%, below 99%. G1 remains FAILED.
+
+### G2 — new bounded-loop GCD specification-boundary result
+
+Current PR #39 research run 51703920525, artifact bounded-loop-gcd-audit, ID 17817847955.
+- ZIP SHA-256: f8d3e7ca99c2cf3a380b67ed103592844bd4f9643f5d2e286710f6c7347b9170.
+- JSON SHA-256: 72cf8dd13ab9caf76cceb76295a8e1dc699246c316dca54a109e25cc4085b8de.
+- Five seeds (20261219–20261223); 200 training examples/cohort/seed; 2,000 positive held-out and 1,012 signed-zero boundary examples/seed; max 1,000 loop steps.
+- Positive-only demonstrations: 10,000/10,000 positive examples correct, but only 2,561/5,060 signed-zero cases correct (50.61%; Wilson 95% CI 49.24–51.99%); 2,499 boundary wrong answers; 0/5 exact boundary seed successes.
+- Signed-zero-inclusive demonstrations: 10,000/10,000 positive and 5,060/5,060 signed-zero cases correct (100%; Wilson 95% CI 99.924–100%); 5/5 exact boundary seed successes.
+
+This is one synthetic numeric task in a bounded one-loop grammar, not PSB2 and not 200 unseen tasks. It demonstrates that a specification boundary omitted from demonstrations can cause systematic failure despite perfect ordinary positive-domain performance. G2 remains FAILED.
+
+### G5 — fresh one-seed active-query result is not a cost win
+
+The same PR #39 run 51703920525 uploaded active-version-space-benchmark, ID 17815264961.
+- ZIP SHA-256: c269904639af039bdd09d080e61aded4425386481428a886dd6577c8e6492842.
+- JSON SHA-256: 976ec724e529af8b5eb637c62e6ecdc5b1601af7e9c6ba43c8f3d5399425d94f.
+- One seed, 100 synthetic depth-two tasks in the known nine-operator DSL. Active used 0.20 oracle queries/task versus fixed-order 0.26 (23.08% fewer); both achieved 100/100 held-out exact tasks.
+- Active mean end-to-end wall time was 0.40122 ms/task versus 0.38029 (about 5.5% slower); CPU was 0.40139 versus 0.38074 (about 5.4% slower).
+- This artifact does not contain PR #59's randomized per-task order/shared-setup fields and must not be represented as a result from that instrumentation. It is a one-seed query/time trade-off only. G5 remains FAILED; the ten-seed PR #59 result remains the stronger bounded comparison and still falls far below the 10% wall-cost floor.
+
+### G6 — strict-disjoint truncation stress and paired noise robustness
+
+Strict-disjoint truncated-episode artifact: current PR #39 run 51703920525, artifact stateful-truncation-disjoint, ID 17817109506.
+- ZIP SHA-256: f54c598546d6216b92bad44055d09f887e8bb2f8b1013ac9d8aae5fe14923301.
+- JSON SHA-256: f17689bdf172b80121b9647b3ee8420c199119ebb32ae1a67e58ed408051866b.
+- 2,592 task-level records; 3 seeds (20261228–20261230); 12 tasks/state-size/seed; nominal states 4/8; budgets 16/32/64; prefix caps 2/4/6/8; 64 training episodes; 100 full-length held-out sequences/task. Exact train/test sequence overlap is zero by construction. Aggregates are medians and MAD across seed-level task medians, not confidence intervals.
+- At nominal state size 8 and budget 64, EDSM median exact-machine recovery by training prefix cap was 6% (cap 2), 34.5% (cap 4), 73% (cap 6), and 95% (cap 8). This is strong truncation sensitivity, but not itself the frozen clean-advantage-retention statistic.
+
+New paired training-noise G6 benchmark: draft PR #64, research run 51704142831, artifact stateful-paired-noise-robustness, ID 17815987211.
+- ZIP SHA-256: b27aeda72fea82d93beb5ff5843cf309a3a3475bd814ce9e18980e64140fa750.
+- JSON SHA-256: 95fedfb11af7f6c17eb6c8df5913d36d1bfe78860861e911ea9641f6d948a043.
+- 1,200 paired task records: 10 seeds, 20 tasks/seed, state sizes 4/8, budgets 16/32/64, training-label flip rates 1/5/10%, 100 held-out sequences/task. Training and held-out input sequences are unique/disjoint; all 1,200 rows report zero overlap; held-out labels remain clean.
+- Candidate-minus-EDSM clean exact-rate advantage was negative in all six state-size/budget cells: state 4 budgets 16/32/64 = −2.325/−0.435/−0.070 percentage points; state 8 = −9.270/−1.950/−0.500 points.
+- Noisy learner validity fell sharply: at 1% flips 293/1,200 candidate and comparator fits were valid; at 5%, 22/1,200; at 10%, 0/1,200. Both learners were valid on all 1,200 clean fits.
+- All 18 noise/state/budget summaries have threshold_pass=false; the clean advantage is non-positive, so the retention ratio is undefined. The original artifact's reported bootstrap-valid fractions range from 0 to 3.72%, far below the required 95% valid-resample fraction. Any conditional interval from those rare positive-denominator resamples is not a valid unconditional 95% retention interval.
+
+A reporting defect was identified: the pre-fix code populated the primary percentile-interval field even when fewer than 95% of bootstrap resamples had a positive clean-advantage denominator. PR #64 now has a code/test correction (code commit 2b2f8967a99c9c7edc70c8c5bc31e36d8d912a37, test commit d68fae9dd6713ef68dcd3525b7c307c905b0194c) that suppresses the primary interval unless the point clean advantage is positive and at least 95% of resamples are valid; it preserves the conditional interval under a separately named field. This is a reporting-validity fix, not new benchmark evidence or a gate pass. CI for the corrected PR #64 head was still running at this inspection.
+
+### PSB2 provenance/licensing correction and adapter hardening
+
+The current public Zenodo PSB2 record (https://zenodo.org/records/5084812) for version 1.0.1 now explicitly shows MIT License in its Rights section (record page lines 173–178). The dataset record license is distinct from the optional psb2-python sampling library (https://github.com/thelmuth/psb2-python), whose code is EPL-2.0. The earlier ledger statement that the dataset license was unresolved is superseded by this current record metadata. The MIT notice/permission text must be retained with any redistribution; the data archive itself is 2.1 GB and the Zenodo record provides its MD5.
+
+The PSB2 record describes 25 problem datasets with one million random examples per problem and separate edge/random sets. The authors recommend every edge case in training, additional randomly sampled training cases, and a larger unseen random test set. Their paper recommends 200 training examples including all edge cases, 2,000 unseen test examples, and a fixed program-execution budget (60 million in their reported setup). See the PSB2 website (https://cs.hamilton.edu/~thelmuth/PSB2/PSB2.html) and GECCO 2021 paper (https://doi.org/10.1145/3449639.3459285).
+
+PR #55 adapter hardening now records dataset version/license/DOI/record URL in PSB2Split and refuses to silently subsample edge cases when n_train is smaller than the edge set. Commits: d9dce4e51cec09399668318ed2ae419d7acc4592 (adapter) and 0085e2c11b26bfeca3785fbc8b41b3f71df419e0 (regression tests). CI was pending after these commits. The license blocker is resolved at the dataset-record metadata level, but no PSB2 benchmark has yet been run; G2 still needs the frozen 200-task evaluation, valid splits, full provenance, and baseline comparison. PSB2's 25 problem categories alone are not 200 independent task families.
+
+### Gate decision
+
+No gate status changes: G3 remains passed only within the bounded nine-operator DSL; G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall remains 1/7. No PR was merged.
