@@ -234,20 +234,6 @@ jobs:
           name: stateful-structural-robustness
           path: /tmp/stateful-structural-robustness.json
           if-no-files-found: error
-      - name: Run paired strict-disjoint G6 training-noise robustness audit
-        run: >-
-          python -m research.nra_event.benchmark_stateful_noise_robustness
-          --tasks-per-seed 20 --seeds 20261225 20261226 20261227 20261228 20261229 20261230 20261231 20270101 20270102 20270103
-          --state-sizes 4 8 --budgets 16 32 64
-          --train-length 8 --test-sequences 100
-          --bootstrap-repetitions 10000
-          --output /tmp/stateful-noise-robustness.json
-      - name: Upload paired G6 noise robustness results
-        uses: actions/upload-artifact@v4
-        with:
-          name: stateful-paired-noise-robustness
-          path: /tmp/stateful-noise-robustness.json
-          if-no-files-found: error
       - name: Benchmark controlled incomplete-episode learning
         run: >-
           python -m research.nra_event.benchmark_stateful_truncation
