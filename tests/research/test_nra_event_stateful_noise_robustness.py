@@ -32,3 +32,42 @@ def test_noise_protocol_rejects_sequence_space_overflow():
             budgets=(5,), train_length=3, test_sequences=4,
             bootstrap_repetitions=100,
         )
+
+
+
+def test_retention_interval_is_not_reported_as_valid_when_denominator_draws_are_rare():
+    import random
+    from research.nra_event.benchmark_stateful_noise_robustness import (
+        _cluster_bootstrap_retention,
+    )
+
+    def row(clean_candidate, clean_comparator):
+        return {
+            "clean_candidate_exact_rate": clean_candidate,
+            "clean_comparator_exact_rate": clean_comparator,
+            "stress": {
+                "0.05": {
+                    "candidate_exact_rate": 0.5,
+                    "comparator_exact_rate": 0.0,
+                }
+            },
+        }
+
+    rows_by_seed = {
+        1: [row(1.0, 0.0), row(0.0, 2.0)],
+        2: [row(1.0, 0.0), row(0.0, 2.0)],
+    }
+    summary = _cluster_bootstrap_retention(
+        rows_by_seed,
+        0.05,
+        repetitions=2000,
+        rng=random.Random(123),
+    )
+
+    assert summary["positive_clean_advantage"] is False
+    assert summary["valid_bootstrap_fraction"] < 0.95
+    assert summary["bootstrap_interval_valid"] is False
+    assert summary["cluster_bootstrap_95_percentile_interval"] == [None, None]
+    assert summary["conditional_interval_given_positive_clean_advantage"][0] is not None
+    assert summary["threshold_pass"] is False
+    assert summary["bootstrap_interval_status"] == "undefined_nonpositive_clean_advantage"
