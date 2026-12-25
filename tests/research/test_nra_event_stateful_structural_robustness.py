@@ -50,3 +50,38 @@ def test_structural_benchmark_cli_writes_parseable_json(tmp_path, monkeypatch, c
     assert payload.endswith("\n")
     parsed = json.loads(payload)
     assert parsed["configuration"]["tasks_per_configuration_per_seed"] == 1
+
+
+
+def test_structural_benchmark_uses_strict_unique_disjoint_sequences():
+    result = run(
+        tasks=1, seeds=(11,), state_sizes=(2,),
+        alphabet_sizes=(2,), output_sizes=(2,), budgets=(2,),
+        train_length=3, test_sequences=2,
+    )
+    assert result["configuration"]["sequence_split_protocol"] == "strict_unique_disjoint"
+    assert all(row["train_sequence_unique_count"] == 2 for run_row in result["runs"] for row in run_row["results"])
+    assert all(row["heldout_sequence_unique_count"] == 2 for run_row in result["runs"] for row in run_row["results"])
+    assert all(row["train_test_sequence_overlap_count"] == 0 for run_row in result["runs"] for row in run_row["results"])
+
+
+def test_structural_benchmark_counts_invalid_models_as_zero_score(monkeypatch):
+    import research.nra_event.benchmark_stateful_structural_robustness as benchmark
+
+    monkeypatch.setattr(benchmark, "discover_stateful_primitive", lambda _episodes: None)
+    result = benchmark.run(
+        tasks=1, seeds=(11,), state_sizes=(2,),
+        alphabet_sizes=(2,), output_sizes=(2,), budgets=(1,),
+        train_length=3, test_sequences=2,
+    )
+    rows = [
+        row for run_row in result["runs"] for row in run_row["results"]
+        if row["learner"] == "state_merging"
+    ]
+    assert len(rows) == 1
+    assert rows[0]["valid"] is False
+    assert rows[0]["valid_rate"] == 0.0
+    assert rows[0]["exact_rate"] == 0.0
+    aggregate = next(row for row in result["aggregate"] if row["learner"] == "state_merging")
+    assert aggregate["valid_rate"]["median_across_seed_medians"] == 0.0
+    assert aggregate["exact_rate"]["median_across_seed_medians"] == 0.0
