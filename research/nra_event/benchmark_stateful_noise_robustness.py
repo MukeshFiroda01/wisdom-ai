@@ -162,108 +162,52 @@ def run_paired_noise_robustness(
                 )
                 clean_episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
                 heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
-                clean_learner_scores = {
-                    name: _fit_score(learner, clean_episodes[:max(budgets)], heldout)
-                    for name, learner in LEARNERS.items()
-                }
-                stress_scores = {}
-                for rate in noise_rates:
-                    noise_rng = random.Random(
-                        task_seed ^ int(rate * 1_000_000) ^ 0xBB67AE85
-                    )
-                    noisy_episodes = []
-                    for inputs, outputs in clean_episodes[:max(budgets)]:
-                        corrupted = tuple(
-                            output ^ 1 if noise_rng.random() < rate else output
-                            for output in outputs
-                        )
-                        noisy_episodes.append((inputs, corrupted))
-                    stress_scores[str(rate)] = {
-                        name: _fit_score(learner, noisy_episodes, heldout)
+                for budget in budgets:
+                    clean_learner_scores = {
+                        name: _fit_score(learner, clean_episodes[:budget], heldout)
                         for name, learner in LEARNERS.items()
                     }
-
-                row = {
-                    "seed": seed, "task": task, "nominal_states": states,
-                    "reachable_states": oracle.reachable_states,
-                    "minimal_states": oracle.minimal_states,
-                    "train_test_sequence_overlap": 0,
-                    "clean_candidate_exact_rate": clean_learner_scores["nra_state_merging"]["exact_rate"],
-                    "clean_comparator_exact_rate": clean_learner_scores["edsm_mealy"]["exact_rate"],
-                    "clean_candidate_valid": clean_learner_scores["nra_state_merging"]["valid"],
-                    "clean_comparator_valid": clean_learner_scores["edsm_mealy"]["valid"],
-                    "stress": {
-                        rate: {
-                            "candidate_exact_rate": scores["nra_state_merging"]["exact_rate"],
-                            "comparator_exact_rate": scores["edsm_mealy"]["exact_rate"],
-                            "candidate_valid": scores["nra_state_merging"]["valid"],
-                            "comparator_valid": scores["edsm_mealy"]["valid"],
+                    stress_scores = {}
+                    for rate in noise_rates:
+                        noise_rng = random.Random(
+                            task_seed ^ int(rate * 1_000_000) ^ 0xBB67AE85
+                        )
+                        noisy_episodes = []
+                        for inputs, outputs in clean_episodes[:budget]:
+                            corrupted = tuple(
+                                output ^ 1 if noise_rng.random() < rate else output
+                                for output in outputs
+                            )
+                            noisy_episodes.append((inputs, corrupted))
+                        stress_scores[str(rate)] = {
+                            name: _fit_score(learner, noisy_episodes, heldout)
+                            for name, learner in LEARNERS.items()
                         }
-                        for rate, scores in stress_scores.items()
-                    },
-                }
-                seed_rows.append(row)
-                all_rows.append(row)
-            grouped[(states, max(budgets))] = grouped.get((states, max(budgets)), {})
-            grouped[(states, max(budgets))][seed] = seed_rows
 
-    summaries = []
-    for (states, budget), rows_by_seed in sorted(grouped.items()):
-        for rate in noise_rates:
-            summary = _cluster_bootstrap_retention(
-                rows_by_seed, rate, repetitions=bootstrap_repetitions,
-                rng=random.Random(0x3C6EF372 ^ states ^ int(rate * 1_000_000)),
-            )
-            summaries.append({
-                "nominal_states": states, "training_budget": budget,
-                "training_output_flip_rate": rate, **summary,
-            })
+                    row = {
+                        "seed": seed, "task": task, "training_budget": budget,
+                        "nominal_states": states,
+                        "reachable_states": oracle.reachable_states,
+                        "minimal_states": oracle.minimal_states,
+                        "train_test_sequence_overlap": 0,
+                        "clean_candidate_exact_rate": clean_learner_scores["nra_state_merging"]["exact_rate"],
+                        "clean_comparator_exact_rate": clean_learner_scores["edsm_mealy"]["exact_rate"],
+                        "clean_candidate_valid": clean_learner_scores["nra_state_merging"]["valid"],
+                        "clean_comparator_valid": clean_learner_scores["edsm_mealy"]["valid"],
+                        "stress": {
+                            rate: {
+                                "candidate_exact_rate": scores["nra_state_merging"]["exact_rate"],
+                                "comparator_exact_rate": scores["edsm_mealy"]["exact_rate"],
+                                "candidate_valid": scores["nra_state_merging"]["valid"],
+                                "comparator_valid": scores["edsm_mealy"]["valid"],
+                            }
+                            for rate, scores in stress_scores.items()
+                        },
+                    }
+                    seed_rows.append(row)
+                    all_rows.append(row)
+            grouped[(states, budget)] = grouped.get((states, budget), {})
+            grouped[(states, budget)][seed] = [
+                row for row in seed_rows if row["training_budget"] == budget
+            ]
 
-    return {
-        "configuration": {
-            "tasks_per_seed": tasks_per_seed, "seeds": list(seeds),
-            "nominal_state_sizes": list(state_sizes), "budgets": list(budgets),
-            "training_horizon": train_length, "heldout_horizon": train_length,
-            "heldout_sequences_per_task": test_sequences,
-            "noise_rates": list(noise_rates),
-            "noise_definition": "independent binary output-label flips in training observations only",
-            "clean_test_labels": True,
-            "sequence_split": "unique train and heldout input sequences; zero exact overlap",
-            "candidate": "NRA state-merging learner",
-            "comparator": "independently implemented EDSM-inspired Mealy learner",
-            "primary_metric": "held-out exact sequence rate",
-            "retention_formula": "(candidate minus comparator stress advantage) / (candidate minus comparator clean advantage)",
-            "bootstrap": "10,000 hierarchical paired resamples: seed clusters, then tasks within seed",
-            "acceptance": "positive clean advantage and lower 95% percentile CI >= 0.80",
-        },
-        "summaries": summaries,
-        "runs": all_rows,
-        "scope": "synthetic binary-output deterministic Mealy machines; training observation-noise robustness only",
-    }
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--tasks-per-seed", type=int, default=20)
-    parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20261225, 20261235)))
-    parser.add_argument("--state-sizes", type=int, nargs="+", default=[4, 8])
-    parser.add_argument("--budgets", type=int, nargs="+", default=[16, 32, 64])
-    parser.add_argument("--train-length", type=int, default=8)
-    parser.add_argument("--test-sequences", type=int, default=100)
-    parser.add_argument("--bootstrap-repetitions", type=int, default=10000)
-    parser.add_argument("--output", default=None)
-    args = parser.parse_args()
-    payload = json.dumps(run_paired_noise_robustness(
-        tasks_per_seed=args.tasks_per_seed, seeds=args.seeds,
-        state_sizes=args.state_sizes, budgets=args.budgets,
-        train_length=args.train_length, test_sequences=args.test_sequences,
-        bootstrap_repetitions=args.bootstrap_repetitions,
-    ), indent=2)
-    if args.output:
-        from pathlib import Path
-        Path(args.output).write_text(payload + "\n", encoding="utf-8")
-    print(payload)
-
-
-if __name__ == "__main__":
-    main()
