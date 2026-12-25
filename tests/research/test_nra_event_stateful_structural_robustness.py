@@ -46,6 +46,6 @@ def test_structural_benchmark_cli_writes_parseable_json(tmp_path, monkeypatch, c
     main()
     capsys.readouterr()
     payload = output.read_text(encoding="utf-8")
-    assert payload.endswith("\\n")
+    assert payload.endswith("\n")
     parsed = json.loads(payload)
     assert parsed["configuration"]["tasks_per_configuration_per_seed"] == 1
