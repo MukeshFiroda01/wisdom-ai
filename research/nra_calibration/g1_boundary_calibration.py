@@ -97,15 +97,18 @@ def run_calibration(
     if not bandwidths or any(not isfinite(value) or value <= 0 for value in bandwidths):
         raise ValueError("bandwidths must be finite, positive, and non-empty")
 
+    target_familywise_alpha = 0.01
+    corrected_per_bandwidth_alpha = target_familywise_alpha / len(bandwidths)
     family_results = []
     for family_index, family in enumerate(families):
         counts = {
-            bandwidth: {"accepted": 0, "available": 0}
+            bandwidth: {"accepted": 0, "corrected_accepted": 0, "available": 0}
             for bandwidth in bandwidths
         }
         candidate_count = 0
         diagnostic_available_any = 0
         any_bandwidth_false_accepts = 0
+        any_bandwidth_corrected_false_accepts = 0
         for task_index in range(tasks_per_family):
             task_seed = seed + family_index * 1_000_003 + task_index
             rng = np.random.default_rng(task_seed)
@@ -120,6 +123,7 @@ def run_calibration(
             candidate_count += 1
             any_available = False
             any_accepted = False
+            any_corrected_accepted = False
             for bandwidth in bandwidths:
                 result = diagnose_boundary_jump(
                     x_validation,
@@ -134,9 +138,13 @@ def run_calibration(
                     any_available = True
                     counts[bandwidth]["available"] += 1
                     counts[bandwidth]["accepted"] += int(result["accepted"])
+                    corrected_accepted = result["p_value"] < corrected_per_bandwidth_alpha
+                    counts[bandwidth]["corrected_accepted"] += int(corrected_accepted)
                     any_accepted = any_accepted or bool(result["accepted"])
+                    any_corrected_accepted = any_corrected_accepted or corrected_accepted
             diagnostic_available_any += int(any_available)
             any_bandwidth_false_accepts += int(any_accepted)
+            any_bandwidth_corrected_false_accepts += int(any_corrected_accepted)
 
         per_bandwidth = {}
         for bandwidth, values in counts.items():
@@ -144,6 +152,10 @@ def run_calibration(
             accepted = values["accepted"]
             per_bandwidth[str(bandwidth)] = {
                 "false_accepts": accepted,
+                "corrected_false_accepts": values["corrected_accepted"],
+                "corrected_per_bandwidth_alpha": corrected_per_bandwidth_alpha,
+                "corrected_false_acceptance_rate_all_tasks": values["corrected_accepted"] / tasks_per_family,
+                "corrected_wilson_95_all_tasks": _wilson(values["corrected_accepted"], tasks_per_family),
                 "all_null_tasks": tasks_per_family,
                 "false_acceptance_rate_all_tasks": accepted / tasks_per_family,
                 "wilson_95_all_tasks": _wilson(accepted, tasks_per_family),
@@ -163,6 +175,9 @@ def run_calibration(
             "any_bandwidth_false_accepts": any_bandwidth_false_accepts,
             "any_bandwidth_false_acceptance_rate_all_tasks": any_bandwidth_false_accepts / tasks_per_family,
             "any_bandwidth_false_acceptance_wilson_95": _wilson(any_bandwidth_false_accepts, tasks_per_family),
+            "any_bandwidth_corrected_false_accepts": any_bandwidth_corrected_false_accepts,
+            "any_bandwidth_corrected_false_acceptance_rate_all_tasks": any_bandwidth_corrected_false_accepts / tasks_per_family,
+            "any_bandwidth_corrected_false_acceptance_wilson_95": _wilson(any_bandwidth_corrected_false_accepts, tasks_per_family),
             "per_bandwidth": per_bandwidth,
             "predeclared_null": True,
             "interpretation": "Any accepted boundary jump is a false positive for this no-hard-mean-switch generator.",
@@ -175,6 +190,8 @@ def run_calibration(
         "independent_validation_size": validation_size,
         "bandwidths": list(bandwidths),
         "alpha": 0.05,
+        "target_familywise_alpha": target_familywise_alpha,
+        "bonferroni_per_bandwidth_alpha": corrected_per_bandwidth_alpha,
         "families": family_results,
         "selection_protocol": "candidate and threshold selected on training only; boundary diagnostic uses independently generated validation data",
         "null_families": list(families),
@@ -184,6 +201,7 @@ def run_calibration(
             "Wilson intervals are task-level binomial intervals.",
             "Candidate discovery abstentions are counted in the all-task denominator.",
             "Bandwidth results are correlated within each task; do not treat them as independent replications.",
+            "Bonferroni counts are a conservative multiplicity sensitivity analysis only; uncalibrated p-values do not guarantee the nominal family-wise bound.",
             "This calibration does not test true-switch sensitivity or establish G1 passage.",
         ],
     }
