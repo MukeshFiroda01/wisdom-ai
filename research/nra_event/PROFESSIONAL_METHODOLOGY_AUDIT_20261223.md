@@ -357,3 +357,19 @@ This strengthens the negative evidence: under this synthetic protocol, the candi
 ### Current scientific status
 
 G3 remains bounded to the supplied nine-operator DSL. G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Current-head CI success does not change these decisions. The G5 multi-depth artifact still shows only 0.14–1.06% end-to-end wall savings, below the frozen 10% point floor. No PR was merged.
+
+## 2026-12-25 additional source/artifact audit
+
+### Structural robustness artifact must not be treated as leakage-safe
+
+Run 51703920525, artifact 17817940012, has ZIP SHA-256 6e149267ce9725e36382a0c926cff71acfcf96287bea5dda7cfb639e8e40844b and raw JSON SHA-256 c5e641ec85c68ace3f5ea8b907149b393e05cefe3e7e29dc360e1c0a99a8e0a7. The JSON contains a literal backslash-n suffix after the closing object; stripping those two suffix bytes yields a parseable payload, but the original artifact is malformed JSON. More importantly, the source sampled training and held-out sequences independently with replacement and did not report overlap. It therefore cannot support an unseen-sequence robustness claim.
+
+The source is being corrected on PR #39: emit a real newline; sample unique/disjoint input sequences; report overlap and unique counts; and record learner abstentions as explicit zero-score failures instead of omitting them from aggregates. The old artifact is retained as historical evidence and must not be silently rewritten. A fresh corrected run is required before interpreting the new protocol.
+
+### Corrected G6 noise artifact confirms no pass
+
+PR #64 corrected-head run 51711226414 produced artifact 17819243372 (ZIP SHA-256 a14f8f7aacc9caae80f53249df4bc7c321cda59bfa5712bf3fd45a04a499d5c6; JSON SHA-256 92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5). The primary retention interval is now null whenever clean advantage is non-positive or fewer than 95% of bootstrap draws have a positive denominator. All 18 groups still fail; candidate clean advantage remains negative in all six state/budget groups. This is an output-reporting correction only.
+
+### PSB2 adapter test follow-up
+
+The PR #55 adapter change intentionally rejects n_train smaller than the edge-case set. One old test still expected partial edge selection and failed; that fixture has now been updated to test the new all-edge rule, while the explicit reject-too-small test remains. Rerun CI is pending.
