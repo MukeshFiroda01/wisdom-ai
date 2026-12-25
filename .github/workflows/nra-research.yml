@@ -276,3 +276,36 @@ jobs:
         run: python -m research.nra_event.benchmark_affine_transform_discovery --tasks 100 --modulus 31
       - name: Compare exhaustive, adaptive, and generator-table identity discovery
         run: python -m research.nra_event.benchmark_transformation_identity_discovery --tasks 30 --states 17 --max-length 5
+
+  g6-paired-noise-robustness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          python -m pip install pytest numpy scipy numba
+      - name: Test paired G6 protocol
+        run: python -m pytest -q tests/research/test_nra_event_stateful_noise_robustness.py
+      - name: Run paired strict-disjoint G6 training-noise robustness audit
+        run: >-
+          python -m research.nra_event.benchmark_stateful_noise_robustness
+          --tasks-per-seed 20
+          --seeds 20261225 20261226 20261227 20261228 20261229 20261230 20261231 20270101 20270102 20270103
+          --state-sizes 4 8
+          --budgets 16 32 64
+          --train-length 8
+          --test-sequences 100
+          --bootstrap-repetitions 10000
+          --output /tmp/stateful-noise-robustness.json
+      - name: Upload paired G6 noise robustness results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-paired-noise-robustness
+          path: /tmp/stateful-noise-robustness.json
+          if-no-files-found: error
