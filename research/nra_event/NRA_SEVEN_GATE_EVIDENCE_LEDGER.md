@@ -1165,3 +1165,38 @@ PR #55 adapter hardening now records dataset version/license/DOI/record URL in P
 ### Gate decision
 
 No gate status changes: G3 remains passed only within the bounded nine-operator DSL; G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall remains 1/7. No PR was merged.
+
+## 2026-12-25 follow-up — corrected G6 artifact and structural-benchmark integrity findings
+
+### G6 paired-noise artifact after interval-reporting correction
+
+The corrected PR #64 head (d68fae9dd6713ef68dcd3525b7c307c905b0194c) completed its dedicated G6 job in run 51711226414. New artifact stateful-paired-noise-robustness, ID 17819243372:
+- ZIP SHA-256: a14f8f7aacc9caae80f53249df4bc7c321cda59bfa5712bf3fd45a04a499d5c6.
+- JSON SHA-256: 92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5.
+- All 18 summaries now set the primary cluster_bootstrap_95_percentile_interval to [null, null] when the point clean advantage is non-positive; the conditional interval is explicitly separated and marked invalid for acceptance.
+- Valid positive-denominator bootstrap fractions remain 0–3.72%; 0/18 threshold passes. The point clean advantages and stress metrics are unchanged from the pre-fix artifact. This confirms the reporting fix, not a performance improvement or G6 pass.
+- PR #64's dedicated G6 benchmark job and general tests passed; the larger NRA research job was still running when checked.
+
+### G6 structural robustness artifact — invalid JSON suffix and split leakage risk
+
+Current PR #39 research run 51703920525, artifact stateful-structural-robustness, ID 17817940012:
+- ZIP SHA-256: 6e149267ce9725e36382a0c926cff71acfcf96287bea5dda7cfb639e8e40844b.
+- Raw JSON file SHA-256: c5e641ec85c68ace3f5ea8b907149b393e05cefe3e7e29dc360e1c0a99a8e0a7.
+- The file is not strict JSON: it ends with the two literal characters backslash+n after the closing object. Removing only that suffix yields a parseable JSON payload (SHA-256 4941f73a9bae3bc5a365f4e50c22fe155b3e5d8fd9ca4500ae9d975e5362c3b2). The archive's JSON writer source used a literal escaped backslash-n; the raw artifact must remain identified as malformed, not silently relabelled valid.
+- Source review found training and held-out sequences were sampled independently with replacement. The artifact contains no overlap count, so it cannot establish train/test disjointness. This structural-complexity result is not a strict-unseen-sequence G6 result.
+- Configuration: 3 seeds (20261225–20261227), 8 tasks/configuration/seed, nominal states 4/8, input alphabets 2/3/4, output alphabets 2/4, budgets 4/16/32, horizon 8, 100 held-out sequences/task; 2,592 result rows and 108 aggregate rows.
+- For nominal state tier 8, budget 32, median exact rates (median across three seed-level task medians; no CI) for NRA state_merging versus EDSM were: input/output alphabet 2/2: 95% vs 99.5%; 2/4: 100% vs 100%; 3/2: 54.5% vs 86%; 3/4: 66% vs 88.5%; 4/2: 28.5% vs 40.5%; 4/4: 20.5% vs 76.5%. This is synthetic structural-complexity evidence, not a gate pass.
+- All 2,592 expected task/learner/budget rows were present and valid in this artifact. However, the old source skipped a learner entirely if it returned None; this could silently remove future failures from aggregation.
+
+PR #39 source hardening:
+- Commit 32059809569cfada88bf5d87b8aad61b935ffe49 changes the JSON writer to emit a real newline; test commit b2c5e4ced7d9755cd065a3f9260ae90adf88ea33 adds a CLI JSON-parse regression.
+- Commit 36b0c31abd8cf6bdae662c87874fae7172a86c1f switches structural-complexity evaluation to unique, strictly disjoint train/held-out input sequences, reports overlap/unique counts, and records invalid learner fits as zero-score rows with valid_rate; test commit 5678ce6f681352879e3b9dde60c7bf5793657d3a covers split integrity and invalid-model accounting.
+- The corrected structural benchmark has not yet completed a fresh run. CI on the latest PR #39 head was still running. Do not use the old artifact as leakage-safe or as evidence for the corrected protocol.
+
+### PR #55 PSB2 test correction
+
+The first CI after the all-edge-case adapter change failed one obsolete fixture: it expected the adapter to randomly drop one of three edge cases when n_train=2. The new protocol correctly raises because the authors recommend all edge cases in training. Runs 51711381808 (PR) and 51711379237 (push) each had 568 passed, 1 failed, 3 skipped; the failure was only that outdated test. The fixture was updated to use n_train=3 and verify that edge duplicates are excluded from random test; the separate regression still verifies rejection when n_train is smaller than the edge set. Fix commit: 5853bf3fbed8d2d33eabfe086806c4a09f9332b6. New PR/push CI was queued/in progress; do not mark PR #55 green until it completes.
+
+### Operational status
+
+PR #39 and #58 evidence-ledger/methodology commits, PR #55 adapter tests, and PR #64 G6 reporting changes remain on open draft branches. No merge was performed. No frozen threshold changed.
