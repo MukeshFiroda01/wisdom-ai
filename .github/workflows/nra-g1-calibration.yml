@@ -1,0 +1,50 @@
+name: NRA G1 null calibration
+
+on:
+  workflow_dispatch:
+    inputs:
+      tasks_per_family:
+        description: Independent null tasks per predeclared family (10,000 recommended)
+        required: true
+        default: "10000"
+        type: string
+  pull_request:
+    paths:
+      - "research/nra_calibration/**"
+      - "tests/research/test_g1_boundary_calibration.py"
+      - ".github/workflows/nra-g1-calibration.yml"
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          python -m pip install pytest numpy scipy
+      - name: Run calibration harness tests
+        run: python -m pytest -q tests/research/test_g1_boundary_calibration.py
+      - name: Run full predeclared null calibration
+        if: github.event_name == 'workflow_dispatch'
+        run: >-
+          python -m research.nra_calibration.g1_boundary_calibration
+          --tasks-per-family "${{ inputs.tasks_per_family }}"
+          --output /tmp/nra-g1-null-calibration.json
+      - name: Run bounded pull-request smoke calibration
+        if: github.event_name == 'pull_request'
+        run: >-
+          python -m research.nra_calibration.g1_boundary_calibration
+          --tasks-per-family 20 --train-size 200 --validation-size 1000
+          --output /tmp/nra-g1-null-calibration-smoke.json
+      - name: Upload calibration artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-null-calibration
+          path: /tmp/nra-g1-null-calibration*.json
+          if-no-files-found: error
