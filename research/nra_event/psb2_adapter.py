@@ -26,6 +26,12 @@ PSB2_PROBLEMS = (
     "solve-boolean", "spin-words", "square-digits", "substitution-cipher",
     "twitter", "vector-distance",
 )
+# Dataset-level license declared on the Zenodo record. This is distinct from
+# the EPL-2.0 license of the optional psb2-python sampling library.
+PSB2_DATASET_VERSION = "1.0.1"
+PSB2_DATASET_LICENSE = "MIT"
+PSB2_DATASET_DOI = "10.5281/zenodo.5084812"
+PSB2_DATASET_RECORD_URL = "https://zenodo.org/records/5084812"
 _BASE_URL = "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets"
 
 
@@ -41,6 +47,10 @@ class PSB2Split:
     seed: int
     edge_random_overlap_excluded_count: int
     random_duplicate_rows_excluded_count: int
+    dataset_version: str = PSB2_DATASET_VERSION
+    dataset_license: str = PSB2_DATASET_LICENSE
+    dataset_doi: str = PSB2_DATASET_DOI
+    dataset_record_url: str = PSB2_DATASET_RECORD_URL
 
 
 def _sha256(path: Path) -> str:
@@ -156,10 +166,16 @@ def load_psb2_split(
 ) -> PSB2Split:
     """Load one PSB2 task with edge cases in train and disjoint random samples.
 
-    All edge examples are included in training when they fit within n_train.
-    Remaining training examples and test examples are sampled without
-    replacement from the random pool using one local RNG. The random pool is
-    streamed once; memory use is O(n_train+n_test), not O(dataset size).
+    All edge examples are required in training, following the PSB2 authors'
+    recommended protocol. If n_train is smaller than the edge set, fail
+    instead of silently sampling away edge cases. Remaining training examples
+    and test examples are sampled without replacement from the random pool
+    using one local RNG. The random pool is streamed once; memory use is
+    O(n_train+n_test), not O(dataset size).
+
+    The Zenodo dataset record declares MIT for version 1.0.1. The optional
+    psb2-python sampling library has a separate EPL-2.0 license; this adapter
+    does not import that library.
     """
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
@@ -175,11 +191,12 @@ def load_psb2_split(
     rng = random.Random(seed)
 
     if len(edge_rows) > n_train:
-        edge_train = rng.sample(edge_rows, n_train)
-        random_train_count = 0
-    else:
-        edge_train = edge_rows
-        random_train_count = n_train - len(edge_rows)
+        raise ValueError(
+            f"n_train={n_train} is smaller than the {len(edge_rows)} PSB2 edge "
+            "cases; increase n_train to include every edge case"
+        )
+    edge_train = edge_rows
+    random_train_count = n_train - len(edge_rows)
 
     edge_random_overlap_excluded = [0]
     random_duplicate_rows_excluded = [0]
