@@ -206,8 +206,9 @@ def run_paired_noise_robustness(
                     }
                     seed_rows.append(row)
                     all_rows.append(row)
-            grouped[(states, budget)] = grouped.get((states, budget), {})
-            grouped[(states, budget)][seed] = [
-                row for row in seed_rows if row["training_budget"] == budget
-            ]
+            for budget in budgets:
+                grouped[(states, budget)] = grouped.get((states, budget), {})
+                grouped[(states, budget)][seed] = [
+                    row for row in seed_rows if row["training_budget"] == budget
+                ]
 
