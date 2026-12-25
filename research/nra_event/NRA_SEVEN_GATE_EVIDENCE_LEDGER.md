@@ -1042,3 +1042,48 @@ Run [51402859463](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402
 - PR #39 and PRs #54–#59 remain open/unmerged at the time of this audit.
 - Current-head CI passing is software execution evidence only.
 - No workflow dispatch was attempted through paid services or TinyFish. The G1 full calibration remains pending because the connected GitHub integration exposes no workflow-dispatch action.
+
+
+## 2026-12-25 parallel gate follow-up
+
+This update records inspected artifacts and the new G6 protocol implementation. It does not change any gate status.
+
+### G1 — boundary diagnostic smoke artifact rechecked
+
+Workflow [51402859525](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859525), artifact `nra-g1-null-calibration`, ID `17690629741`, archive SHA-256 `c4661d031f34ed1fab1f071c9215350f0f1f2c9e67e8bedd1322a660654178f6`.
+
+The artifact is a 20-task-per-family smoke, not the full 10,000-task calibration. It reports:
+- Smooth gradual transition: 1/20 false accepts (5.0% all-task rate; Wilson 95% CI 0.89–23.61%); conditional availability 1/5 (20%).
+- Other displayed null families had zero false accepts in 20 tasks each, with upper Wilson bound 16.11%; several families have substantial abstention/no-candidate rates.
+- Candidate discovery coverage varies by family; a low all-task false-acceptance rate cannot be interpreted without conditional-on-availability rates and coverage.
+
+The small smoke sample cannot establish the frozen ≤1% false-discovery floor. The full calibration remains undispatched because the connected GitHub integration does not expose workflow dispatch. True-switch sensitivity remains 551/600 = 91.83%, below the ≥99% criterion. G1 remains FAILED.
+
+### G5 — multi-depth version-space cost artifact rechecked
+
+Workflow [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445), artifact `nra-version-space-multiseed-compositions`, ID `17680314812`, archive SHA-256 `0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f`.
+
+Ten-seed results on the bounded known nine-operator DSL:
+- Depth 2: active vs fixed mean end-to-end wall time 2.5015 vs 2.5283 ms/task (about 1.06% saving); oracle queries 0.3033 vs 0.3533/task.
+- Depth 3: 2.7765 vs 2.7803 ms/task (about 0.14% saving); queries 0.2100 vs 0.2467/task.
+- Depth 4: 451.0513 vs 454.3476 ms/task (about 0.73% saving); queries 0.4250 vs 0.5900/task.
+- Depth 5: 588.8056 vs 594.2467 ms/task (about 0.92% saving); queries 0.4900 vs 0.6850/task.
+- All policies reached 100% held-out exact-task rate in these bounded tasks.
+
+Query reductions are real within this benchmark, but measured end-to-end wall-time savings remain far below the frozen ≥10% point threshold, before the required lifecycle costs omitted by the experiment. The intervals are across seed-level summaries, not independent external task families. This artifact does not pass G5. PR #59's separate counterbalanced instrumentation must not be conflated with this multi-depth artifact unless its output explicitly records the new randomized order and shared setup fields.
+
+### G6 — paired clean/stress protocol added; result pending
+
+Draft PR [#64](https://github.com/MukeshFiroda01/wisdom-ai/pull/64) adds `research/nra_event/benchmark_stateful_noise_robustness.py` and tests. The declared experiment:
+- pairs clean and stressed training on the same generated deterministic binary-output Mealy machines and same unique training sequences;
+- holds out unique sequences disjoint from training (training and held-out horizons both 8; 100 held-out sequences/task);
+- flips training output labels independently at 1%, 5%, and 10%, while keeping held-out labels clean;
+- compares the RPNI-style NRA state-merging implementation with an independently implemented EDSM-inspired Mealy learner;
+- computes candidate-minus-comparator advantage retention and a hierarchical bootstrap interval over seed clusters and tasks within seed;
+- reports a threshold pass only with positive clean advantage and lower 95% interval bound ≥0.80.
+
+Scope is only synthetic training-observation-noise robustness; it does not cover noisy test labels, missingness, longer-horizon shifts, or independent generator families. The general Python test workflow for PR #64 completed successfully (run [51702977357](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51702977357)). The research workflow (run [51702977347](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51702977347)) was still running at the contextual-mechanism validation step when checked; the new G6 benchmark step had not yet executed. No G6 result or pass is claimed.
+
+### Gate decision
+
+No status changes: G3 remains passed only within the bounded nine-operator DSL; G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall 1/7 passed. All PRs remain unmerged.
