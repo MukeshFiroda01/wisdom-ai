@@ -19,6 +19,35 @@ from research.nra_event.stateful_primitives import discover_stateful_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 
+def _sample_disjoint_sequences(
+    rng: random.Random,
+    *,
+    train_count: int,
+    test_count: int,
+    sequence_length: int,
+    alphabet_size: int,
+) -> tuple[list[tuple[int, ...]], list[tuple[int, ...]]]:
+    """Sample unique fixed-length inputs with exact train/test disjointness."""
+    capacity = alphabet_size ** sequence_length
+    required = train_count + test_count
+    if required > capacity:
+        raise ValueError(
+            f"strict disjoint split needs {required} sequences but the input "
+            f"space contains only {capacity}"
+        )
+    codes = rng.sample(range(capacity), required)
+
+    def decode(code: int) -> tuple[int, ...]:
+        values = [0] * sequence_length
+        for index in range(sequence_length - 1, -1, -1):
+            values[index] = code % alphabet_size
+            code //= alphabet_size
+        return tuple(values)
+
+    decoded = [decode(code) for code in codes]
+    return decoded[:train_count], decoded[train_count:]
+
+
 def make_machine(
     rng: random.Random, states: int, alphabet_size: int, output_size: int
 ):
@@ -54,6 +83,13 @@ def run(
         raise ValueError("all dimensions must be positive")
     if train_length < 1 or test_sequences < 1:
         raise ValueError("train_length and test_sequences must be positive")
+    for alphabet in alphabet_sizes:
+        capacity = alphabet ** train_length
+        if max(budgets) + test_sequences > capacity:
+            raise ValueError(
+                f"strict disjoint split for alphabet {alphabet} needs "
+                f"{max(budgets) + test_sequences} sequences but capacity is {capacity}"
+            )
 
     learners = (
         ("prefix_tree", PrefixTree),
@@ -73,31 +109,48 @@ def run(
                         machine_rng = random.Random(machine_seed)
                         data_rng = random.Random(machine_seed ^ 0x9E3779B9)
                         oracle = make_machine(machine_rng, states, alphabet, output_size)
-                        episodes = []
-                        for _ in range(max(budgets)):
-                            inputs = tuple(data_rng.randrange(alphabet) for _ in range(train_length))
-                            episodes.append((inputs, oracle(inputs)))
-                        heldout = []
-                        for _ in range(test_sequences):
-                            inputs = tuple(data_rng.randrange(alphabet) for _ in range(train_length))
-                            heldout.append((inputs, oracle(inputs)))
+                        train_inputs, heldout_inputs = _sample_disjoint_sequences(
+                            data_rng,
+                            train_count=max(budgets),
+                            test_count=test_sequences,
+                            sequence_length=train_length,
+                            alphabet_size=alphabet,
+                        )
+                        episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
+                        heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
+                        overlap_count = len(set(train_inputs) & set(heldout_inputs))
                         for budget in budgets:
                             for learner_name, learner in learners:
                                 start = perf_counter()
                                 model = learner(episodes[:budget])
                                 build_ms = (perf_counter() - start) * 1000
                                 if model is None:
-                                    continue
-                                start = perf_counter()
-                                score = _score(model, heldout)
-                                predict_ms = (perf_counter() - start) * 1000
+                                    score = {
+                                        "exact_rate": 0.0, "defined_rate": 0.0,
+                                        "event_accuracy_on_defined": 0.0, "event_coverage": 0.0,
+                                    }
+                                    valid = False
+                                    state_count = 0
+                                    serialized_bytes = 0
+                                    predict_ms = 0.0
+                                else:
+                                    start = perf_counter()
+                                    score = _score(model, heldout)
+                                    predict_ms = (perf_counter() - start) * 1000
+                                    valid = True
+                                    state_count = model.state_count
+                                    serialized_bytes = _model_bytes(model)
                                 row = {
                                     "task": task, "budget": budget, "learner": learner_name,
-                                    "valid": True, "nominal_states": states,
+                                    "valid": valid, "valid_rate": float(valid),
+                                    "nominal_states": states,
                                     "reachable_states": oracle.reachable_states,
                                     "minimal_states": oracle.minimal_states,
-                                    "states": model.state_count,
-                                    "serialized_bytes": _model_bytes(model),
+                                    "train_sequence_unique_count": len(set(train_inputs)),
+                                    "heldout_sequence_unique_count": len(set(heldout_inputs)),
+                                    "train_test_sequence_overlap_count": overlap_count,
+                                    "states": state_count,
+                                    "serialized_bytes": serialized_bytes,
                                     "build_ms": build_ms, "predict_ms": predict_ms, **score,
                                 }
                                 task_rows.append(row)
@@ -110,7 +163,7 @@ def run(
                         "results": task_rows,
                     })
 
-    metrics = ("exact_rate", "defined_rate", "event_accuracy_on_defined",
+    metrics = ("valid_rate", "exact_rate", "defined_rate", "event_accuracy_on_defined",
                "event_coverage", "states", "serialized_bytes", "build_ms", "predict_ms")
     aggregate = []
     for key, rows in sorted(grouped.items()):
@@ -143,7 +196,8 @@ def run(
             "input_alphabet_sizes": list(alphabet_sizes),
             "output_alphabet_sizes": list(output_sizes), "budgets": list(budgets),
             "train_episode_length": train_length, "heldout_sequences_per_task": test_sequences,
-            "evaluation": "same-horizon; identical training and held-out sequences across learners",
+            "sequence_split_protocol": "strict_unique_disjoint",
+            "evaluation": "same-horizon; identical disjoint training and held-out sequences across learners",
             "aggregation": "median and MAD across per-seed task medians",
         },
         "runs": runs, "aggregate": aggregate,
