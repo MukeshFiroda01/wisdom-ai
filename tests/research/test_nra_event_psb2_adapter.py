@@ -7,6 +7,9 @@ from unittest.mock import patch
 import pytest
 
 from research.nra_event.psb2_adapter import (
+    PSB2_DATASET_DOI,
+    PSB2_DATASET_LICENSE,
+    PSB2_DATASET_VERSION,
     _read_jsonl,
     _reservoir_sample,
     load_psb2_split,
@@ -56,6 +59,9 @@ def test_psb2_split_keeps_edge_cases_and_disjoins_random_samples(tmp_path: Path)
     assert train_ids.isdisjoint(test_ids)
     assert first.random_count == 100
     assert len(first.edge_sha256) == len(first.random_sha256) == 64
+    assert first.dataset_version == PSB2_DATASET_VERSION == "1.0.1"
+    assert first.dataset_license == PSB2_DATASET_LICENSE == "MIT"
+    assert first.dataset_doi == PSB2_DATASET_DOI == "10.5281/zenodo.5084812"
 
 
 def test_psb2_split_rejects_too_small_random_pool(tmp_path: Path) -> None:
@@ -184,3 +190,18 @@ def test_psb2_split_excludes_unselected_edge_rows_from_random_test(tmp_path: Pat
     }
     assert edge_keys.isdisjoint(test_keys)
     assert split.edge_random_overlap_excluded_count == 1
+
+
+
+def test_psb2_split_rejects_training_budget_smaller_than_edge_set(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    _write_jsonl(edge_path, [{"id": f"edge-{i}"} for i in range(3)])
+    _write_jsonl(random_path, [{"id": f"random-{i}"} for i in range(20)])
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        with pytest.raises(ValueError, match="include every edge case"):
+            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=5, seed=7)
