@@ -171,7 +171,7 @@ def main() -> None:
     ), indent=2)
     if args.output:
         from pathlib import Path
-        Path(args.output).write_text(payload + "\\n", encoding="utf-8")
+        Path(args.output).write_text(payload + "\n", encoding="utf-8")
     print(payload)
 
 
