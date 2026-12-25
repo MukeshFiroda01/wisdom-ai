@@ -64,3 +64,20 @@ def test_calibration_rejects_non_finite_bandwidths(bandwidth):
             families=("smooth_nonlinear",),
             bandwidths=(bandwidth,),
         )
+
+
+def test_calibration_reports_predeclared_one_percent_familywise_sensitivity():
+    result = run_calibration(
+        tasks_per_family=4,
+        train_size=120,
+        validation_size=400,
+        seed=31,
+        families=("smooth_gradual_transition",),
+        bandwidths=(0.25, 0.35, 0.50),
+    )
+    family = result["families"][0]
+    assert result["target_familywise_alpha"] == 0.01
+    assert result["bonferroni_per_bandwidth_alpha"] == pytest.approx(0.01 / 3)
+    assert family["any_bandwidth_corrected_false_accepts"] <= family["any_bandwidth_false_accepts"]
+    for row in family["per_bandwidth"].values():
+        assert row["corrected_false_accepts"] <= row["false_accepts"]
