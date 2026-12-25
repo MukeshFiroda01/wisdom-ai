@@ -19,3 +19,33 @@ def test_structural_benchmark_covers_nonbinary_alphabets_and_aggregates_seeds():
         "prefix_tree", "state_merging", "edsm_mealy"
     }
     assert all(row["seed_count"] == 2 for row in result["aggregate"])
+
+
+def test_structural_benchmark_cli_writes_parseable_json(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from research.nra_event.benchmark_stateful_structural_robustness import main
+
+    output = tmp_path / "structural.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "benchmark_stateful_structural_robustness",
+            "--tasks", "1",
+            "--seeds", "11",
+            "--state-sizes", "2",
+            "--alphabet-sizes", "2",
+            "--output-sizes", "2",
+            "--budgets", "1",
+            "--train-length", "3",
+            "--test-sequences", "3",
+            "--output", str(output),
+        ],
+    )
+    main()
+    capsys.readouterr()
+    payload = output.read_text(encoding="utf-8")
+    assert payload.endswith("\\n")
+    parsed = json.loads(payload)
+    assert parsed["configuration"]["tasks_per_configuration_per_seed"] == 1
