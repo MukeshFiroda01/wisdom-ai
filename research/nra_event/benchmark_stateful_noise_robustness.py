@@ -96,12 +96,20 @@ def _cluster_bootstrap_retention(
             draws.append(value)
 
     valid_fraction = len(draws) / repetitions
-    lower = _percentile(draws, 0.025) if draws else None
-    upper = _percentile(draws, 0.975) if draws else None
-    passed = (
-        point is not None and valid_fraction >= 0.95
-        and lower is not None and lower >= 0.80
+    conditional_interval = (
+        [_percentile(draws, 0.025), _percentile(draws, 0.975)]
+        if draws else [None, None]
     )
+    interval_valid = point is not None and valid_fraction >= 0.95
+    interval = conditional_interval if interval_valid else [None, None]
+    lower = interval[0]
+    if point is None:
+        interval_status = "undefined_nonpositive_clean_advantage"
+    elif valid_fraction < 0.95:
+        interval_status = "insufficient_positive_denominator_bootstrap_fraction"
+    else:
+        interval_status = "valid"
+    passed = interval_valid and lower is not None and lower >= 0.80
     return {
         "clean_advantage_mean": (
             sum(clean_deltas) / len(clean_deltas) if clean_deltas else None
@@ -110,7 +118,10 @@ def _cluster_bootstrap_retention(
             sum(stress_deltas) / len(stress_deltas) if stress_deltas else None
         ),
         "retention_ratio": point,
-        "cluster_bootstrap_95_percentile_interval": [lower, upper],
+        "cluster_bootstrap_95_percentile_interval": interval,
+        "conditional_interval_given_positive_clean_advantage": conditional_interval,
+        "bootstrap_interval_valid": interval_valid,
+        "bootstrap_interval_status": interval_status,
         "bootstrap_repetitions": repetitions,
         "valid_bootstrap_fraction": valid_fraction,
         "positive_clean_advantage": point is not None,
