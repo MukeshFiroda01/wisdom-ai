@@ -1200,3 +1200,97 @@ The first CI after the all-edge-case adapter change failed one obsolete fixture:
 ### Operational status
 
 PR #39 and #58 evidence-ledger/methodology commits, PR #55 adapter tests, and PR #64 G6 reporting changes remain on open draft branches. No merge was performed. No frozen threshold changed.
+
+
+## 2026-12-26 follow-up — current-head CI, G6 artifact re-audit, and split correction
+
+### PR and CI status
+
+The following monitored PRs remain open, draft, and unmerged: #39, #54, #55, #56, #57, #58, #59, and #64. No merge was performed.
+
+Current observed heads at this check:
+- #39 `f48c10274a7933b003cfda2dfa78982ae6885d1c`
+- #54 `9f272b7cb3118590e6a8279ff2b2ad1a0f2acfc8`
+- #55 `5853bf3fbed8d2d33eabfe086806c4a09f9332b6`
+- #56 `3b8b0316380950e8a8e757d90b16e82b2c5aaa58`
+- #57 `c5c8641b4258ec5be2f7d7c7a39bd4649e25dcba`
+- #58 `fd42d5af138f097a12922b686352dab31b0ae0a7`
+- #59 `3950296613f16d81aafc68d26116db5e34494ec2`
+- #64 was `b7a43a8c271d06d01d80f3f0f5b89d9454696455` for the completed run below. Subsequent structural-split and invalid-fit corrections advanced #64 to `b210045cbcb15c584ac4826f6aea85ccf2d34cc3`; no push or pull_request workflow run was visible for this newest head at the time of this ledger update. Do not treat the new changes as CI-verified yet.
+
+For the heads listed above before the latest #64 correction, push and pull_request CI completed successfully. Relevant run IDs:
+- #39: push `51712034750`; PR `51712040966`, `51712040947`.
+- #54: push `51358974315`; PR `51359023645`, `51359023606`.
+- #55: push `51711904773`; PR `51711910617`, `51711910645`.
+- #56: push `51703983992`; PR `51703989271`, `51703989228`, `51703989276`.
+- #57: push `51400219252`; PR `51400230842`, `51400230893`.
+- #58: push `51712039176`; PR `51712043775`, `51712043783`.
+- #59: push `51369582737`; PR `51369595819`, `51369595445`, `51369595468`.
+- #64 at `b7a43a8...`: push `51775879268`; PR `51775886017`, `51775886005`. All completed successfully. No failed jobs were found on these completed current-head runs; successful CI is not scientific gate evidence.
+
+### PR #64 full research rerun and artifact verification
+
+Workflow run [51775886017](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51775886017) completed the G6 paired-noise job and the broader research job. General test run [51775886005](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51775886005) and push test run [51775879268](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51775879268) also succeeded.
+
+Artifacts were downloaded from GitHub Actions and independently SHA-256 checked against the GitHub artifact digests. Inner JSON was parsed strictly; ZIP and JSON hashes are recorded separately.
+
+| Artifact (ID) | ZIP SHA-256 | Inner JSON SHA-256 |
+|---|---|---|
+| `stateful-paired-noise-robustness` (17845185400) | `0923144a3f73185109472c9d34a9f22f611b3cd18ba6fdddb70c0a2aca489c92` | `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5` |
+| `stateful-structural-robustness` (17846236451) | `a3956762c37ab6954e456bd6677f927a760a2bb09010a5eaff845d77736e3c2f` | `5ac437e9bdcb229d4c8ffc1c181222f0e3ebc98195bb150e4807bea6ed911386` |
+| `stateful-strict-disjoint-sweep` (17845629252) | `9ff0461a1051da313bd99bbb68a1236108a6e6f22bfe54db1e4b7f4b36884d28` | `3cb775941809df96d4e92cba9a219e5f3a8e0c68a8092d70e3b0f8b07768313e` |
+| `stateful-strict-disjoint-h12` (17846206580) | `e85a016afb0bfb85f03a669bf9873719e6a0964ebe41e6b755f00dca568b00cc` | `b7add0c3f91b23e840cb361eb41f30ad6b1665ebd9b94ddccf5a6468bcdc1503` |
+| `stateful-strict-disjoint-h16` (17845997314) | `130126dc3f5956022109e5bdcdfbec5c14760393e192151d7450ad072a2baad5` | `3f93b50be5115166307bb74ae767895f1ae36b98a1f710d8985fa44c07fce184` |
+| `bounded-loop-gcd-audit` (17846535918) | `ff9c9d1b42b07158e08d1f4f2051d24f207cbcc9b34dec2462d57a3662600d55` | `919be8268cb30106df4c0e514005171c4aec1474196adac8fcb79249aa659b4b` |
+
+The fresh structural artifact now parses as strict JSON, so the prior writer/newline defect is corrected for this run. However, source review exposed a separate and more consequential issue: `benchmark_stateful_structural_robustness.py` still generated training and held-out sequences independently with replacement. I reconstructed the exact deterministic RNG streams from the checked-in source, seeds, and configuration. For 288 task instances at the maximum 32-example training budget and 100 held-out sequences, **135/288 tasks had at least one exact input-sequence overlap**; 997 training sequences were also present in held-out sets when summed across tasks. By alphabet size: 96/96 tasks overlapped for alphabet 2, 38/96 for alphabet 3, and 1/96 for alphabet 4. This artifact is valid JSON but is **not leakage-safe** and must not be used as strict unseen-sequence evidence.
+
+The structural aggregate also remains unfavorable to the NRA learner: across 36 alphabet/state/budget configurations, state-merging exact rate was lower than EDSM in 28, equal in 7, and higher in 1; mean paired difference in the median-across-seed task medians was -12.01 percentage points (median -8.50 pp). These are synthetic descriptive aggregates without confidence intervals.
+
+### Structural benchmark correction now committed to PR #64
+
+The structural benchmark was corrected on the existing #64 branch:
+- `133f4f5a313e23c7f3c0c8b12d96b6693b77c57f` — use the existing `sample_disjoint_sequences` helper to create unique train and held-out sequences, report overlap and unique counts, and retain failed learner fits as zero-score rows rather than silently dropping them.
+- `e03cfd26fc746faf62f0068c502ba1c91d268cd3` — add regression tests for zero sequence overlap, sequence-space overflow, and invalid-fit accounting.
+- `b210045cbcb15c584ac4826f6aea85ccf2d34cc3` — keep invalid model-state values numerically aggregable.
+
+The corrected benchmark records the split protocol and per-row overlap counts, and reports a per-seed valid-fit rate. A fresh structural artifact is required before this correction can be considered verified. Latest #64 head is `b210045cbcb15c584ac4826f6aea85ccf2d34cc3`; no CI run was yet visible for that SHA. No new G6 conclusion is inferred from the source patch alone.
+
+### Paired-noise G6 results remain negative
+
+The fresh paired-noise artifact contains 10 seeds, 20 tasks/seed, 2 state tiers, 3 budgets, and 3 training-output flip rates (1%, 5%, 10%), for 1,200 task-budget runs and 18 state/budget/noise summary cells. Train and held-out input sequences are unique and disjoint by construction; held-out labels remain clean.
+
+Clean NRA-minus-EDSM exact-rate advantages by (states, budget) are:
+- (4,16): -0.02325
+- (4,32): -0.00435
+- (4,64): -0.00070
+- (8,16): -0.09270
+- (8,32): -0.01950
+- (8,64): -0.00500
+
+All 18 retention ratios are undefined because the clean advantage is non-positive; all primary 95% intervals are null and all `threshold_pass` fields are false. Positive-denominator bootstrap fractions range from 0% to 3.72%, far below the predeclared 95% validity requirement. At 10% training-label noise, the candidate fit was valid in 0/200 tasks for every state/budget cell. G6 remains failed.
+
+### Strict-disjoint horizon sweeps
+
+The horizon-8, horizon-12, and horizon-16 artifacts report zero train/test sequence overlap by construction. They remain synthetic Mealy-machine experiments and do not create a positive clean advantage for NRA. For nominal 8-state random Mealy tasks, NRA state-merging versus EDSM median exact rates were:
+- Horizon 12: budget 4 = 0.070 vs 0.225; budget 8 = 0.320 vs 0.595; budget 16 = 0.775 vs 1.000; budgets 32 and 64 = 1.000 vs 1.000.
+- Horizon 16: budget 4 = 0.025 vs 0.125; budget 8 = 0.135 vs 0.470; budget 16 = 0.695 vs 1.000; budgets 32 and 64 = 1.000 vs 1.000.
+
+These do not satisfy G6's positive-clean-advantage prerequisite or demonstrate retained advantage under stress.
+
+### G2 provenance and PSB2 adapter status
+
+The [Zenodo PSB2 v1.0.1 record](https://zenodo.org/records/5084812) identifies Helmuth and Kelly as dataset creators and explicitly lists the dataset license as MIT. It contains 25 program-synthesis problems, separate edge and random cases, and one million random cases per problem; the archive is 2.1 GB. The authors recommend placing every edge case in training and using a larger unseen random test set. Their paper recommends 200 training examples including all edge cases, 2,000 unseen test examples, and a fixed execution budget in its reported setup ([GECCO 2021 paper](https://doi.org/10.1145/3449639.3459285)). The separate `psb2-python` sampling library is EPL-2.0; PR #55's adapter does not import it.
+
+The adapter uses a local seeded reservoir split, retains all edge examples, excludes edge/random and duplicate-row overlap, and records per-file SHA-256 values. Its current tests use mocked local files. **No real PSB2 files have yet been downloaded and benchmarked**, and the recorded per-file hashes have not yet been compared with a published upstream per-file manifest. The new GCD artifact is still one synthetic bounded-loop task, not PSB2 evidence: positive-only cohort 10,000/10,000 positive held-out correct but only 2,561/5,060 signed-zero cases correct (50.6126%; Wilson 95% [49.2351%, 51.9892%]); signed-zero-inclusive cohort 5,060/5,060 boundary cases correct (100%). G2 remains failed; the required 200 genuinely unseen task evaluation has not been run.
+
+### G1, G4, G5, and G7 status
+
+- **G1 remains failed.** On run [51703989228](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51703989228), the full predeclared null-calibration step was skipped and only the bounded pull-request smoke ran. The 20-task-per-family smoke is not the required 10,000 tasks/family. True-switch sensitivity remains 551/600 = 91.83%. The connected GitHub integration exposes fetch and rerun operations but no workflow-dispatch operation; no alternate paid/browser route was used.
+- **G4 remains open.** Temporal, dispatch, and FSM evidence still use different mechanisms; no unchanged discovery/reuse mechanism has passed across three independent domains.
+- **G5 remains failed.** The last ten-seed version-space benchmark still shows 100% exactness only on bounded known-DSL tasks, query-count reductions but only 1.06%, 0.73%, and 0.92% end-to-end wall-time savings at depths 2, 4, and 5. External oracle/network, startup, environment, and library learning/maintenance costs remain excluded.
+- **G7 remains open.** Manifest validation and local CI are not independent reproduction; no external group has reproduced the results.
+
+### Gate decision
+
+No frozen threshold, acceptance rule, or scope was changed. **G3 remains the sole passed gate, only within the bounded nine-operator DSL. G1, G2, G5, and G6 remain failed; G4 and G7 remain open. Overall: 1/7.** All PRs remain open and unmerged.
