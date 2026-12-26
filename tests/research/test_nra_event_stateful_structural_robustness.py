@@ -19,3 +19,69 @@ def test_structural_benchmark_covers_nonbinary_alphabets_and_aggregates_seeds():
         "prefix_tree", "state_merging", "edsm_mealy"
     }
     assert all(row["seed_count"] == 2 for row in result["aggregate"])
+    assert result["configuration"]["sequence_split_protocol"].startswith("unique")
+    assert all(
+        row["train_test_sequence_overlap"] == 0
+        and row["unique_train_sequences"] == 1
+        and row["unique_heldout_sequences"] == 3
+        for run_row in result["runs"] for row in run_row["results"]
+    )
+
+
+def test_structural_benchmark_cli_writes_parseable_json(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from research.nra_event.benchmark_stateful_structural_robustness import main
+
+    output = tmp_path / "structural.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "benchmark_stateful_structural_robustness",
+            "--tasks", "1",
+            "--seeds", "11",
+            "--state-sizes", "2",
+            "--alphabet-sizes", "2",
+            "--output-sizes", "2",
+            "--budgets", "1",
+            "--train-length", "3",
+            "--test-sequences", "3",
+            "--output", str(output),
+        ],
+    )
+    main()
+    capsys.readouterr()
+    payload = output.read_text(encoding="utf-8")
+    assert payload.endswith("\n")
+    parsed = json.loads(payload)
+    assert parsed["configuration"]["tasks_per_configuration_per_seed"] == 1
+
+
+
+def test_structural_benchmark_rejects_sequence_space_overflow():
+    import pytest
+    with pytest.raises(ValueError, match="unique sequences"):
+        run(
+            tasks=1, seeds=(11,), state_sizes=(2,), alphabet_sizes=(2,),
+            output_sizes=(2,), budgets=(2,), train_length=2, test_sequences=3,
+        )
+
+
+def test_structural_benchmark_counts_invalid_learner_fits(monkeypatch):
+    import research.nra_event.benchmark_stateful_structural_robustness as benchmark
+
+    monkeypatch.setattr(benchmark, "discover_stateful_primitive", lambda _episodes: None)
+    result = benchmark.run(
+        tasks=1, seeds=(11,), state_sizes=(2,), alphabet_sizes=(3,),
+        output_sizes=(2,), budgets=(1,), train_length=3, test_sequences=3,
+    )
+    rows = [
+        row for run_row in result["runs"] for row in run_row["results"]
+        if row["learner"] == "state_merging"
+    ]
+    assert len(rows) == 1
+    assert rows[0]["valid"] is False
+    assert rows[0]["exact_rate"] == 0.0
+    summary = next(row for row in result["aggregate"] if row["learner"] == "state_merging")
+    assert summary["valid_rate"]["median_across_seed_medians"] == 0.0
