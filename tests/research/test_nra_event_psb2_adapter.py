@@ -210,3 +210,34 @@ def test_psb2_split_rejects_training_budget_smaller_than_edge_set(tmp_path: Path
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
         with pytest.raises(ValueError, match="include every edge case"):
             load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=5, seed=7)
+
+
+
+def test_psb2_split_uses_temporary_disk_backed_dedup_index(tmp_path: Path, monkeypatch) -> None:
+    import research.nra_event.psb2_adapter as adapter
+
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    _write_jsonl(edge_path, [{"id": "edge"}])
+    _write_jsonl(random_path, [{"id": f"random-{i}"} for i in range(10)])
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    real_connect = adapter.sqlite3.connect
+    databases: list[str] = []
+
+    def tracking_connect(database, *args, **kwargs):
+        databases.append(str(database))
+        return real_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(adapter.sqlite3, "connect", tracking_connect)
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=3, n_test=4, seed=31)
+
+    assert len(split.train) == 3
+    assert len(split.test) == 4
+    assert len(databases) == 1
+    assert databases[0] != ":memory:"
+    assert str(tmp_path) in databases[0]
+    assert not Path(databases[0]).exists()
