@@ -1294,3 +1294,30 @@ The adapter uses a local seeded reservoir split, retains all edge examples, excl
 ### Gate decision
 
 No frozen threshold, acceptance rule, or scope was changed. **G3 remains the sole passed gate, only within the bounded nine-operator DSL. G1, G2, G5, and G6 remain failed; G4 and G7 remain open. Overall: 1/7.** All PRs remain open and unmerged.
+
+## 2026-12-26 follow-up — latest CI state and PSB2 adapter RAM correction
+
+### PR #64 latest-head verification
+
+Latest PR #64 head: b210045cbcb15c584ac4826f6aea85ccf2d34cc3.
+- Push tests run https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51885935157: completed successfully.
+- Pull-request tests run https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51885939067: completed successfully; raw job log reports **576 passed, 3 skipped** and Cloudflare worker tests passed.
+- Pull-request research run https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51885939045: still in progress at the latest check. Its G6 paired-noise job completed successfully, and its isolated NRA research test step completed successfully. The full benchmark job had not yet reached step 50, “Run multi-seed structural robustness benchmark”; the fresh corrected structural artifact is therefore still pending.
+
+The new G6 noise artifact is ID 17888175014, ZIP SHA-256 5a3cdba2ad040b94dd741c74b9b579dda08fbc28a6bc3f3cb4c7ac19f4215497, inner JSON SHA-256 92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5. The inner JSON is byte-identical to the previously inspected paired-noise result; the ZIP digest differs. All 18 retention summaries remain failed with non-positive clean advantage and undefined primary retention intervals. No G6 status change.
+
+### PR #55 PSB2 adapter memory audit and correction
+
+Further source inspection found that the PSB2 adapter's _exclude_edge_duplicates stored canonical keys for every row in the million-row random pool in a Python set. This contradicted the adapter's bounded-RAM claim: deduplication memory grew with the full dataset, not with the requested train/test reservoir.
+
+Corrected on the existing PR #55 branch:
+- b5de48acfbd4acd68078695f3c93e07e9a53ea8f — move the random-row deduplication index to a temporary SQLite database with a disk-backed primary key; keep the edge-key set and reservoir in memory; close and remove the temporary index after sampling.
+- 2914f66201a98a95bb116fe703c77cc86f0466f2 — add a regression test verifying that the index is disk-backed and cleaned up.
+
+The existing duplicate-row and edge-overlap tests continue to exercise the split semantics. New push test run 51886357266, pull_request test run 51886360386, and pull_request research run 51886360408 were in progress at the latest check. No pass is claimed until they complete.
+
+The PSB2 evaluator currently defines schemas for only 9 of the suite's 25 problems, and the branch has no PSB2 benchmark runner yet. The adapter and evaluator tests use mocked/local examples; no real PSB2 files have been downloaded or scored. The author-provided Python sampler's source independently confirms that it calls process-global random.seed and samples training and test rows separately from the same random pool, so it does not provide a strict disjointness guarantee; see https://github.com/thelmuth/psb2-python/blob/main/psb2/psb2.py. The adapter's disjoint, disk-backed sampling remains an implementation improvement, not G2 evidence.
+
+### Latest PR state
+
+All eight monitored PRs (#39, #54–#59, #64) remain open, draft, and unmerged. No frozen threshold changed; no gate decision changed.
