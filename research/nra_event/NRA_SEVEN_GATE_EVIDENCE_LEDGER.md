@@ -1321,3 +1321,29 @@ The PSB2 evaluator currently defines schemas for only 9 of the suite's 25 proble
 ### Latest PR state
 
 All eight monitored PRs (#39, #54–#59, #64) remain open, draft, and unmerged. No frozen threshold changed; no gate decision changed.
+
+## 2026-12-26 follow-up — G1/G5 raw artifact digest and uncertainty audit
+
+### G1 smoke artifact raw verification
+
+Run 51703989228, artifact 17817226260:
+- ZIP SHA-256: aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a.
+- JSON SHA-256: a92ebc01d238640a3cf8b37790e043eb910bfd164e761e37d9f234e48ba1e90b.
+- 20 tasks/family; training size 200; independent validation size 1,000.
+- False accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 before per-bandwidth correction and 1/20 after correction (5%); other null families 0/20.
+- Wilson 95% upper limits are 23.61% for 1/20, 30.10% for 2/20, and 16.11% for 0/20. The smoke is far too small to establish a <=1% false-discovery rate.
+- True-switch sensitivity remains 551/600 = 91.83%, below the 99% exact-correctness threshold.
+- The workflow YAML has a workflow_dispatch input defaulting to 10,000 tasks/family, but the connected GitHub integration exposes no workflow-dispatch action. The full run remains unexecuted; no paid/browser workaround was used.
+
+### G5 raw artifact and paired-seed uncertainty re-analysis
+
+Run 51369595445, artifact 17680314812:
+- ZIP SHA-256: 0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f.
+- Aggregate JSON SHA-256 by depth: depth 2 = d54c86bed4d0dc5efe20b2f8922df74c40387ab40e181e2fdd1b1d93e4019870; depth 3 = 49af6a89cbd617bc33452727bd64fa82c53e43615e9fd7fb3395fdd8b0bd8dc2; depth 4 = b2cca2a7dde779b8c2f27d863115e24922b54237b2b7223240295be404262f01; depth 5 = bc86f357097de5db1a634957084d6028da89a58e3cccfb67052d47a824c0a2d2.
+- Ten seeds, randomized per-task policy order, 300 tasks at depths 2 and 3 and 200 tasks at depths 4 and 5. Held-out exact task rate is 100% within the bounded known DSL.
+- Query reductions versus fixed order from the aggregate raw results: depth 2 = 14.15%; depth 3 = 14.86%; depth 4 = 27.97%; depth 5 = 28.47%.
+- Recomputed from paired seed-level raw files, amortized end-to-end wall-time savings (including the shared per-task setup that the benchmark amortizes equally) are only: depth 2 = 0.986%; depth 3 = 0.127%; depth 4 = 0.725%; depth 5 = 0.915%.
+- Supplementary paired-seed t 95% intervals for those relative savings, using the paired wall-time differences divided by mean fixed-policy wall time, are: depth 2 [0.0005%, 1.971%]; depth 3 [-1.015%, 1.270%]; depth 4 [0.425%, 1.025%]; depth 5 [0.477%, 1.354%]. These are post-hoc uncertainty diagnostics from the raw per-seed files, not a change to the predeclared acceptance rule.
+- The benchmark explicitly excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance. Even the measured savings are under 1%; G5 cannot meet the >=10% point threshold or >5% lower-confidence-bound threshold.
+
+No gate decision changes: G1 and G5 remain failed.
