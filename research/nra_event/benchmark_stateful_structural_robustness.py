@@ -92,7 +92,7 @@ def run(
                                         "exact_rate": 0.0, "defined_rate": 0.0,
                                         "event_accuracy_on_defined": 0.0, "event_coverage": 0.0,
                                     }
-                                    model_states = None
+                                    model_states = 0
                                     serialized_bytes = 0
                                     predict_ms = 0.0
                                 else:
