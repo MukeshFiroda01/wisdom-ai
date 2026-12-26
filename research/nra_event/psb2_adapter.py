@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import random
+import sqlite3
 import tempfile
 import urllib.error
 import urllib.request
@@ -26,6 +27,12 @@ PSB2_PROBLEMS = (
     "solve-boolean", "spin-words", "square-digits", "substitution-cipher",
     "twitter", "vector-distance",
 )
+# Dataset-level license declared on the Zenodo record. This is distinct from
+# the EPL-2.0 license of the optional psb2-python sampling library.
+PSB2_DATASET_VERSION = "1.0.1"
+PSB2_DATASET_LICENSE = "MIT"
+PSB2_DATASET_DOI = "10.5281/zenodo.5084812"
+PSB2_DATASET_RECORD_URL = "https://zenodo.org/records/5084812"
 _BASE_URL = "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets"
 
 
@@ -39,6 +46,12 @@ class PSB2Split:
     edge_sha256: str
     random_sha256: str
     seed: int
+    edge_random_overlap_excluded_count: int
+    random_duplicate_rows_excluded_count: int
+    dataset_version: str = PSB2_DATASET_VERSION
+    dataset_license: str = PSB2_DATASET_LICENSE
+    dataset_doi: str = PSB2_DATASET_DOI
+    dataset_record_url: str = PSB2_DATASET_RECORD_URL
 
 
 def _sha256(path: Path) -> str:
@@ -95,9 +108,56 @@ def _read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
             yield row
 
 
+def _canonical_row_key(row: dict[str, Any]) -> str:
+    return json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _exclude_edge_duplicates(
+    stream: Iterable[dict[str, Any]],
+    edge_rows: Iterable[dict[str, Any]],
+    excluded_counter: list[int],
+    duplicate_counter: list[int],
+    seen_database: Path,
+) -> Iterable[dict[str, Any]]:
+    """Exclude edge duplicates and repeated random rows before splitting.
+
+    Deduplication is by canonical JSON content, not source-line identity, so
+    identical examples cannot leak across train and test. The million-row
+    random pool is indexed in a temporary SQLite database rather than a
+    process-wide Python set, keeping RAM bounded by the edge set and reservoir.
+    """
+    edge_keys = {_canonical_row_key(row) for row in edge_rows}
+    connection = sqlite3.connect(str(seen_database))
+    try:
+        connection.execute("PRAGMA journal_mode=OFF")
+        connection.execute("PRAGMA synchronous=OFF")
+        connection.execute(
+            "CREATE TABLE seen_random (row_key TEXT PRIMARY KEY) WITHOUT ROWID"
+        )
+        for row in stream:
+            key = _canonical_row_key(row)
+            if key in edge_keys:
+                excluded_counter[0] += 1
+                continue
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO seen_random(row_key) VALUES (?)", (key,)
+            )
+            if cursor.rowcount == 0:
+                duplicate_counter[0] += 1
+                continue
+            yield row
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def _reservoir_sample(stream: Iterable[dict[str, Any]], size: int,
                       rng: random.Random) -> tuple[list[dict[str, Any]], int]:
     """Uniform reservoir sample using O(size) memory."""
+    if type(size) is not int or size < 0:
+        raise ValueError("reservoir size must be a non-negative integer")
+    if not isinstance(rng, random.Random):
+        raise TypeError("rng must be an instance of random.Random")
     reservoir: list[dict[str, Any]] = []
     count = 0
     for count, item in enumerate(stream, 1):
@@ -120,13 +180,21 @@ def load_psb2_split(
 ) -> PSB2Split:
     """Load one PSB2 task with edge cases in train and disjoint random samples.
 
-    All edge examples are included in training when they fit within n_train.
-    Remaining training examples and test examples are sampled without
-    replacement from the random pool using one local RNG. The random pool is
-    streamed once; memory use is O(n_train+n_test), not O(dataset size).
+    All edge examples are required in training, following the PSB2 authors'
+    recommended protocol. If n_train is smaller than the edge set, fail
+    instead of silently sampling away edge cases. Remaining training examples
+    and test examples are sampled without replacement from the random pool
+    using one local RNG. The random pool is streamed once; memory use is
+    O(n_train+n_test), not O(dataset size).
+
+    The Zenodo dataset record declares MIT for version 1.0.1. The optional
+    psb2-python sampling library has a separate EPL-2.0 license; this adapter
+    does not import that library.
     """
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
+    if type(n_train) is not int or type(n_test) is not int or type(seed) is not int:
+        raise TypeError("n_train, n_test, and seed must be integers")
     if n_train < 1 or n_test < 1 or seed < 0:
         raise ValueError("n_train and n_test must be positive; seed must be non-negative")
 
@@ -137,15 +205,27 @@ def load_psb2_split(
     rng = random.Random(seed)
 
     if len(edge_rows) > n_train:
-        edge_train = rng.sample(edge_rows, n_train)
-        random_train_count = 0
-    else:
-        edge_train = edge_rows
-        random_train_count = n_train - len(edge_rows)
+        raise ValueError(
+            f"n_train={n_train} is smaller than the {len(edge_rows)} PSB2 edge "
+            "cases; increase n_train to include every edge case"
+        )
+    edge_train = edge_rows
+    random_train_count = n_train - len(edge_rows)
 
-    sampled, random_count = _reservoir_sample(
-        _read_jsonl(random_path), random_train_count + n_test, rng
-    )
+    edge_random_overlap_excluded = [0]
+    random_duplicate_rows_excluded = [0]
+    with tempfile.TemporaryDirectory(prefix="psb2-dedup-", dir=cache) as temporary_dir:
+        filtered_random_stream = _exclude_edge_duplicates(
+            _read_jsonl(random_path), edge_rows,
+            edge_random_overlap_excluded, random_duplicate_rows_excluded,
+            Path(temporary_dir) / "seen-random.sqlite3",
+        )
+        try:
+            sampled, random_count = _reservoir_sample(
+                filtered_random_stream, random_train_count + n_test, rng
+            )
+        finally:
+            filtered_random_stream.close()
     required = random_train_count + n_test
     if len(sampled) < required:
         raise ValueError(
@@ -163,4 +243,6 @@ def load_psb2_split(
         edge_sha256=_sha256(edge_path),
         random_sha256=_sha256(random_path),
         seed=seed,
+        edge_random_overlap_excluded_count=edge_random_overlap_excluded[0],
+        random_duplicate_rows_excluded_count=random_duplicate_rows_excluded[0],
     )

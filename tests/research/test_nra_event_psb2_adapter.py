@@ -7,6 +7,9 @@ from unittest.mock import patch
 import pytest
 
 from research.nra_event.psb2_adapter import (
+    PSB2_DATASET_DOI,
+    PSB2_DATASET_LICENSE,
+    PSB2_DATASET_VERSION,
     _read_jsonl,
     _reservoir_sample,
     load_psb2_split,
@@ -56,6 +59,9 @@ def test_psb2_split_keeps_edge_cases_and_disjoins_random_samples(tmp_path: Path)
     assert train_ids.isdisjoint(test_ids)
     assert first.random_count == 100
     assert len(first.edge_sha256) == len(first.random_sha256) == 64
+    assert first.dataset_version == PSB2_DATASET_VERSION == "1.0.1"
+    assert first.dataset_license == PSB2_DATASET_LICENSE == "MIT"
+    assert first.dataset_doi == PSB2_DATASET_DOI == "10.5281/zenodo.5084812"
 
 
 def test_psb2_split_rejects_too_small_random_pool(tmp_path: Path) -> None:
@@ -77,3 +83,161 @@ def test_jsonl_reader_reports_corrupt_line(tmp_path: Path) -> None:
     path.write_text('{"id": 1}\nnot-json\n', encoding="utf-8")
     with pytest.raises(ValueError, match="broken.json:2"):
         list(_read_jsonl(path))
+
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"n_train": True, "n_test": 2, "seed": 0},
+        {"n_train": 2, "n_test": False, "seed": 0},
+        {"n_train": 2, "n_test": 2, "seed": True},
+        {"n_train": 2.5, "n_test": 2, "seed": 0},
+        {"n_train": 2, "n_test": 2.5, "seed": 0},
+        {"n_train": 2, "n_test": 2, "seed": 1.5},
+    ],
+)
+def test_psb2_split_rejects_non_integer_counts_and_seed(tmp_path: Path, kwargs: dict) -> None:
+    with pytest.raises(TypeError, match="must be integers"):
+        load_psb2_split("gcd", tmp_path, **kwargs)
+
+
+@pytest.mark.parametrize("size", [-1, 1.5, True])
+def test_reservoir_sample_rejects_invalid_capacity(size: object) -> None:
+    with pytest.raises(ValueError, match="non-negative integer"):
+        _reservoir_sample([], size, random.Random(0))
+
+
+def test_psb2_split_excludes_random_rows_that_duplicate_edge_training(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    edge_rows = [{"id": "edge-1"}, {"id": "edge-2"}]
+    random_rows = [
+        {"id": "edge-1"},  # Same example appears in both source files.
+        {"id": "random-1"}, {"id": "random-2"}, {"id": "random-3"},
+        {"id": "random-4"}, {"id": "random-5"},
+    ]
+    _write_jsonl(edge_path, edge_rows)
+    _write_jsonl(random_path, random_rows)
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=3, seed=13)
+
+    train_keys = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in split.train}
+    test_keys = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in split.test}
+    assert train_keys.isdisjoint(test_keys)
+    assert split.edge_random_overlap_excluded_count == 1
+    assert split.random_count == 5
+
+
+
+def test_psb2_split_deduplicates_repeated_random_rows_before_partition(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    _write_jsonl(edge_path, [{"id": "edge"}])
+    repeated = {"id": "same-random-example"}
+    random_rows = [repeated, repeated, {"id": "other-1"}, {"id": "other-2"}, {"id": "other-3"}]
+    _write_jsonl(random_path, random_rows)
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=2, seed=23)
+
+    train_keys = {
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in split.train
+    }
+    test_keys = {
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in split.test
+    }
+    assert train_keys.isdisjoint(test_keys)
+    assert len(train_keys | test_keys) == 4
+    assert split.random_duplicate_rows_excluded_count == 1
+    assert split.random_count == 4
+
+
+
+def test_psb2_split_excludes_edge_rows_from_random_test_when_all_edges_fit(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    edge_rows = [{"id": "edge-0"}, {"id": "edge-1"}, {"id": "edge-2"}]
+    random_rows = [
+        {"id": "edge-1"},  # Duplicate of an edge case must never enter random test.
+        {"id": "random-0"}, {"id": "random-1"}, {"id": "random-2"},
+    ]
+    _write_jsonl(edge_path, edge_rows)
+    _write_jsonl(random_path, random_rows)
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("gcd", tmp_path, n_train=3, n_test=2, seed=0)
+
+    edge_keys = {
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in edge_rows
+    }
+    test_keys = {
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in split.test
+    }
+    assert edge_keys.issubset({
+        json.dumps(row, sort_keys=True, separators=(",", ":"))
+        for row in split.train
+    })
+    assert edge_keys.isdisjoint(test_keys)
+    assert split.edge_random_overlap_excluded_count == 1
+    assert split.random_count == 3
+
+
+
+def test_psb2_split_rejects_training_budget_smaller_than_edge_set(tmp_path: Path) -> None:
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    _write_jsonl(edge_path, [{"id": f"edge-{i}"} for i in range(3)])
+    _write_jsonl(random_path, [{"id": f"random-{i}"} for i in range(20)])
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        with pytest.raises(ValueError, match="include every edge case"):
+            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=5, seed=7)
+
+
+
+def test_psb2_split_uses_temporary_disk_backed_dedup_index(tmp_path: Path, monkeypatch) -> None:
+    import research.nra_event.psb2_adapter as adapter
+
+    edge_path = tmp_path / "edge.json"
+    random_path = tmp_path / "random.json"
+    _write_jsonl(edge_path, [{"id": "edge"}])
+    _write_jsonl(random_path, [{"id": f"random-{i}"} for i in range(10)])
+
+    def ensure(_cache: Path, _problem: str, kind: str) -> Path:
+        return edge_path if kind == "edge" else random_path
+
+    real_connect = adapter.sqlite3.connect
+    databases: list[str] = []
+
+    def tracking_connect(database, *args, **kwargs):
+        databases.append(str(database))
+        return real_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(adapter.sqlite3, "connect", tracking_connect)
+    with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=3, n_test=4, seed=31)
+
+    assert len(split.train) == 3
+    assert len(split.test) == 4
+    assert len(databases) == 1
+    assert databases[0] != ":memory:"
+    assert str(tmp_path) in databases[0]
+    assert not Path(databases[0]).exists()

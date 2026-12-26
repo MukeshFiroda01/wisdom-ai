@@ -55,6 +55,8 @@ jobs:
           tests/research/test_nra_event_stateful_primitives.py
           tests/research/test_nra_event_stateful_edsm.py
           tests/research/test_nra_event_stateful_sample_efficiency.py
+          tests/research/test_nra_crossgate_split_characterization.py
+          tests/research/test_nra_event_stateful_disjoint_sweep.py
           tests/research/test_nra_event_stateful_sample_efficiency_sweep.py
           tests/research/test_nra_event_stateful_composition.py
           tests/research/test_nra_event_stateful_truncation.py
@@ -148,6 +150,11 @@ jobs:
         run: python -m research.nra_event.benchmark_stateful_primitives --tasks 30 --train-sequences 64 --sequence-length 6
       - name: Compare stateful learning sample efficiency across generator families
         run: python -m research.nra_event.benchmark_stateful_sample_efficiency --tasks 100
+      - name: Smoke-test strict-disjoint stateful sequence evaluation
+        run: >-
+          python -m research.nra_event.benchmark_stateful_sample_efficiency
+          --tasks 2 --budgets 4 8 --train-length 8 --test-sequences 10
+          --seed 20261223 --disjoint-sequences
       - name: Smoke-test paired multi-seed stateful benchmark aggregation
         run: >-
           python -m research.nra_event.benchmark_stateful_sample_efficiency_sweep
@@ -172,6 +179,45 @@ jobs:
         with:
           name: stateful-complexity-sweep
           path: /tmp/stateful-sweep-results.json
+          if-no-files-found: error
+      - name: Run multi-seed strict-disjoint G6 unseen-sequence sweep
+        run: >-
+          python -m research.nra_event.benchmark_stateful_disjoint_sweep
+          --tasks 20 --seeds 20261223 20261224 20261225
+          --state-sizes 4 8 --budgets 4 8 16 32 64
+          --train-length 8 --test-sequences 100
+          --output /tmp/stateful-strict-disjoint-sweep.json
+      - name: Upload strict-disjoint G6 results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-strict-disjoint-sweep
+          path: /tmp/stateful-strict-disjoint-sweep.json
+          if-no-files-found: error
+      - name: Run strict-disjoint G6 sweep at horizon 12
+        run: >-
+          python -m research.nra_event.benchmark_stateful_disjoint_sweep
+          --tasks 20 --seeds 20261223 20261224 20261225
+          --state-sizes 4 8 --budgets 4 8 16 32 64
+          --train-length 12 --test-sequences 100
+          --output /tmp/stateful-strict-disjoint-h12.json
+      - name: Upload strict-disjoint G6 horizon-12 results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-strict-disjoint-h12
+          path: /tmp/stateful-strict-disjoint-h12.json
+          if-no-files-found: error
+      - name: Run strict-disjoint G6 sweep at horizon 16
+        run: >-
+          python -m research.nra_event.benchmark_stateful_disjoint_sweep
+          --tasks 20 --seeds 20261223 20261224 20261225
+          --state-sizes 4 8 --budgets 4 8 16 32 64
+          --train-length 16 --test-sequences 100
+          --output /tmp/stateful-strict-disjoint-h16.json
+      - name: Upload strict-disjoint G6 horizon-16 results
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateful-strict-disjoint-h16
+          path: /tmp/stateful-strict-disjoint-h16.json
           if-no-files-found: error
       - name: Run multi-seed structural robustness benchmark
         run: >-
