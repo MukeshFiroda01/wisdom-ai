@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import random
+import sqlite3
 import tempfile
 import urllib.error
 import urllib.request
@@ -116,25 +117,38 @@ def _exclude_edge_duplicates(
     edge_rows: Iterable[dict[str, Any]],
     excluded_counter: list[int],
     duplicate_counter: list[int],
+    seen_database: Path,
 ) -> Iterable[dict[str, Any]]:
     """Exclude edge duplicates and repeated random rows before splitting.
 
     Deduplication is by canonical JSON content, not source-line identity, so
-    identical examples cannot leak across train and test merely because they
-    occur more than once in the upstream random JSONL file.
+    identical examples cannot leak across train and test. The million-row
+    random pool is indexed in a temporary SQLite database rather than a
+    process-wide Python set, keeping RAM bounded by the edge set and reservoir.
     """
     edge_keys = {_canonical_row_key(row) for row in edge_rows}
-    seen_random_keys: set[str] = set()
-    for row in stream:
-        key = _canonical_row_key(row)
-        if key in edge_keys:
-            excluded_counter[0] += 1
-            continue
-        if key in seen_random_keys:
-            duplicate_counter[0] += 1
-            continue
-        seen_random_keys.add(key)
-        yield row
+    connection = sqlite3.connect(str(seen_database))
+    try:
+        connection.execute("PRAGMA journal_mode=OFF")
+        connection.execute("PRAGMA synchronous=OFF")
+        connection.execute(
+            "CREATE TABLE seen_random (row_key TEXT PRIMARY KEY) WITHOUT ROWID"
+        )
+        for row in stream:
+            key = _canonical_row_key(row)
+            if key in edge_keys:
+                excluded_counter[0] += 1
+                continue
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO seen_random(row_key) VALUES (?)", (key,)
+            )
+            if cursor.rowcount == 0:
+                duplicate_counter[0] += 1
+                continue
+            yield row
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def _reservoir_sample(stream: Iterable[dict[str, Any]], size: int,
@@ -200,13 +214,18 @@ def load_psb2_split(
 
     edge_random_overlap_excluded = [0]
     random_duplicate_rows_excluded = [0]
-    filtered_random_stream = _exclude_edge_duplicates(
-        _read_jsonl(random_path), edge_rows,
-        edge_random_overlap_excluded, random_duplicate_rows_excluded,
-    )
-    sampled, random_count = _reservoir_sample(
-        filtered_random_stream, random_train_count + n_test, rng
-    )
+    with tempfile.TemporaryDirectory(prefix="psb2-dedup-", dir=cache) as temporary_dir:
+        filtered_random_stream = _exclude_edge_duplicates(
+            _read_jsonl(random_path), edge_rows,
+            edge_random_overlap_excluded, random_duplicate_rows_excluded,
+            Path(temporary_dir) / "seen-random.sqlite3",
+        )
+        try:
+            sampled, random_count = _reservoir_sample(
+                filtered_random_stream, random_train_count + n_test, rng
+            )
+        finally:
+            filtered_random_stream.close()
     required = random_train_count + n_test
     if len(sampled) < required:
         raise ValueError(
