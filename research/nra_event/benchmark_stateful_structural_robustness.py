@@ -15,6 +15,7 @@ from typing import Sequence
 from research.nra_event.benchmark_stateful_sample_efficiency import (
     PrefixTree, _reachable_minimal_mealy, _score, _model_bytes,
 )
+from research.nra_event.sequence_split import sample_disjoint_sequences
 from research.nra_event.stateful_primitives import discover_stateful_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
@@ -73,32 +74,46 @@ def run(
                         machine_rng = random.Random(machine_seed)
                         data_rng = random.Random(machine_seed ^ 0x9E3779B9)
                         oracle = make_machine(machine_rng, states, alphabet, output_size)
-                        episodes = []
-                        for _ in range(max(budgets)):
-                            inputs = tuple(data_rng.randrange(alphabet) for _ in range(train_length))
-                            episodes.append((inputs, oracle(inputs)))
-                        heldout = []
-                        for _ in range(test_sequences):
-                            inputs = tuple(data_rng.randrange(alphabet) for _ in range(train_length))
-                            heldout.append((inputs, oracle(inputs)))
+                        train_inputs, heldout_inputs = sample_disjoint_sequences(
+                            data_rng, train_count=max(budgets), test_count=test_sequences,
+                            sequence_length=train_length, alphabet_size=alphabet,
+                        )
+                        episodes = [(inputs, oracle(inputs)) for inputs in train_inputs]
+                        heldout = [(inputs, oracle(inputs)) for inputs in heldout_inputs]
+                        train_test_overlap = len(set(train_inputs) & set(heldout_inputs))
                         for budget in budgets:
                             for learner_name, learner in learners:
                                 start = perf_counter()
                                 model = learner(episodes[:budget])
                                 build_ms = (perf_counter() - start) * 1000
                                 if model is None:
-                                    continue
-                                start = perf_counter()
-                                score = _score(model, heldout)
-                                predict_ms = (perf_counter() - start) * 1000
+                                    valid = False
+                                    score = {
+                                        "exact_rate": 0.0, "defined_rate": 0.0,
+                                        "event_accuracy_on_defined": 0.0, "event_coverage": 0.0,
+                                    }
+                                    model_states = None
+                                    serialized_bytes = 0
+                                    predict_ms = 0.0
+                                else:
+                                    valid = True
+                                    start = perf_counter()
+                                    score = _score(model, heldout)
+                                    predict_ms = (perf_counter() - start) * 1000
+                                    model_states = model.state_count
+                                    serialized_bytes = _model_bytes(model)
                                 row = {
                                     "task": task, "budget": budget, "learner": learner_name,
-                                    "valid": True, "nominal_states": states,
+                                    "valid": valid, "nominal_states": states,
                                     "reachable_states": oracle.reachable_states,
                                     "minimal_states": oracle.minimal_states,
-                                    "states": model.state_count,
-                                    "serialized_bytes": _model_bytes(model),
-                                    "build_ms": build_ms, "predict_ms": predict_ms, **score,
+                                    "states": model_states,
+                                    "serialized_bytes": serialized_bytes,
+                                    "build_ms": build_ms, "predict_ms": predict_ms,
+                                    "train_test_sequence_overlap": train_test_overlap,
+                                    "unique_train_sequences": len(set(train_inputs)),
+                                    "unique_heldout_sequences": len(set(heldout_inputs)),
+                                    **score,
                                 }
                                 task_rows.append(row)
                                 grouped.setdefault((alphabet, output_size, states, budget, learner_name), []).append(
@@ -111,17 +126,25 @@ def run(
                     })
 
     metrics = ("exact_rate", "defined_rate", "event_accuracy_on_defined",
-               "event_coverage", "states", "serialized_bytes", "build_ms", "predict_ms")
+               "event_coverage", "states", "serialized_bytes", "build_ms", "predict_ms",
+               "valid_rate")
     aggregate = []
     for key, rows in sorted(grouped.items()):
         alphabet, output_size, states, budget, learner = key
         per_seed = []
         for seed in seeds:
             seed_rows = [row for row in rows if row["seed"] == seed]
-            per_seed.append({
-                metric: median([row[metric] for row in seed_rows])
-                for metric in metrics
-            } if seed_rows else None)
+            if seed_rows:
+                seed_summary = {
+                    metric: median([row[metric] for row in seed_rows])
+                    for metric in metrics if metric != "valid_rate"
+                }
+                seed_summary["valid_rate"] = (
+                    sum(bool(row["valid"]) for row in seed_rows) / len(seed_rows)
+                )
+                per_seed.append(seed_summary)
+            else:
+                per_seed.append(None)
         summary = {}
         for metric in metrics:
             values = [row[metric] for row in per_seed if row is not None]
@@ -144,7 +167,11 @@ def run(
             "output_alphabet_sizes": list(output_sizes), "budgets": list(budgets),
             "train_episode_length": train_length, "heldout_sequences_per_task": test_sequences,
             "evaluation": "same-horizon; identical training and held-out sequences across learners",
-            "aggregation": "median and MAD across per-seed task medians",
+            "sequence_split_protocol": "unique training and held-out input sequences; zero exact overlap",
+            "sequence_space_capacity_by_alphabet": {
+                str(alphabet): alphabet ** train_length for alphabet in alphabet_sizes
+            },
+            "aggregation": "median and MAD across per-seed task medians; invalid fits retained with zero exact score and valid_rate",
         },
         "runs": runs, "aggregate": aggregate,
         "scope": "synthetic deterministic Mealy machines; structural robustness only",
