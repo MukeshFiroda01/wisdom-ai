@@ -455,3 +455,895 @@ The audit found and corrected three issues without changing the learner, BIC thr
 The final commit triggered a fresh workflow set. At the time of this ledger update, those runs were queued/pending; no post-fix CI success is claimed here. Earlier runs cancelled by subsequent commits are not treated as verification.
 
 **Scientific decision unchanged:** this is a measurement/reporting and CI-coverage correction, not a new discovery method or performance improvement. G1 remains not passed; G3 remains passed only within the fixed known-DSL scope.
+
+
+## 2026-12-23 cross-gate data-validity addendum
+
+This addendum records source-level findings and new validation tooling. It does not change any acceptance floor or gate status.
+
+### G1 — verifier construct validity
+
+- Confirmed that the existing contextual verifier tests a held-out residual-mean difference across a selected split, not a discontinuity or superiority over a smooth conditional-mean model.
+- The 100% acceptance result on the tanh smooth control therefore demonstrates a verifier/construct mismatch. Keep the control as an adversarial misspecification case; do not pool it into a formal Type-I error estimate for a narrower hard-jump null.
+- PR #54 adds deterministic regression tests for smooth continuity, a hard-step jump, and the existing verifier's smooth-control acceptance. The full repository test workflow passed on the correct NRA source base.
+- PR #56 adds a local-quadratic, HC3 boundary-jump diagnostic with an explicit calibrated=false marker. It is a prototype, not an acceptance rule. It still requires at least 10,000 independently generated null tasks per predeclared condition, bandwidth sensitivity, correlated-feature and heavy-tail calibration, and seed-cluster uncertainty.
+
+### G2 — task and split validity
+
+- Source checks confirm the current known-DSL shared-library task examples are unique and train/held-out inputs are disjoint. The held-out motif/tail pairings keep each motif and tail represented in training.
+- This is still bounded compositional reuse in a known vocabulary, not unseen primitive-family discovery. The previous negative generalization result and frozen G2 floor remain unchanged.
+
+### G3 — bounded composition integrity
+
+- Added finite-probe primitive-signature checks for the nine declared operators and an execution equivalence test against sequential primitive application.
+- These checks detect accidental aliases on the declared probe set; they do not prove global semantic uniqueness over all possible inputs.
+- The existing bounded G3 pass remains bounded to its original known-DSL protocol.
+
+### G4 — cross-domain transfer
+
+- No new qualifying common-mechanism result is claimed. The existing FSM, temporal-system and dispatch-policy evidence uses distinct task-specific learners/estimators; multiple synthetic task families alone do not establish a single reusable mechanism transferred across independent domains.
+- G4 remains open pending one frozen learner/protocol across at least three independently defined domains, matched supervision and compute, and domain-specific baselines.
+
+### G5 — end-to-end efficiency
+
+- Source checks confirm the active-query benchmark constructs a unique input pool and slices it into disjoint demonstration, query, signature-probe and held-out subsets.
+- The finite query pool remains an observational identification limit; modeled oracle latency is not measured remote-service cost.
+- Existing end-to-end savings remain below the frozen G5 floor. No new efficiency result is claimed.
+
+### G6 — held-out sequence overlap
+
+- A second source-level issue was confirmed in the stateful sample-efficiency benchmark: training and test sequences are sampled with replacement from the same input RNG. For binary sequences of length 8 there are only 256 possible sequences, so the default training/test sizes can overlap exactly.
+- The original result remains an IID-with-replacement evaluation and is preserved under that label. It must not be described as strict unseen-sequence generalization.
+- PR #55 adds per-task overlap reporting and an optional strict unique/disjoint mode (--disjoint-sequences) while preserving the original IID default. It also adds G2/G3/G5/G6 source-characterization tests and a strict-mode CI smoke command.
+- The full strict-disjoint multi-seed benchmark has not yet been run. G6 remains failed under the frozen stress-retention criterion.
+
+### G7 — independent reproduction
+
+- No independent external group has reproduced the complete evidence package. New unit tests and CI runs authored in the same repository do not count as independent reproduction.
+- G7 remains open until an external group runs a frozen commit from a clean environment and publishes raw artifacts, environment details, failures and metric-level comparisons within the frozen tolerance.
+
+### Current decision
+
+Official gate status remains **1/7 passed** (G3 within the bounded nine-operator DSL). G1, G2, G5 and G6 remain failed; G4 and G7 remain open. All new code and checks are validation infrastructure or source-level characterization; none changes the original numerical thresholds or constitutes a new gate pass.
+
+
+### G4 artifact-level follow-up (2026-12-23)
+
+The raw CI artifacts for the temporal intervention, dispatch-policy, and corrected equal-supervision FSM studies were retrieved and inspected.
+
+- **Temporal intervention (30 seeds):** matched observational-only versus intervention-only OLS gives 43.485% RMSE reduction (95% seed-bootstrap CI 43.117–43.853%) at 250 rows, 43.609% (43.246–43.954%) at 1,000, and 43.645% (43.289–43.978%) at 4,000.
+- **Dispatch policy (30 seeds):** matched observational versus randomized assignment gives 92.120% held-out expected-regret reduction (CI 86.749–96.578%) at 250 assignments, 98.583% (97.933–99.144%) at 1,000, and 99.583% (99.394–99.745%) at 4,000; all 30 seeds improve at every sample size.
+- **FSM equal-supervision control (30 seeds):** compositional reuse reaches 100% exact sequence and task rates. Direct RPNI reaches 96.252% sequence / 85.000% task rates; direct EDSM reaches 98.042% / 90.417%. The paired compositional advantages remain positive under seed-bootstrap intervals. This corrects the earlier unequal-supervision comparison; the original must remain labelled supervision-confounded.
+
+The temporal and dispatch tasks use least-squares linear estimation (per-arm for dispatch), so they are distinct synthetic domains but not distinct learning paradigms. FSM composition uses a different structural learner. Even so, one unchanged NRA discovery/reuse mechanism has not been demonstrated across three independent domains, and external domain validation is absent. **G4 remains open, not passed.** These are positive bounded synthetic results and do not alter the official 1/7 gate status.
+
+
+## 2026-12-23 follow-up — G1 calibration and strict G6 evaluation infrastructure
+
+This follow-up records additional committed code. No new gate result is claimed.
+
+### G1 — end-to-end null calibration harness (PR #56)
+- Added `research/nra_calibration/g1_boundary_calibration.py`.
+- The contextual candidate and threshold are selected on training data; the local boundary diagnostic is evaluated on a separately generated validation sample.
+- Seven predeclared no-hard-mean-switch families are reported separately: smooth nonlinear, smooth gradual transition, homoskedastic sparse-affine, heteroskedastic context, correlated heteroskedastic context, heavy-tailed sparse-affine, and high-dimensional smooth null.
+- Reports false accepts over all tasks, false acceptance conditional on an available diagnostic, Wilson 95% intervals, candidate discovery coverage, abstentions, and joint false acceptance across the bandwidth sweep.
+- A dedicated GitHub Actions workflow runs a small smoke calibration on PRs and supports a 10,000-task-per-family manual run.
+- The full calibration has **not** been executed. The harness is not a calibration result; G1 remains failed.
+
+### G6 — full strict-disjoint multi-seed sweep (PR #55)
+- Added `benchmark_stateful_disjoint_sweep.py`, which runs the existing stateful learners across multiple seeds and state-complexity tiers with unique, disjoint train/test input sequences.
+- The default binary length-8 setting checks capacity before running; 64 training sequences plus 100 held-out sequences fit within the 256-sequence space.
+- Per-seed summaries are preserved and aggregate medians/MADs are calculated across seed-level task medians, not pooled task rows.
+- A CI benchmark step uploads the strict-disjoint results as a separate artifact. The original IID-with-replacement benchmark and its results remain unchanged.
+- The full sweep is queued/pending CI and has not yet produced validated results. G6 remains failed under its frozen robustness-retention floor.
+
+### CI state at this update
+The new PR #55 and PR #56 workflow runs are queued. Earlier G1/G6 research workflows remain in progress; PR #57's manifest tests and PR #39's evidence-ledger tests are pending/in progress. No pending run is treated as a pass.
+
+**Official status unchanged:** 1/7 passed (G3 bounded to the declared nine-operator DSL); G1, G2, G5 and G6 failed; G4 and G7 open.
+
+
+## 2026-12-23 follow-up — G2 PSB2 split-input hardening
+
+PR #55 additionally hardens the PSB2 leakage-safe loader:
+- Rejects booleans and non-integers for training count, test count and seed.
+- Requires a non-negative integer reservoir capacity and a local `random.Random` instance.
+- Adds regression tests for booleans, floats, negative capacities and deterministic split input constraints.
+
+This is protocol/input validation only. It does not add new PSB2 task coverage, execute the external dataset, or establish G2's 95% unseen-task floor. The frozen G2 result remains failed.
+
+
+### G7 follow-up — artifact path escape regression coverage (PR #57)
+The reproduction-manifest test suite now checks both absolute artifact paths and symlink targets that resolve outside the manifest directory. A matching checksum does not permit an artifact to escape the declared evidence root. These are validator hardening tests only; no independent group has reproduced the results.
+
+
+### G6 follow-up — CI regression found and corrected (PR #55)
+The first full-suite run after strict-split work reported **564 passed, 3 skipped, 1 failed**. The failure was in the new regression test, not the benchmark: it expected a top-level raw `results` array although the benchmark's public return schema exposes overlap summaries. The assertion now checks every family/budget/learner summary row for both zero mean overlap and zero tasks with overlap. Corrected commit `a8b79ec0989161fe1e39319c191428a41c13f797` has fresh pytest and research-workflow checks queued. The earlier failed run is retained in the record; no G6 performance result is claimed.
+
+
+## 2026-12-23 continuation: G1 smoke, G5 instrumentation, G6 disjoint horizons
+
+### G1 boundary-diagnostic smoke calibration (PR #56)
+
+Workflow run 51364618292 completed its bounded pull-request smoke run and uploaded `nra-g1-null-calibration-smoke.json` (artifact SHA-256 `b7578aa1f95e5fc40054ad6720dfbbc3cef5d9a70277837db51f24c188415755`). The full 10,000-task-per-family calibration was explicitly skipped. The smoke used 20 tasks/family, training n=200, independent validation n=1,000, and three bandwidths. Any-bandwidth false accepts were 1/20 (5%) for smooth gradual transition and 2/20 (10%) for heteroskedastic context. All-task Wilson 95% intervals are wide (0.89–23.61% and 2.79–30.10%, respectively). The diagnostic abstained or had no candidate on many tasks; conditional-on-availability rates must also be reported. This is a low-power warning, not a stable type-I estimate. It does not meet the ≤1% target. True-switch recovery remains 551/600=91.83%, below 99%. **G1 remains not passed.**
+
+### G5 measurement instrumentation (draft PR #59)
+
+The active version-space benchmark is being updated to randomize policy execution order per task with a separate deterministic RNG stream, expose the exact order and execution counts, time shared task construction separately, and report its equal amortized share in per-policy wall/CPU totals. Regression tests cover variation and reproducibility of order. External oracle/network latency, process startup, environment setup, and library learning/maintenance remain excluded. This is instrumentation only, not a new result or G5 pass. CI is pending.
+
+### G6 strict-disjoint horizon expansion (draft PR #55)
+
+The existing strict-disjoint sweep has been extended to horizons 12 and 16, in addition to the existing horizon-8 run. The longer binary sequence spaces contain 4,096 and 65,536 possible inputs, respectively. Each horizon emits a separate artifact. CI is pending; no new robustness result is claimed. Zero overlap is a split-integrity condition, not proof of robustness.
+
+**Overall status unchanged: 1/7 (G3 bounded known-DSL scope only).** No thresholds changed; no PR merged.
+
+
+### G6 source audit — state-tier aggregation correction (2026-12-23)
+A source-level review of the strict-disjoint multi-seed sweep found that its modular generator does not use the random-Mealy state-count parameter, yet the original aggregation repeated those modular control rows under every random-Mealy state tier. PR #55 now records modular controls once per seed with an unstratified state-tier label, while retaining separate state-tier rows only for random-Mealy tasks. A regression assertion checks that modular aggregate rows carry no random-Mealy state-tier label. This avoids duplicated, misleading control strata; it is a reporting/protocol correction, not new performance evidence. Fresh CI is pending and no G6 result or gate pass is claimed.
+
+
+## 2026-12-23 follow-up — counterbalanced G5 active-query smoke result (PR #59)
+
+The PR #59 branch's NRA research workflow run [51369595819](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595819) uploaded an `active-version-space-benchmark` artifact (artifact ID `17679741027`; ZIP digest `sha256:2a21eb36ce30bc7f6992253efc8119beaec86a0e83558979213e7ba2551f43b1`). The extracted `active-version-space.json` SHA-256 is `3b0ab4103f558b4d9aa503c92218eb561f6a4eb1614c047456512e5403af1a4a`.
+
+This artifact is a single-seed, 100-task, depth-two bounded-known-DSL run (two demonstrations/task, 40-query pool, 16 independent signature probes, 100 held-out examples/task). Policy execution order was randomized per task, and each policy ran exactly 100 tasks.
+
+| Measure | Active | Fixed order | Interpretation |
+|---|---:|---:|---|
+| Mean oracle queries/task | 0.20 | 0.26 | Active used 23.08% fewer queries |
+| Held-out exact tasks | 100/100 | 100/100 | Equal observed task accuracy |
+| Amortized wall ms/task, including shared task setup | 0.37694 | 0.37380 | Active was about 0.84% slower |
+| Amortized CPU ms/task, including shared task setup | 0.37702 | 0.37385 | Active was about 0.85% slower |
+| Candidate + held-out evaluations | 38,419 | 39,209 | Active used about 2.02% fewer measured evaluations |
+
+The shared task setup was 0.43958 ms/task and equally amortized across policies. The reported timing still excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance. The artifact itself warns that finite probe signatures establish only observational equivalence on those probes and that the target programs are synthetic compositions in a known DSL.
+
+**Decision:** this is a preliminary one-seed result, not a multi-seed estimate and not a G5 pass. It shows a query-count reduction without a wall/CPU cost reduction in the measured local execution. The point estimate is opposite to the required ≥10% end-to-end saving; no 95% CI can be inferred from this single seed. Keep G5 failed. The longer multi-depth benchmark and redundant-grammar controls in the same workflow were still running when this artifact was inspected; do not treat this partial artifact as the final PR #59 benchmark report.
+
+
+### G6 supplemental stress evidence — randomly prefix-truncated training episodes (2026-12-23)
+
+The same PR #59-branch research workflow run [51369595819](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595819) uploaded artifact `stateful-truncation` (artifact ID `17680408612`; ZIP SHA-256 `504021fa53236780800945605d534e0ebdbf875b7e8539f0b7b374f804e1c9f3`; extracted JSON SHA-256 `f4d577b1233e59445e60b3e44a3ac1b0c4126827e7834ecc7c77613bff120abb`). It contains 2,592 task-level records and aggregates three seeds (20261228–20261230), 12 tasks/state size/seed, nominal state sizes 4 and 8, budgets 16/32/64, and maximum observed training-prefix lengths 2/4/6/8. Training uses 64 episodes of length 8 with random prefix truncation; held-out inputs are full length 8 with 100 sequences/task. The generator is synthetic deterministic random Mealy machines; labels are not noisy and there are no internal missing events.
+
+For EDSM, median exact-machine recovery (median across seed-level task medians; MAD shown) illustrates the effect of training-prefix length:
+
+| Nominal states | Budget | Prefix cap 2 | Prefix cap 4 | Prefix cap 6 | Prefix cap 8 |
+|---:|---:|---:|---:|---:|---:|
+| 4 | 64 | 22% (MAD 10 pp) | 96.5% (MAD 3.5 pp) | 100% (MAD 0) | 100% (MAD 0) |
+| 8 | 64 | 7% (MAD 1 pp) | 32% (MAD 1.5 pp) | 72.5% (MAD 6.5 pp) | 95% (MAD 3.5 pp) |
+
+At budget 16, the 8-state exact rate rises from 3% at prefix cap 2 to 51% at cap 8; the 4-state rate rises from 18.5% to 100%. Thus, longer training episodes substantially improve exact recovery, while short-prefix truncation is a severe stressor even with 64 episodes. These are descriptive medians/MADs across only three seed clusters, not confidence intervals.
+
+**Decision:** retain this as supplemental G6 stress evidence only. It does not report the frozen clean-condition advantage-retention calculation against a matched baseline, and it is not the strict-disjoint sequence sweep. It cannot pass G6 or replace the required ≥80% retention test. The PR #59 workflow was still running when this artifact was inspected; treat the artifact as an available partial result, not final workflow completion.
+
+
+## 2026-12-23 continuation — completed stateful stress artifacts
+
+The available artifacts from workflow run [51369595819](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595819) were downloaded and parsed. These are supplemental synthetic Mealy-machine evaluations; they do not satisfy the frozen G6 clean-versus-stress advantage-retention test.
+
+### Structural-complexity sweep
+
+Artifact: `stateful-structural-robustness`, artifact ID `17679708262`. Configuration: three seeds (20261225–20261227), nominal state sizes 4/8, input alphabet sizes 2/3/4, output alphabet sizes 2/4, budgets 4/16/32, eight tasks per configuration per seed, and 100 held-out sequences/task. The evaluation uses the same horizon for training and held-out sequences.
+
+For EDSM at budget 32, median exact-machine recovery across seed-level task medians was:
+
+| Input alphabet | Output alphabet | 4 states | 8 states |
+|---:|---:|---:|---:|
+| 2 | 2 | 100% | 99.5% |
+| 2 | 4 | 100% | 100% |
+| 3 | 2 | 100% | 86% |
+| 3 | 4 | 100% | 88.5% |
+| 4 | 2 | 98.5% | 40.5% |
+| 4 | 4 | 100% | 76.5% |
+
+Across all EDSM rows in the sweep, median exact recovery ranged from 0% to 100%. At budget 4, increasing input alphabet and state complexity caused substantial degradation; at budget 32, the 8-state / four-symbol-input / two-symbol-output cell remained at 40.5%. This is evidence of sample-complexity sensitivity, not a clean-to-stress retention estimate. The three-seed medians/MADs are descriptive and must not be presented as confidence intervals.
+
+### Truncated-prefix stress
+
+Artifact: `stateful-truncation`, artifact ID `17680408612`; three seeds (20261228–20261230), 12 tasks/state size/seed, budgets 16/32/64, 64 training episodes, random prefix truncation, and 100 full-length held-out sequences/task. The previously recorded budget-64 table remains the relevant descriptive summary: EDSM exact recovery for 4-state machines was 22% at prefix cap 2 and 100% at caps 6/8; for 8-state machines it was 7% at cap 2 and 95% at cap 8.
+
+**Decision:** both artifacts strengthen the negative robustness characterization: larger input alphabets, larger machines, and short observed prefixes can sharply reduce exact recovery. Neither artifact computes the frozen ≥80% clean-condition advantage-retention statistic against a matched baseline under the predeclared stress suite. G6 remains NOT PASSED. The artifact scope is synthetic deterministic Mealy machines; no noisy labels or internal missing events are included.
+
+### Workflow status boundary
+
+At inspection, the associated research primitive-test job and the PR #55 strict-disjoint workflow were still in progress; the full strict-disjoint artifact was not yet available. Do not infer its result from these separate same-horizon or truncation artifacts.
+
+
+## 2026-12-23 follow-up — completed G5 multi-depth benchmark and bounded-loop boundary audit
+
+### G5 — counterbalanced multi-seed active-query benchmark (PR #59)
+
+Workflow [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445) completed successfully and uploaded artifact `nra-version-space-multiseed-compositions` (artifact ID `17680314812`). The artifact was downloaded and inspected. It contains ten independent seed clusters (20261218–20261227), randomized per-task policy execution order, equal shared-task setup amortization, and matched active versus fixed-order policies. The measured end-to-end timer still excludes process startup, environment setup, external oracle/network latency, and library learning/maintenance. Tasks are synthetic compositions in the known nine-operator DSL.
+
+| Composition depth | Tasks/policy | Active exact | Fixed exact | Active wall ms/task | Fixed wall ms/task | Active wall saving vs fixed |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 300 | 100% | 100% | 2.5015 | 2.5283 | 0.987% (paired seed 95% CI 0.004–1.970%) |
+| 3 | 300 | 100% | 100% | 2.7765 | 2.7803 | 0.035% (paired seed 95% CI −1.084–1.154%) |
+| 4 | 200 | 100% | 100% | 451.0513 | 454.3476 | 0.722% (paired seed 95% CI 0.362–1.083%) |
+| 5 | 200 | 100% | 100% | 588.8056 | 594.2467 | 1.008% (paired seed 95% CI 0.507–1.509%) |
+
+The paired intervals above were independently recomputed from the ten seed-level amortized wall-time measurements (Student-t interval, n=10). Active selection used fewer mean oracle queries at every depth (0.303 vs 0.353; 0.210 vs 0.247; 0.425 vs 0.590; 0.490 vs 0.685 respectively), but the wall-time saving is at most 1.01%, far below the required 10% point estimate and >5% lower confidence bound. Depth 3 has no reliable wall-time advantage. The same benchmark reports 100% held-out exact-task rates for all compared policies within this known DSL.
+
+**Decision:** G5 remains NOT PASSED. The counterbalanced multi-seed result replaces the earlier single-seed smoke as the stronger estimate for this specific benchmark. It demonstrates a modest query-count reduction, not an end-to-end efficiency breakthrough. It does not account for all lifecycle costs and is not externally generalisable.
+
+### G2 — bounded-loop GCD positive-only versus signed-zero boundary audit
+
+The same completed research workflow uploaded artifact `bounded-loop-gcd-audit` (artifact ID `17680637131`), which was downloaded and inspected. Five seeds were run with 200 training examples/cohort, 2,000 positive held-out examples/seed, and 1,012 signed-zero boundary examples/seed. Both cohorts use the same frozen task-neutral grammar and 1,000-step cap.
+
+- Positive-only cohort: 5/5 synthesized programs passed all 10,000 positive held-out examples (Wilson 95% CI 99.962–100%). However, only 2,561/5,060 signed-zero boundary examples were correct (50.61%; Wilson CI 49.24–51.99%); 2,499 answers were wrong and none raised exceptions or failed to synthesize. Exact signed-zero boundary success: 0/5 seeds.
+- Signed-zero-inclusive cohort: 5/5 synthesized programs passed all 10,000 positive held-out examples and all 5,060 signed-zero boundary examples (100%; Wilson CI 99.924–100%); exact boundary success: 5/5 seeds.
+- The positive-only programs return `b`; signed-zero-inclusive programs return `abs(b)`. Positive-only observations cannot distinguish these behaviours on positive inputs; signed-zero cases expose the missing semantic constraint.
+
+**Decision:** this is a clear, bounded demonstration of a specification/coverage failure: perfect positive-domain test performance did not imply correctness at the signed-zero boundary. It supports requiring explicit boundary cases and domain semantics in evaluation. It is not a 200-task unseen-task benchmark and does not pass G2. Synthesis wall time also differs materially between cohorts, but that is not a controlled efficiency comparison because the observed constraints and resulting programs differ.
+
+### CI status at this follow-up
+
+- PR #59's version-space benchmark workflow completed successfully; its main test workflow also completed successfully.
+- PR #55's strict-disjoint test workflow passed, but its research primitive job was still in progress at the last poll; no completed strict-disjoint result artifact was available from that job.
+- PR #56's test, primitive, and G1 smoke workflows completed successfully; full high-powered null calibration was not run.
+- PR #57's test and primitive workflows completed successfully; no external reproduction has occurred.
+- PR #58's test workflow passed; primitive workflow remained in progress, and PR #58 was reported non-mergeable at the latest PR metadata poll.
+- PR #39's test workflow passed; its primitive workflow was queued after the latest ledger update.
+
+No gate status is upgraded by these artifacts. Official overall status remains 1/7, with G3 passed only within its bounded known-DSL scope.
+
+
+## 2026-12-23 continuation — strict-disjoint G6 artifacts, horizons 8/12/16
+
+Three strict-disjoint artifacts from workflow run [51371432782](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51371432782) were downloaded and parsed:
+- horizon 8, artifact ID `17681568117`, SHA-256 `49127ca95aac4294873e269fdb05286910f3ac63baf557f18da3af84a16c955c`;
+- horizon 12, artifact ID `17681208780`, SHA-256 `e61afa59fe15d1eec340249c52221c8dd4a8ba73ca05200e59ceb1b9049329a7`;
+- horizon 16, artifact ID `17680604788`, SHA-256 `9ccc4280685d48ad07d12a688c551b45b93f86604c28df829a81f265f5d72e65`.
+
+Each artifact contains three seeds (20261223–20261225), 20 tasks/family/seed, 4- and 8-state random Mealy-machine tiers, budgets 4/8/16/32/64, 100 held-out sequences/task, and strict unique train/test sequence disjointness. The binary input-sequence universe grows from 256 (horizon 8) to 4,096 (horizon 12) to 65,536 (horizon 16). Reported aggregate is median and MAD across per-seed task medians; do not pool tasks or interpret these as confidence intervals. Each artifact explicitly records zero exact train/test sequence overlap by construction.
+
+For the 8-state random-Mealy tier at budget 16, median exact-machine recovery:
+
+| Horizon | EDSM-Mealy | State-merging |
+|---:|---:|---:|
+| 8 | 96.0% (MAD 1.0 pp) | 80.5% (MAD 5.0 pp) |
+| 12 | 100% (MAD 0 pp) | 77.5% (MAD 9.0 pp) |
+| 16 | 100% (MAD 0 pp) | 69.5% (MAD 8.5 pp) |
+
+At budget 32, both EDSM and state-merging reached 100% median exact recovery in all three horizons for the 8-state tier. For the 4-state tier, EDSM and state-merging were 100% at budgets 16/32/64 across all three horizons. Prefix-tree exact-machine recovery was 0% at budgets 16/32/64 in the reported random-Mealy rows, although its defined-rate was also 0%; undefined/incomplete learner outcomes must not be conflated with wrong predictions.
+
+**Interpretation:** this is a meaningful strict-unseen-input generalisation result for EDSM and state-merging on these synthetic deterministic Mealy-machine tasks. It removes exact sequence overlap and expands the held-out input universe across three horizons. It does not demonstrate generalisation to unseen machine families, noisy observations, longer-than-training horizons, or external domains. It also does not test NRA's primitive-discovery/reuse mechanism directly: these are baseline learner comparisons. Three seeds and per-seed medians/MAD are descriptive, not high-powered inferential evidence.
+
+**G6 decision:** strict-disjoint input evaluation improves the validity of the stateful generalisation evidence but does not calculate the frozen clean-versus-stress ≥80% advantage-retention statistic. G6 remains NOT PASSED. The workflow's primitive-test job was still in progress when the artifacts were downloaded; these artifacts are complete outputs, but do not infer the overall job has completed successfully.
+
+
+### G6 strict-disjoint learner-denominator audit (2026-12-23)
+
+A second pass over the horizon-8/12/16 aggregate rows confirms an important interpretation constraint. In the 8-state random-Mealy tier, EDSM exact-machine recovery at budget 16 is 96.0% (MAD 1.0 pp), 100% (MAD 0 pp), and 100% (MAD 0 pp) for horizons 8, 12, and 16; state-merging is 80.5% (MAD 5.0 pp), 77.5% (MAD 9.0 pp), and 69.5% (MAD 8.5 pp). At budget 32 both EDSM and state-merging reach 100% median exact recovery at all three horizons.
+
+However, the prefix-tree baseline has median defined-rate 0% and exact-rate 0% at budgets 16, 32, and 64 in these 8-state random-Mealy rows. Its event accuracy is therefore not estimable on defined predictions; the zero exact-rate is not a valid positive clean-condition advantage denominator. Consequently these strict-disjoint results cannot be used to calculate the frozen G6 relative advantage-retention statistic. Do not interpret a 100% EDSM recovery result or a zero prefix-tree defined-rate as a G6 pass. The artifact remains a useful strict-disjoint generalisation/stress characterization, with the same three-seed descriptive limitations.
+
+
+## G6 strict-disjoint implementation audit — generator complexity and baseline coverage (2026-12-23)
+
+Inspected the exact source files at PR #55 head:
+- `research/nra_event/benchmark_stateful_disjoint_sweep.py`
+- `research/nra_event/benchmark_stateful_sample_efficiency.py`
+- `research/nra_event/sequence_split.py`
+
+Two interpretation details are now made explicit.
+
+1. **Nominal state tier is not the same as realized minimal state count.** The benchmark generator samples random transition/output tables, prunes unreachable states, and then quotients behaviorally equivalent states. The configured 8-state tier therefore means eight nominal pre-minimization states, not necessarily an eight-state minimal target. In each of the three strict-disjoint artifacts (horizons 8, 12, 16), the per-seed median reachable and minimal state count for the nominal-8 random-Mealy tier at budget 16 was 7.0 for all three seeds. The headline tier should be described as "nominal 8-state generator tier; median realized minimal target 7 states", not simply "8-state machines". Future complexity reporting should stratify by realized minimal state count, not only nominal generator parameter.
+
+2. **Prefix-tree zero exact rate is an abstention/coverage result, not a wrong-prediction rate.** The prefix-tree baseline memorizes only observed training paths and returns `None` when a held-out sequence leaves the tree. Under strict unique train/test sequence disjointness, its defined rate and event coverage are zero in the reported random-Mealy rows. Thus it is a useful memorization/coverage control, but cannot be the denominator for a relative clean-condition advantage calculation. The benchmark's `_score` function correctly reports exact rate, defined rate, event accuracy on defined predictions, and event coverage separately; these must remain separate in all G6 comparisons.
+
+The strict-disjoint results for the nominal-8 tier at budget 16, by horizon, are:
+- Horizon 8: EDSM exact 96.0%, event accuracy/coverage 99.4375%/99.4375%; state-merging exact 80.5%, event accuracy 97.1875%, event coverage 96.125%.
+- Horizon 12: EDSM exact 100%, event accuracy/coverage 100%/100%; state-merging exact 77.5%, event accuracy 97.7668%, event coverage 95.5%.
+- Horizon 16: EDSM exact 100%, event accuracy/coverage 100%/100%; state-merging exact 69.5%, event accuracy 93.8854%, event coverage 92.9063%.
+
+These are same-horizon, strict-unseen-input synthetic evaluations with three seeds and descriptive median/MAD aggregation. They are not a clean-versus-stress retention experiment, do not establish generalisation to unseen machine-generation families, and do not pass G6. State-merging is a defined-prediction comparator for these results; whether it is the appropriate frozen clean-condition baseline for the G6 stress-retention endpoint must be predeclared before any confirmatory rerun. Do not retrofit the baseline after examining stress results.
+
+**Recommended next G6 protocol correction:** freeze a task-matched comparator that has nonzero defined coverage in both clean and stress conditions; report paired per-machine differences, exact recovery, event accuracy, event coverage, abstentions and model size; define the clean advantage denominator before generating stress outcomes; and keep the 80% retention threshold unchanged. Prefix-tree remains a separate memorization/coverage control rather than the advantage denominator.
+
+
+## G1–G7 implementation follow-up (2026-12-23)
+
+### G1 — calibration execution boundary
+Inspected the exact PR #56 calibration workflow and implementation. The workflow is intentionally manual for the full run: it uses `workflow_dispatch` with `tasks_per_family` defaulting to 10,000; pull-request events run only the 20-task-per-family smoke test. The full workflow has a six-hour job timeout. The calibration harness defaults to seven null families, 500 training examples and 4,000 independent validation examples per task, and evaluates three bandwidths. The smoke workflow completing successfully therefore does not mean the full calibration ran. The connected GitHub actions interface available in this session exposes run inspection and artifact download but no workflow-dispatch action; no full calibration dispatch is claimed. Keep the diagnostic uncalibrated until a full artifact is available.
+
+### G2 — external benchmark remains blocked before confirmatory use
+The PSB2 adapter source uses a local seeded RNG and a single reservoir sample to create disjoint train/test random pools, with edge cases assigned to training. This is a sound project-defined split-control improvement over independently sampling both sets. It still computes local SHA-256 digests rather than validating against an independently pinned trusted release digest, and the dataset license remains unresolved. Do not launch or report PSB2 as a confirmatory benchmark until provenance, license and canonical task-file integrity are resolved. The adapter is not evidence of unseen-primitive performance by itself.
+
+### G5 — measurement scope remains bounded
+The PR #59 source confirms randomized policy order per task, a separately measured shared setup interval, and a reported equal amortized setup share. The measured policy interval still excludes process startup, environment setup, external oracle/network latency, and library learning/maintenance. Preserve the reported counterbalanced timings under their declared boundary; do not relabel them as full lifecycle cost.
+
+### G7 — status
+The validator branch's prior CI success remains a schema/integrity result only. No external clean-room reproduction has been performed or claimed.
+
+### CI note
+After the latest evidence-ledger update, PR #39's ordinary pytest run was cancelled and its research-primitive run was queued at the time of inspection. The previous PR #55 strict-disjoint research job remained in progress, while the corresponding tests workflow had passed. A queued, cancelled or still-running workflow is not a pass; recheck the latest commit's own runs before reporting final CI status.
+
+No thresholds or gate statuses are changed by this source-level follow-up.
+
+
+## 2026-12-23 continuation — completed research workflow and fresh stress artifacts
+
+**Source revision:** `de33c266d6cdd361fe861f34df8d1ecfa1172faa` on `research/nra-evidence-refresh-20261223`.  
+**Research workflow:** [51381056661](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51381056661), completed successfully. All 56 listed research/benchmark steps completed, including isolated tests, stateful complexity and structural sweeps, incomplete-episode stress, GCD boundary audit, and modular-affine discovery.  
+**Repository test workflow:** [51381056514](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51381056514), completed successfully.
+
+A successful workflow establishes that the code and configured experiments ran to completion; it does not establish that a scientific acceptance threshold was met.
+
+### G6 — fresh incomplete-episode stress artifact
+
+Artifact `stateful-truncation`, ID `17685646246`; JSON payload SHA-256 `0026e55419b6c80cf3a0333886b9c24248f818a442aecde6c78141895a83fbf0`. Configuration: three seeds (20261228–20261230), 12 tasks per nominal state tier per seed, budgets 16/32/64, 64 training episodes, randomly truncated training prefixes with maximum lengths 2/4/6/8, and 100 full-length held-out sequences per task. Synthetic deterministic Mealy machines; no noisy labels or internal missing events. Aggregation is median and MAD across seed-level task medians, not confidence intervals.
+
+At budget 64, EDSM exact-machine recovery was:
+
+| Nominal generator tier | Prefix cap 2 | Prefix cap 4 | Prefix cap 6 | Prefix cap 8 |
+|---:|---:|---:|---:|---:|
+| 4 | 22% | 96.5% | 100% | 100% |
+| 8 | 7% | 32% | 72.5% | 95% |
+
+For nominal tier 8, event accuracy/coverage rose from 71.1%/71.1% at cap 2 to 99.8%/99.3% at cap 8. For nominal tier 4, it rose from 83.0%/83.0% to 100%/100%. The stress effect is large: short observed prefixes materially damage exact recovery even with 64 episodes. Three seed clusters and median/MAD summaries are descriptive only.
+
+State-merging was also evaluated with defined predictions in these conditions. At budget 64, its exact recovery for nominal tier 8 was 7%, 29%, 68%, and 87% at prefix caps 2/4/6/8, respectively. EDSM's corresponding values were 7%, 32%, 72.5%, and 95%. This is a useful matched learner comparison, but the frozen G6 comparator and clean-condition advantage denominator were not predeclared for this confirmatory use. Do not calculate or claim the ≥80% retention criterion from this post-hoc comparison.
+
+**Decision:** supplemental negative robustness evidence; G6 remains NOT PASSED.
+
+### G6 — fresh structural-complexity artifact
+
+Artifact `stateful-structural-robustness`, ID `17684053507`; JSON payload SHA-256 `3e0a9a90bd7f5555720521f6e177942e495b4594bb1b02a4abbdde3c36569eef`. Configuration: three seeds (20261225–20261227), nominal state tiers 4/8, input alphabets 2/3/4, output alphabets 2/4, budgets 4/16/32, eight tasks per configuration per seed, and 100 held-out sequences/task. Training and held-out sequence horizons match; learners share the same training and held-out sequences.
+
+At budget 32, nominal tier 8 EDSM exact-machine recovery was 99.5%, 100%, 86%, 88.5%, 40.5%, and 76.5% for (input alphabet, output alphabet) configurations (2,2), (2,4), (3,2), (3,4), (4,2), and (4,4), respectively. The corresponding state-merging exact rates were 95%, 100%, 54.5%, 66%, 28.5%, and 20.5%. These are median-across-seed-medians; three seeds, descriptive MAD, not confidence intervals. The hardest four-input cases show substantial degradation.
+
+The generator prunes unreachable states and merges behaviorally equivalent states; report nominal generator tier separately from realized minimal state count. This is structural-complexity sensitivity, not the predeclared clean-versus-stress advantage-retention calculation.
+
+**Decision:** G6 remains NOT PASSED.
+
+### G2 — fresh multi-seed stateful complexity sweep
+
+Artifact `stateful-complexity-sweep`, ID `17683374508`; JSON payload SHA-256 `fc9f5832c60e7e4cb1db917d580ff6fe7483be8a16790cbee6aa9296a80bdcff`. Three seeds, nominal random-Mealy tiers 4/6/8, budgets 4/8/16/32/64, 20 tasks per family/seed, and 100 held-out sequences/task. Train/test sequence overlap controls are not the same as unseen generator families.
+
+At budget 16, EDSM median exact recovery was 100% (nominal 4), 100% (nominal 6), and 93.5% (nominal 8); at budget 32, it was 100% in all three tiers. State-merging at budget 16 was 100%, 97%, and 80.5%, respectively. The nominal-8 tier had median realized minimal state count 6.5 in this run, reinforcing that nominal state count must not be reported as minimal target complexity.
+
+These are bounded synthetic Mealy-machine results. They do not establish ≥95% across 200 genuinely unseen tasks or unseen primitive families. G2 remains NOT PASSED.
+
+### G2 — bounded-loop signed-zero boundary audit rerun
+
+Artifact `bounded-loop-gcd-audit`, ID `17684929421`; JSON payload SHA-256 `546804e7bf6982035a4e6c289ce8952ef0c607cf4faeaca81ca450044acc9cf4`. Five seeds, 200 training examples per cohort/seed, 2,000 positive held-out examples and 1,012 signed-zero boundary examples per seed.
+
+Positive-only training produced 5/5 programs with 100% accuracy on 10,000 positive held-out examples, but only 2,561/5,060 signed-zero boundary cases correct (50.61%; Wilson 95% CI 49.24–51.99%), with 2,499 wrong answers and no exceptions/no-program outcomes. Signed-zero-inclusive training achieved 5/5 exact boundary successes and 5,060/5,060 boundary cases correct (100%; Wilson 95% CI 99.924–100%). This is a specification-boundary demonstration, not a 200-task unseen-task evaluation. G2 remains NOT PASSED.
+
+### Other gates — status after this run
+
+- **G1:** the run exercised the existing G1 research tests, but the full 10,000-task-per-null-family calibration was not part of this workflow. PR #56's smoke calibration remains low-powered; G1 remains NOT PASSED.
+- **G3:** no new qualifying composition evidence changes the bounded known-DSL pass.
+- **G4:** no single unchanged discovery/reuse mechanism was evaluated across three independent domains in this run; remains open.
+- **G5:** the single-seed active-version-space artifact from this run is not a substitute for the ten-seed counterbalanced cost study. The latter's measured savings remain below the frozen ≥10% point estimate and >5% lower-CI requirements; G5 remains NOT PASSED.
+- **G7:** CI and artifact validation remain internal reproducibility checks. No independent external reproduction occurred; remains open.
+
+**Overall decision unchanged: 1/7 passed (G3, bounded known-DSL scope).** No threshold or gate status is changed by this workflow.
+
+
+## 2026-12-23 G6 audit correction — incomplete-episode held-out overlap
+
+A source-level audit of `benchmark_stateful_truncation.py` found that the previously reported incomplete-episode artifact used independent sampling with replacement for the 64 training episodes and 100 held-out sequences from a binary length-8 input space (256 possible sequences). The expected number of distinct full-sequence intersections is approximately 18 per task under that sampling design. This does not make the artifact useless as a truncation stress diagnostic, but it means the previous artifact is not a strict unseen-full-input evaluation. Its held-out accuracy must not be described as fully disjoint generalisation.
+
+A corrective implementation was committed on this branch:
+- `benchmark_stateful_truncation.py` now has an explicit `--disjoint-sequences` mode that samples unique full training and held-out sequences without replacement and asserts zero intersection.
+- It records the split protocol and per-task train/test full-sequence overlap count.
+- It rejects requests exceeding the finite sequence-space capacity.
+- The default IID mode preserves the original random-number draw order so historical outputs remain comparable.
+- `test_nra_event_stateful_truncation.py` adds strict-disjoint and capacity-overflow regression tests.
+- `.github/workflows/nra-research.yml` now runs the truncation stress benchmark in strict-disjoint mode and uploads it under the distinct artifact name `stateful-truncation-disjoint`; the earlier IID artifact remains historical evidence.
+
+**Corrected benchmark is implemented but not yet executed/validated by CI at this ledger entry.** Do not report new disjoint truncation metrics until the corresponding workflow run completes and its artifact is downloaded, hash-checked, and inspected. The earlier IID truncation results remain exploratory only. This correction does not change G6's official status or frozen 80% retention threshold.
+
+The strict-disjoint training/held-out full-sequence split still permits natural overlap among observed short prefixes and held-out prefixes; this is expected partial-information structure, not exact full-sequence leakage. Report full-sequence overlap separately from prefix overlap if a future analysis quantifies the latter.
+
+
+## 2026-12-23 G5 follow-up artifact — query savings do not imply wall-cost savings
+
+**Workflow:** [51389109742](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51389109742), artifact `active-version-space-benchmark`, ID `17687665200`.  
+**Archive SHA-256:** `a7ef5b8a85d15e22947455c97ea510a19503fb4ed34e98b2ace056864e4d0a4d`.  
+**JSON payload SHA-256:** `095c9f84edef32a5effed245088d838c62b177324df5e499e8982d35e97890a4`.
+
+One-seed, 100-task, depth-2 known nine-operator DSL result:
+- Active and fixed both achieved 100/100 held-out exact tasks.
+- Active mean oracle queries 0.20 vs fixed 0.26 (23.08% fewer).
+- Active mean synthesis time 0.2232 ms/task vs fixed 0.2066 ms/task (8.03% slower).
+- Active mean end-to-end wall time 0.2994 ms/task vs fixed 0.2773 ms/task (7.95% slower).
+- Active mean CPU time 0.2994 ms/task vs fixed 0.2775 ms/task (7.91% slower).
+- Active examined 90 programs/task vs fixed 90; measured candidate+heldout evaluations 38,419 vs 39,209.
+
+This is a one-seed exploratory artifact from the earlier, non-counterbalanced run and is not a confirmatory estimate. It reinforces that fewer oracle queries do not establish lower total computational cost. The ten-seed counterbalanced study remains the stronger G5 evidence and misses the frozen ≥10% end-to-end saving / >5% lower confidence-bound requirement. G5 remains failed.
+
+
+## 2026-12-23 G2 PSB2 adapter source audit — edge/random duplicate leakage
+
+A source-and-test audit of the project-defined PSB2 adapter found that its original split placed all edge examples in training but sampled the random pool independently. If the same example appears in both source files, that exact example could enter both training and test. Existing tests used disjoint synthetic IDs and did not exercise this cross-file duplicate case.
+
+Corrective code committed on PR #55:
+- Canonicalized JSON objects (sorted keys, compact separators) to compare exact structured examples.
+- Excluded random-pool rows that duplicate mandatory edge training examples before reservoir sampling.
+- Added an explicit `edge_random_overlap_excluded_count` to the split result.
+- Added a regression test where an identical edge example is deliberately repeated in the random source file.
+
+The random reservoir remains sampled without replacement, so selected random training and test rows do not overlap by row identity. This patch does not yet prove that the real PSB2 source files are duplicate-free within the random pool, does not resolve the dataset's explicit-license blocker, and has not yet been confirmed by a completed CI run. Do not claim PSB2 benchmark evidence or G2 passage from this adapter change. The adapter remains a split-integrity implementation pending validation against authorized, checksum-pinned data.
+
+
+
+## 2026-12-23 G6 strict-disjoint truncation artifact — inspected and hash-verified
+
+**Corrected research workflow:** [51389664196](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51389664196), artifact `stateful-truncation-disjoint`, ID `17689995404`.  
+**Archive SHA-256:** `24402e6bd36452840588ae26ebe5b05a5a587e65cf462dab0e1d8b686dbae9d4` (matches GitHub artifact digest).  
+**JSON payload SHA-256:** `79078e0baf4a74d2a39c553b5673cc9d326da41870b60adbfd536646d69b0dfd`.
+
+The artifact was downloaded and its raw JSON inspected independently:
+- 2,592 per-task/learner records; all 2,592 marked valid.
+- Per-record `train_test_sequence_overlap_count`: maximum 0 and sum 0.
+- Configuration declares `strict_unique_disjoint`; 3 seeds (20261228–20261230), nominal generator tiers 4/8, 12 tasks per tier/seed, budgets 16/32/64, prefix caps 2/4/6/8, 64 training episodes and 100 full-length held-out sequences per task.
+- Scope remains synthetic deterministic Mealy machines, without noisy labels or internal missing events.
+- Aggregation is median and MAD across seed-level task medians; these are not confidence intervals.
+
+At budget 64, EDSM exact-machine recovery (median across seed-level task medians) was:
+
+| Nominal generator tier | Prefix cap 2 | Prefix cap 4 | Prefix cap 6 | Prefix cap 8 |
+|---:|---:|---:|---:|---:|
+| 4 | 19.5% | 100% | 100% | 100% |
+| 8 | 6% | 34.5% | 73% | 95% |
+
+For nominal tier 8, EDSM event accuracy/coverage was 71.0%/71.0% at cap 2 and 99.31%/98.94% at cap 8. At tier 4, it was 83.0%/83.0% at cap 2 and 100%/100% at cap 8.
+
+At tier 8, state-merging exact recovery at budget 64 was 6%, 27%, 66.5%, and 93% at caps 2/4/6/8, respectively. Prefix-tree exact recovery was 0% throughout these conditions and its event coverage was 0%; this is an abstaining/memorization control, not a valid positive-coverage G6 denominator.
+
+**Interpretation:** the strict-disjoint full-sequence split correction is now empirically verified in the artifact. The task remains difficult when training episodes expose only very short prefixes, especially for nominal tier 8. At cap 8, EDSM and state-merging approach high exact recovery. This is descriptive evidence across only three seeds and a narrow binary-input, length-8 synthetic setting. It does not establish the frozen ≥80% clean-advantage retention criterion: a confirmatory clean comparator and retention denominator were not predeclared for this experiment.
+
+**Decision:** this supersedes the immediately preceding ledger note saying the strict-disjoint benchmark had not yet run. G6 remains NOT PASSED.
+
+
+## 2026-12-23 G2 PSB2 adapter follow-up — within-random duplicates and all-edge exclusion
+
+Further source review found two residual edge cases in the first correction: repeated identical examples within the random JSONL source could be assigned across train/test, and when the edge set exceeded the edge-training budget, an unselected edge example could still appear in the random test pool.
+
+The adapter now:
+- Excludes every canonical edge example from the random stream, not only the selected edge-training subset.
+- Deduplicates canonical JSON examples within the random stream before reservoir sampling.
+- Counts edge/random exclusions and repeated random rows separately.
+- Has regression tests for repeated random rows and for an edge example not selected into the limited edge-training subset.
+
+Latest PR #55 commit: `d6038310f26f7729b3c302cf25f19635b80308ec`. These last changes have not yet passed a completed CI run. The project-defined split remains distinct from canonical PSB2 evaluation; dataset license and independently pinned trusted digests remain unresolved. G2 remains NOT PASSED.
+
+
+
+## 2026-12-23 G6/G2 strict-disjoint multi-horizon sweep — artifacts inspected
+
+**Research workflow:** [51391597171](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597171), currently in progress at the time of inspection; artifacts were already uploaded. This workflow is on PR #55 head `d6038310f26f7729b3c302cf25f19635b80308ec`. The separate PR repository-test workflow [51391584957](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391584957) passed (13/13 steps); the PR research workflow [51391597423](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597423) passed (13/13 steps). The long benchmark workflow is not yet complete.
+
+Three strict-disjoint artifacts were downloaded and inspected. In all three, every aggregate row reports maximum mean train/test sequence overlap per task = 0.0. The protocol is `strict_unique_disjoint`; 3 seeds (20261223–20261225), 20 tasks per family/seed, nominal random-Mealy tiers 4/8, budgets 4/8/16/32/64 and 100 held-out sequences/task. Aggregation is median and MAD across per-seed task medians, not confidence intervals.
+
+| Artifact | Archive SHA-256 | JSON SHA-256 | Train horizon | Binary sequence-space capacity |
+|---|---|---|---:|---:|
+| `stateful-strict-disjoint-sweep`, ID 17689357614 | `8d9927b7056bc5e4b7963ae8cd0de15326da1f4743653340f95862c5d5d3b1b3` | `fea7fe10e1d2e2ab404a0d28db0f0038b0240c370ea311db51f35a1fe42f127a` | 8 | 256 |
+| `stateful-strict-disjoint-h12`, ID 17689006698 | `ba6fee43642aab44d7adc8c8af3ab93364a33010886b7bf2d59794a3e3582645` | `de638c70d0c7e081368fc84fdd803e94bd713a61361fa44b6a0c0bbc2fb1ebec` | 12 | 4,096 |
+| `stateful-strict-disjoint-h16`, ID 17689061654 | `177f9214cb86c5abe117c9aaff23162069fa72af20fe67554cd1d8f63d320c88` | `e497ee34e63f945c081807a43a082232815c50964c932586bfabe01de2e74668` | 16 | 65,536 |
+
+For nominal tier-8 random-Mealy tasks, EDSM exact recovery / event coverage at budget 16 was:
+- Horizon 8: 96.0% / 99.4375%.
+- Horizon 12: 100% / 100%.
+- Horizon 16: 100% / 100%.
+
+At budgets 32 and 64, EDSM exact recovery and event coverage were 100% for all three horizons. The median realized minimal state count at budget 64 was 7 for nominal tier 8 (nominal generator tier is not necessarily the minimal target state count). These are three-seed descriptive summaries; do not convert them into task-independent confidence intervals.
+
+**Interpretation:** the earlier strict-disjoint horizon-8 run shows near-complete but not perfect recovery at budget 16; extending the sequence horizon to 12/16 resolves that particular difficulty in this synthetic generator. This supports the split correction and demonstrates sensitivity to available sequence horizon. It does not establish G2's ≥95% across 200 genuinely unseen tasks or unseen primitive families, and it does not meet G6's predeclared clean-advantage-retention design. G2 remains NOT PASSED; G6 remains NOT PASSED.
+
+
+
+## 2026-12-23 G2 bounded-loop GCD boundary rerun — fresh five-seed artifact
+
+**Workflow:** [51391597171](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597171), artifact `bounded-loop-gcd-audit`, ID `17690355827`.  
+**Archive SHA-256:** `e9624da561f2c978ac6dec6435caf4a58353e20a2618f9a851144ec67d8728f5`.  
+**JSON payload SHA-256:** `bb8754c13955f71809e32c6b2d4600cf8d747a8ca4e030e6a22f7a6c0ddc9341`.
+
+Five seeds (20261219–20261223), 200 training examples per cohort/seed, 2,000 positive held-out examples and 1,012 signed-zero boundary examples per seed; one synthetic numeric task and a bounded one-loop grammar.
+
+- Positive-only training: 5/5 synthesized programs; 10,000/10,000 positive held-out examples correct; 2,561/5,060 signed-zero boundary cases correct (50.61%; Wilson 95% CI 49.24–51.99%); 2,499 wrong answers.
+- Signed-zero-inclusive training: 5/5 synthesized programs; 10,000/10,000 positive held-out examples correct; 5,060/5,060 signed-zero boundary cases correct (100%; Wilson 95% CI 99.924–100%); zero wrong answers, exceptions or no-program outcomes.
+
+This is a fresh seed-range rerun of the same specification-boundary demonstration, not an independent task family, not PSB2, and not a 200-task unseen-task evaluation. It reinforces that the intended signed-zero semantics must be represented in demonstrations/specification. G2 remains NOT PASSED.
+
+
+## 2026-12-24 verified head/CI and artifact refresh
+
+This entry was added after checking the current heads of draft PRs #39 and #54–#59 and querying Actions runs for each exact head SHA. All seven PRs remain open, draft, and unmerged. The following pull-request-event workflows completed successfully on their respective current heads:
+
+| PR | Current head SHA (abbreviated) | Workflow conclusions |
+|---:|---|---|
+| #39 | c172ec8 | tests: success; NRA research primitive tests: success |
+| #54 | 9f272b7 | tests: success; NRA research primitive tests: success |
+| #55 | d603831 | tests: success; NRA research primitive tests: success |
+| #56 | e12c55b | tests: success; NRA research primitive tests: success; G1 null-calibration smoke: success |
+| #57 | c5c8641 | tests: success; NRA research primitive tests: success |
+| #58 | 6c6d695 | tests: success; NRA research primitive tests: success |
+| #59 | 3950296 | tests: success; NRA research primitive tests: success; behavior-normalized version-space benchmark: success |
+
+A successful workflow is software/experiment execution evidence, not by itself a scientific gate pass.
+
+### G1 — latest PR #56 smoke artifact inspected
+
+Workflow run [51402859525](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859525), artifact `nra-g1-null-calibration`, ID `17690629741`.
+- Archive SHA-256: `c4661d031f34ed1fab1f071c9215350f0f1f2c9e67e8bedd1322a660654178f6`.
+- JSON SHA-256: `029e1602af6ac67ba4e0f3166a1ff12bbf218471dbd309588e77ff0e21d81ce2`.
+- Only 20 tasks/family; training size 200; independent validation size 1,000; alpha .05; bandwidths .25/.35/.50.
+- False accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 (10%); all other five families 0/20.
+- Wilson 95% intervals for 0/20 still extend to 16.11%; for 1/20 they are 0.89–23.61%; for 2/20 they are 2.79–30.10%.
+- Candidate/diagnostic availability is limited in some families, so both all-task and conditional-on-availability rates remain necessary.
+- This is a pull-request smoke run, not the full 10,000-task-per-family dispatch. The full calibration is still outstanding. G1 remains FAILED; sensitivity remains below the frozen 99% threshold.
+
+### G5 — ten-seed multi-depth benchmark artifact inspected
+
+Workflow run [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445), artifact `nra-version-space-multiseed-compositions`, ID `17680314812`.
+- Archive SHA-256: `0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f`.
+- Aggregate JSON payload SHA-256 values:
+  - depth 2: `d54c86bed4d0dc5efe20b2f8922df74c40387ab40e181e2fdd1b1d93e4019870`
+  - depth 4: `b2cca2a7dde779b8c2f27d863115e24922b54237b2b7223240295be404262f01`
+  - depth 5: `bc86f357097de5db1a634957084d6028da89a58e3cccfb67052d47a824c0a2d2`
+- Ten seeds (20261218–20261227); depth 2 has 300 tasks, depth 4 has 200, depth 5 has 200. Every policy achieved 100% held-out exact task rate in these bounded known-DSL tasks.
+- Active vs fixed mean oracle queries/task: depth 2, 0.3033 vs 0.3533 (14.15% fewer); depth 4, 0.425 vs 0.590 (27.97% fewer); depth 5, 0.490 vs 0.685 (28.47% fewer).
+- Active vs fixed mean end-to-end wall ms/task: depth 2, 2.5015 vs 2.5283 (1.06% saving); depth 4, 451.0513 vs 454.3476 (0.73% saving); depth 5, 588.8056 vs 594.2467 (0.92% saving).
+- The reported intervals quantify seed variation, not independent-task external validity. Even the point estimates are far below the frozen ≥10% end-to-end cost reduction, and these measurements do not include all lifecycle costs such as external oracle/network latency, process startup, environment setup, and library learning/maintenance.
+- This is stronger multi-seed bounded-DSL evidence than a one-seed smoke run, but does not pass G5. G5 remains FAILED.
+
+### G6 — current PR #55 strict-disjoint artifacts and CI
+
+The current PR #55 head completed both research primitive and repository test workflows successfully (runs [51391597171](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597171) and [51391597423](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51391597423)). Downloaded artifacts:
+- Horizon-8 sweep archive SHA-256: `8d9927b7056bc5e4b7963ae8cd0de15326da1f4743653340f95862c5d5d3b1b3`; JSON SHA-256: `fea7fe10e1d2e2ab404a0d28db0f0038b0240c370ea311db51f35a1fe42f127a`.
+- Horizon-16 archive SHA-256: `177f9214cb86c5abe117c9aaff23162069fa72af20fe67554cd1d8f63d320c88`; JSON SHA-256: `e497ee34e63f945c081807a43a082232815c50964c932586bfabe01de2e74668`.
+- Both artifacts report zero train/test full-sequence overlap. Three seeds; nominal random-Mealy tiers 4 and 8; budgets 4/8/16/32/64; 20 tasks/family/seed; 100 held-out sequences/task.
+- For tier-8 tasks, EDSM median exact recovery at budget 16 was 96% at horizon 8 and 100% at horizon 16; at budget 64 it was 100% for tiers 4 and 8. These are median/MAD summaries across three seeds, not confidence intervals.
+- This establishes split integrity for these synthetic runs and shows horizon/budget sensitivity. It does not implement the frozen clean-advantage-retention comparison or establish ≥80% retention under stress. G6 remains FAILED.
+
+### Current overall decision
+
+No gate status changes. G3 remains a bounded pass only within the nine-operator DSL. G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall: 1/7 passed. No PR was merged.
+
+
+## 2026-12-24 follow-on source audit: G1 multiplicity and G5/G6 evidence scope
+
+### G1 — alpha/multiplicity mismatch found in PR #56 source
+
+Source inspected at PR #56 branch `research/g1-boundary-jump-diagnostic-20261223`:
+- `.github/workflows/nra-g1-calibration.yml` runs only a 20-task/family smoke on pull_request; the 10,000-task/family job runs only on workflow_dispatch. No workflow-dispatch action is available through the connected GitHub toolset in this session, so no full calibration was dispatched.
+- `research/nra_calibration/g1_boundary_calibration.py` evaluates three bandwidths (.25, .35, .50) at `alpha=0.05`, counts per-bandwidth acceptances, and separately reports whether any bandwidth accepts.
+- `research/nra_event/contextual_discontinuity_diagnostic.py` performs a nominal p-value test at the supplied alpha; its output explicitly says `calibrated:false`.
+
+Methodological consequence:
+- The frozen G1 false-discovery requirement is <=1%, but the current nominal per-bandwidth test uses alpha=.05.
+- Reporting the "any bandwidth" event compounds the selection issue because the same validation sample is searched across three bandwidths. These correlated bandwidth tests are not three independent replications, but the uncorrected union still cannot be assumed to have <=1% type-I error.
+- A larger run estimates the operating characteristics of this existing rule; it does not itself make the rule satisfy the 1% criterion.
+- Required next design decision: predeclare a single bandwidth before validation, or implement a predeclared family-wise correction (e.g. Holm/Bonferroni) for the three bandwidth tests, then independently calibrate the complete discovery-plus-diagnostic procedure. Keep all-task and conditional-on-availability rates, abstentions, candidate coverage, and per-family results. The final acceptance rule—not just each component—must meet the frozen <=1% criterion.
+- This is a newly identified methodology blocker, not a new measured false-positive rate. G1 remains FAILED.
+
+### G5 — current artifact is not evidence for the new counterbalanced instrumentation
+
+The current PR #59 source file `research/nra_event/benchmark_active_version_space.py` contains policy-order randomization and reports shared setup cost separately plus equally amortized setup metrics. However:
+- The current pull-request workflow run [51402859619](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859619) executed the pytest job only; it produced no benchmark artifact.
+- The active-version-space artifact from run [51402859463](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859463), artifact ID `17692177534`, is an older-format output and does not contain `policy_execution_order_randomized_per_task`, `mean_shared_task_setup_wall_ms`, or `mean_amortized_wall_ms_including_shared_task_setup`.
+- Therefore no inspected artifact yet demonstrates the PR #59 instrumentation in an actual benchmark run. Its tests and source are implementation evidence only. Do not cite the old artifact as a PR #59 counterbalanced result.
+- A benchmark must run from the exact PR #59 head and preserve per-task paired outcomes/order. Report per-policy amortized wall and CPU costs, paired task/seed uncertainty, query counts, held-out exactness, and clearly excluded costs. G5 remains FAILED.
+
+### G6 — structural-robustness artifact scope clarified
+
+Run [51402859463](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859463), artifact ID `17694988241`, contains `stateful-structural-robustness.json`:
+- 3 seeds (20261225–20261227), 8 tasks/configuration/seed, nominal states 4/8, input alphabets 2/3/4, output alphabets 2/4, budgets 4/16/32, horizon 8, 100 held-out sequences/task.
+- The protocol explicitly uses the same horizon and identical training/held-out sequences across learners. Aggregates are medians and MAD across three per-seed task medians.
+- This is a useful structural-complexity comparison, but not the predeclared G6 clean-versus-stress advantage-retention test; it also retains the finite horizon-8 sequence-space limitation.
+- Do not substitute this artifact for the strict-disjoint or clean/stress robustness protocol. G6 remains FAILED.
+
+### Operational status
+
+- PR #39 and PRs #54–#59 remain open/unmerged at the time of this audit.
+- Current-head CI passing is software execution evidence only.
+- No workflow dispatch was attempted through paid services or TinyFish. The G1 full calibration remains pending because the connected GitHub integration exposes no workflow-dispatch action.
+
+
+## 2026-12-25 parallel gate follow-up
+
+This update records inspected artifacts and the new G6 protocol implementation. It does not change any gate status.
+
+### G1 — boundary diagnostic smoke artifact rechecked
+
+Workflow [51402859525](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51402859525), artifact `nra-g1-null-calibration`, ID `17690629741`, archive SHA-256 `c4661d031f34ed1fab1f071c9215350f0f1f2c9e67e8bedd1322a660654178f6`.
+
+The artifact is a 20-task-per-family smoke, not the full 10,000-task calibration. It reports:
+- Smooth gradual transition: 1/20 false accepts (5.0% all-task rate; Wilson 95% CI 0.89–23.61%); conditional availability 1/5 (20%).
+- Other displayed null families had zero false accepts in 20 tasks each, with upper Wilson bound 16.11%; several families have substantial abstention/no-candidate rates.
+- Candidate discovery coverage varies by family; a low all-task false-acceptance rate cannot be interpreted without conditional-on-availability rates and coverage.
+
+The small smoke sample cannot establish the frozen ≤1% false-discovery floor. The full calibration remains undispatched because the connected GitHub integration does not expose workflow dispatch. True-switch sensitivity remains 551/600 = 91.83%, below the ≥99% criterion. G1 remains FAILED.
+
+### G5 — multi-depth version-space cost artifact rechecked
+
+Workflow [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445), artifact `nra-version-space-multiseed-compositions`, ID `17680314812`, archive SHA-256 `0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f`.
+
+Ten-seed results on the bounded known nine-operator DSL:
+- Depth 2: active vs fixed mean end-to-end wall time 2.5015 vs 2.5283 ms/task (about 1.06% saving); oracle queries 0.3033 vs 0.3533/task.
+- Depth 3: 2.7765 vs 2.7803 ms/task (about 0.14% saving); queries 0.2100 vs 0.2467/task.
+- Depth 4: 451.0513 vs 454.3476 ms/task (about 0.73% saving); queries 0.4250 vs 0.5900/task.
+- Depth 5: 588.8056 vs 594.2467 ms/task (about 0.92% saving); queries 0.4900 vs 0.6850/task.
+- All policies reached 100% held-out exact-task rate in these bounded tasks.
+
+Query reductions are real within this benchmark, but measured end-to-end wall-time savings remain far below the frozen ≥10% point threshold, before the required lifecycle costs omitted by the experiment. The intervals are across seed-level summaries, not independent external task families. This artifact does not pass G5. PR #59's separate counterbalanced instrumentation must not be conflated with this multi-depth artifact unless its output explicitly records the new randomized order and shared setup fields.
+
+### G6 — paired clean/stress protocol added; result pending
+
+Draft PR [#64](https://github.com/MukeshFiroda01/wisdom-ai/pull/64) adds `research/nra_event/benchmark_stateful_noise_robustness.py` and tests. The declared experiment:
+- pairs clean and stressed training on the same generated deterministic binary-output Mealy machines and same unique training sequences;
+- holds out unique sequences disjoint from training (training and held-out horizons both 8; 100 held-out sequences/task);
+- flips training output labels independently at 1%, 5%, and 10%, while keeping held-out labels clean;
+- compares the RPNI-style NRA state-merging implementation with an independently implemented EDSM-inspired Mealy learner;
+- computes candidate-minus-comparator advantage retention and a hierarchical bootstrap interval over seed clusters and tasks within seed;
+- reports a threshold pass only with positive clean advantage and lower 95% interval bound ≥0.80.
+
+Scope is only synthetic training-observation-noise robustness; it does not cover noisy test labels, missingness, longer-horizon shifts, or independent generator families. The general Python test workflow for PR #64 completed successfully (run [51702977357](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51702977357)). The research workflow (run [51702977347](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51702977347)) was still running at the contextual-mechanism validation step when checked; the new G6 benchmark step had not yet executed. No G6 result or pass is claimed.
+
+### Gate decision
+
+No status changes: G3 remains passed only within the bounded nine-operator DSL; G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall 1/7 passed. All PRs remain unmerged.
+
+## 2026-12-25 morning monitor — current-head verification and new raw evidence
+
+### Current PR/CI state
+
+PRs #39 and #54–#59 remain open, draft and unmerged. Current-head pull-request workflows completed successfully:
+
+| PR | Head SHA | Pull-request runs (all success) | Push run (success) |
+|---:|---|---|---|
+| #39 | f9119345d5b4a0045891a7ebd23526426570f857 | 51703920570 tests; 51703920525 NRA research | 51703913529 |
+| #54 | 9f272b7cb3118590e6a8279ff2b2ad1a0f2acfc8 | 51359023645 tests; 51359023606 NRA research | 51358974315 |
+| #55 | d6038310f26f7729b3c302cf25f19635b80308ec | 51391597423 tests; 51391597171 NRA research | 51391584957 |
+| #56 | 3b8b0316380950e8a8e757d90b16e82b2c5aaa58 | 51703989271 tests; 51703989276 NRA research; 51703989228 G1 calibration smoke | 51703983992 |
+| #57 | c5c8641b4258ec5be2f7d7c7a39bd4649e25dcba | 51400230842 tests; 51400230893 NRA research | 51400219252 |
+| #58 | 6c6d6951bd5c0e4077b73538d26783871130cde5 | 51369694731 tests; 51369694724 NRA research | 51369678384 |
+| #59 | 3950296613f16d81aafc68d26116db5e34494ec2 | 51369595468 tests; 51369595819 NRA research; 51369595445 version-space benchmark | 51369582737 |
+
+Two older push runs for PR #55 were cancelled and are superseded by the successful current-head push run. No failed job exists on the listed current-head runs. CI success is not a scientific gate result.
+
+### G1 — latest corrected-threshold smoke, still inadequate
+
+Current PR #56 head run 51703989228, artifact nra-g1-null-calibration, ID 17817226260.
+- ZIP SHA-256: aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a.
+- JSON SHA-256: a92ebc01d238640a3cf8b37790e043eb910bfd164e761e37d9f234e48ba1e90b.
+- Seven predeclared null families; only 20 tasks/family, training size 200, independent validation size 1,000. Nominal alpha .05, target familywise alpha .01, Bonferroni per-bandwidth alpha .003333.
+- Any-bandwidth false accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 uncorrected and 1/20 after the per-bandwidth correction (5%); the other five families 0/20 each.
+- Wilson 95% upper bound for 0/20 is still 16.11%; 1/20 gives 0.89–23.61%; 2/20 gives 2.79–30.10%. Discovery availability is low in some families, so all-task rates and conditional-on-availability rates must both be reported.
+- This is still a smoke test, not the 10,000-task/family calibration. The connected GitHub integration exposes no workflow-dispatch action, so the full manual dispatch remains blocked. True-switch recovery remains 551/600 = 91.83%, below 99%. G1 remains FAILED.
+
+### G2 — new bounded-loop GCD specification-boundary result
+
+Current PR #39 research run 51703920525, artifact bounded-loop-gcd-audit, ID 17817847955.
+- ZIP SHA-256: f8d3e7ca99c2cf3a380b67ed103592844bd4f9643f5d2e286710f6c7347b9170.
+- JSON SHA-256: 72cf8dd13ab9caf76cceb76295a8e1dc699246c316dca54a109e25cc4085b8de.
+- Five seeds (20261219–20261223); 200 training examples/cohort/seed; 2,000 positive held-out and 1,012 signed-zero boundary examples/seed; max 1,000 loop steps.
+- Positive-only demonstrations: 10,000/10,000 positive examples correct, but only 2,561/5,060 signed-zero cases correct (50.61%; Wilson 95% CI 49.24–51.99%); 2,499 boundary wrong answers; 0/5 exact boundary seed successes.
+- Signed-zero-inclusive demonstrations: 10,000/10,000 positive and 5,060/5,060 signed-zero cases correct (100%; Wilson 95% CI 99.924–100%); 5/5 exact boundary seed successes.
+
+This is one synthetic numeric task in a bounded one-loop grammar, not PSB2 and not 200 unseen tasks. It demonstrates that a specification boundary omitted from demonstrations can cause systematic failure despite perfect ordinary positive-domain performance. G2 remains FAILED.
+
+### G5 — fresh one-seed active-query result is not a cost win
+
+The same PR #39 run 51703920525 uploaded active-version-space-benchmark, ID 17815264961.
+- ZIP SHA-256: c269904639af039bdd09d080e61aded4425386481428a886dd6577c8e6492842.
+- JSON SHA-256: 976ec724e529af8b5eb637c62e6ecdc5b1601af7e9c6ba43c8f3d5399425d94f.
+- One seed, 100 synthetic depth-two tasks in the known nine-operator DSL. Active used 0.20 oracle queries/task versus fixed-order 0.26 (23.08% fewer); both achieved 100/100 held-out exact tasks.
+- Active mean end-to-end wall time was 0.40122 ms/task versus 0.38029 (about 5.5% slower); CPU was 0.40139 versus 0.38074 (about 5.4% slower).
+- This artifact does not contain PR #59's randomized per-task order/shared-setup fields and must not be represented as a result from that instrumentation. It is a one-seed query/time trade-off only. G5 remains FAILED; the ten-seed PR #59 result remains the stronger bounded comparison and still falls far below the 10% wall-cost floor.
+
+### G6 — strict-disjoint truncation stress and paired noise robustness
+
+Strict-disjoint truncated-episode artifact: current PR #39 run 51703920525, artifact stateful-truncation-disjoint, ID 17817109506.
+- ZIP SHA-256: f54c598546d6216b92bad44055d09f887e8bb2f8b1013ac9d8aae5fe14923301.
+- JSON SHA-256: f17689bdf172b80121b9647b3ee8420c199119ebb32ae1a67e58ed408051866b.
+- 2,592 task-level records; 3 seeds (20261228–20261230); 12 tasks/state-size/seed; nominal states 4/8; budgets 16/32/64; prefix caps 2/4/6/8; 64 training episodes; 100 full-length held-out sequences/task. Exact train/test sequence overlap is zero by construction. Aggregates are medians and MAD across seed-level task medians, not confidence intervals.
+- At nominal state size 8 and budget 64, EDSM median exact-machine recovery by training prefix cap was 6% (cap 2), 34.5% (cap 4), 73% (cap 6), and 95% (cap 8). This is strong truncation sensitivity, but not itself the frozen clean-advantage-retention statistic.
+
+New paired training-noise G6 benchmark: draft PR #64, research run 51704142831, artifact stateful-paired-noise-robustness, ID 17815987211.
+- ZIP SHA-256: b27aeda72fea82d93beb5ff5843cf309a3a3475bd814ce9e18980e64140fa750.
+- JSON SHA-256: 95fedfb11af7f6c17eb6c8df5913d36d1bfe78860861e911ea9641f6d948a043.
+- 1,200 paired task records: 10 seeds, 20 tasks/seed, state sizes 4/8, budgets 16/32/64, training-label flip rates 1/5/10%, 100 held-out sequences/task. Training and held-out input sequences are unique/disjoint; all 1,200 rows report zero overlap; held-out labels remain clean.
+- Candidate-minus-EDSM clean exact-rate advantage was negative in all six state-size/budget cells: state 4 budgets 16/32/64 = −2.325/−0.435/−0.070 percentage points; state 8 = −9.270/−1.950/−0.500 points.
+- Noisy learner validity fell sharply: at 1% flips 293/1,200 candidate and comparator fits were valid; at 5%, 22/1,200; at 10%, 0/1,200. Both learners were valid on all 1,200 clean fits.
+- All 18 noise/state/budget summaries have threshold_pass=false; the clean advantage is non-positive, so the retention ratio is undefined. The original artifact's reported bootstrap-valid fractions range from 0 to 3.72%, far below the required 95% valid-resample fraction. Any conditional interval from those rare positive-denominator resamples is not a valid unconditional 95% retention interval.
+
+A reporting defect was identified: the pre-fix code populated the primary percentile-interval field even when fewer than 95% of bootstrap resamples had a positive clean-advantage denominator. PR #64 now has a code/test correction (code commit 2b2f8967a99c9c7edc70c8c5bc31e36d8d912a37, test commit d68fae9dd6713ef68dcd3525b7c307c905b0194c) that suppresses the primary interval unless the point clean advantage is positive and at least 95% of resamples are valid; it preserves the conditional interval under a separately named field. This is a reporting-validity fix, not new benchmark evidence or a gate pass. CI for the corrected PR #64 head was still running at this inspection.
+
+### PSB2 provenance/licensing correction and adapter hardening
+
+The current public Zenodo PSB2 record (https://zenodo.org/records/5084812) for version 1.0.1 now explicitly shows MIT License in its Rights section (record page lines 173–178). The dataset record license is distinct from the optional psb2-python sampling library (https://github.com/thelmuth/psb2-python), whose code is EPL-2.0. The earlier ledger statement that the dataset license was unresolved is superseded by this current record metadata. The MIT notice/permission text must be retained with any redistribution; the data archive itself is 2.1 GB and the Zenodo record provides its MD5.
+
+The PSB2 record describes 25 problem datasets with one million random examples per problem and separate edge/random sets. The authors recommend every edge case in training, additional randomly sampled training cases, and a larger unseen random test set. Their paper recommends 200 training examples including all edge cases, 2,000 unseen test examples, and a fixed program-execution budget (60 million in their reported setup). See the PSB2 website (https://cs.hamilton.edu/~thelmuth/PSB2/PSB2.html) and GECCO 2021 paper (https://doi.org/10.1145/3449639.3459285).
+
+PR #55 adapter hardening now records dataset version/license/DOI/record URL in PSB2Split and refuses to silently subsample edge cases when n_train is smaller than the edge set. Commits: d9dce4e51cec09399668318ed2ae419d7acc4592 (adapter) and 0085e2c11b26bfeca3785fbc8b41b3f71df419e0 (regression tests). CI was pending after these commits. The license blocker is resolved at the dataset-record metadata level, but no PSB2 benchmark has yet been run; G2 still needs the frozen 200-task evaluation, valid splits, full provenance, and baseline comparison. PSB2's 25 problem categories alone are not 200 independent task families.
+
+### Gate decision
+
+No gate status changes: G3 remains passed only within the bounded nine-operator DSL; G1, G2, G5 and G6 remain failed; G4 and G7 remain open. Overall remains 1/7. No PR was merged.
+
+## 2026-12-25 follow-up — corrected G6 artifact and structural-benchmark integrity findings
+
+### G6 paired-noise artifact after interval-reporting correction
+
+The corrected PR #64 head (d68fae9dd6713ef68dcd3525b7c307c905b0194c) completed its dedicated G6 job in run 51711226414. New artifact stateful-paired-noise-robustness, ID 17819243372:
+- ZIP SHA-256: a14f8f7aacc9caae80f53249df4bc7c321cda59bfa5712bf3fd45a04a499d5c6.
+- JSON SHA-256: 92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5.
+- All 18 summaries now set the primary cluster_bootstrap_95_percentile_interval to [null, null] when the point clean advantage is non-positive; the conditional interval is explicitly separated and marked invalid for acceptance.
+- Valid positive-denominator bootstrap fractions remain 0–3.72%; 0/18 threshold passes. The point clean advantages and stress metrics are unchanged from the pre-fix artifact. This confirms the reporting fix, not a performance improvement or G6 pass.
+- PR #64's dedicated G6 benchmark job and general tests passed; the larger NRA research job was still running when checked.
+
+### G6 structural robustness artifact — invalid JSON suffix and split leakage risk
+
+Current PR #39 research run 51703920525, artifact stateful-structural-robustness, ID 17817940012:
+- ZIP SHA-256: 6e149267ce9725e36382a0c926cff71acfcf96287bea5dda7cfb639e8e40844b.
+- Raw JSON file SHA-256: c5e641ec85c68ace3f5ea8b907149b393e05cefe3e7e29dc360e1c0a99a8e0a7.
+- The file is not strict JSON: it ends with the two literal characters backslash+n after the closing object. Removing only that suffix yields a parseable JSON payload (SHA-256 4941f73a9bae3bc5a365f4e50c22fe155b3e5d8fd9ca4500ae9d975e5362c3b2). The archive's JSON writer source used a literal escaped backslash-n; the raw artifact must remain identified as malformed, not silently relabelled valid.
+- Source review found training and held-out sequences were sampled independently with replacement. The artifact contains no overlap count, so it cannot establish train/test disjointness. This structural-complexity result is not a strict-unseen-sequence G6 result.
+- Configuration: 3 seeds (20261225–20261227), 8 tasks/configuration/seed, nominal states 4/8, input alphabets 2/3/4, output alphabets 2/4, budgets 4/16/32, horizon 8, 100 held-out sequences/task; 2,592 result rows and 108 aggregate rows.
+- For nominal state tier 8, budget 32, median exact rates (median across three seed-level task medians; no CI) for NRA state_merging versus EDSM were: input/output alphabet 2/2: 95% vs 99.5%; 2/4: 100% vs 100%; 3/2: 54.5% vs 86%; 3/4: 66% vs 88.5%; 4/2: 28.5% vs 40.5%; 4/4: 20.5% vs 76.5%. This is synthetic structural-complexity evidence, not a gate pass.
+- All 2,592 expected task/learner/budget rows were present and valid in this artifact. However, the old source skipped a learner entirely if it returned None; this could silently remove future failures from aggregation.
+
+PR #39 source hardening:
+- Commit 32059809569cfada88bf5d87b8aad61b935ffe49 changes the JSON writer to emit a real newline; test commit b2c5e4ced7d9755cd065a3f9260ae90adf88ea33 adds a CLI JSON-parse regression.
+- Commit 36b0c31abd8cf6bdae662c87874fae7172a86c1f switches structural-complexity evaluation to unique, strictly disjoint train/held-out input sequences, reports overlap/unique counts, and records invalid learner fits as zero-score rows with valid_rate; test commit 5678ce6f681352879e3b9dde60c7bf5793657d3a covers split integrity and invalid-model accounting.
+- The corrected structural benchmark has not yet completed a fresh run. CI on the latest PR #39 head was still running. Do not use the old artifact as leakage-safe or as evidence for the corrected protocol.
+
+### PR #55 PSB2 test correction
+
+The first CI after the all-edge-case adapter change failed one obsolete fixture: it expected the adapter to randomly drop one of three edge cases when n_train=2. The new protocol correctly raises because the authors recommend all edge cases in training. Runs 51711381808 (PR) and 51711379237 (push) each had 568 passed, 1 failed, 3 skipped; the failure was only that outdated test. The fixture was updated to use n_train=3 and verify that edge duplicates are excluded from random test; the separate regression still verifies rejection when n_train is smaller than the edge set. Fix commit: 5853bf3fbed8d2d33eabfe086806c4a09f9332b6. New PR/push CI was queued/in progress; do not mark PR #55 green until it completes.
+
+### Operational status
+
+PR #39 and #58 evidence-ledger/methodology commits, PR #55 adapter tests, and PR #64 G6 reporting changes remain on open draft branches. No merge was performed. No frozen threshold changed.
+
+
+## 2026-12-26 follow-up — current-head CI, G6 artifact re-audit, and split correction
+
+### PR and CI status
+
+The following monitored PRs remain open, draft, and unmerged: #39, #54, #55, #56, #57, #58, #59, and #64. No merge was performed.
+
+Current observed heads at this check:
+- #39 `f48c10274a7933b003cfda2dfa78982ae6885d1c`
+- #54 `9f272b7cb3118590e6a8279ff2b2ad1a0f2acfc8`
+- #55 `5853bf3fbed8d2d33eabfe086806c4a09f9332b6`
+- #56 `3b8b0316380950e8a8e757d90b16e82b2c5aaa58`
+- #57 `c5c8641b4258ec5be2f7d7c7a39bd4649e25dcba`
+- #58 `fd42d5af138f097a12922b686352dab31b0ae0a7`
+- #59 `3950296613f16d81aafc68d26116db5e34494ec2`
+- #64 was `b7a43a8c271d06d01d80f3f0f5b89d9454696455` for the completed run below. Subsequent structural-split and invalid-fit corrections advanced #64 to `b210045cbcb15c584ac4826f6aea85ccf2d34cc3`; no push or pull_request workflow run was visible for this newest head at the time of this ledger update. Do not treat the new changes as CI-verified yet.
+
+For the heads listed above before the latest #64 correction, push and pull_request CI completed successfully. Relevant run IDs:
+- #39: push `51712034750`; PR `51712040966`, `51712040947`.
+- #54: push `51358974315`; PR `51359023645`, `51359023606`.
+- #55: push `51711904773`; PR `51711910617`, `51711910645`.
+- #56: push `51703983992`; PR `51703989271`, `51703989228`, `51703989276`.
+- #57: push `51400219252`; PR `51400230842`, `51400230893`.
+- #58: push `51712039176`; PR `51712043775`, `51712043783`.
+- #59: push `51369582737`; PR `51369595819`, `51369595445`, `51369595468`.
+- #64 at `b7a43a8...`: push `51775879268`; PR `51775886017`, `51775886005`. All completed successfully. No failed jobs were found on these completed current-head runs; successful CI is not scientific gate evidence.
+
+### PR #64 full research rerun and artifact verification
+
+Workflow run [51775886017](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51775886017) completed the G6 paired-noise job and the broader research job. General test run [51775886005](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51775886005) and push test run [51775879268](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51775879268) also succeeded.
+
+Artifacts were downloaded from GitHub Actions and independently SHA-256 checked against the GitHub artifact digests. Inner JSON was parsed strictly; ZIP and JSON hashes are recorded separately.
+
+| Artifact (ID) | ZIP SHA-256 | Inner JSON SHA-256 |
+|---|---|---|
+| `stateful-paired-noise-robustness` (17845185400) | `0923144a3f73185109472c9d34a9f22f611b3cd18ba6fdddb70c0a2aca489c92` | `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5` |
+| `stateful-structural-robustness` (17846236451) | `a3956762c37ab6954e456bd6677f927a760a2bb09010a5eaff845d77736e3c2f` | `5ac437e9bdcb229d4c8ffc1c181222f0e3ebc98195bb150e4807bea6ed911386` |
+| `stateful-strict-disjoint-sweep` (17845629252) | `9ff0461a1051da313bd99bbb68a1236108a6e6f22bfe54db1e4b7f4b36884d28` | `3cb775941809df96d4e92cba9a219e5f3a8e0c68a8092d70e3b0f8b07768313e` |
+| `stateful-strict-disjoint-h12` (17846206580) | `e85a016afb0bfb85f03a669bf9873719e6a0964ebe41e6b755f00dca568b00cc` | `b7add0c3f91b23e840cb361eb41f30ad6b1665ebd9b94ddccf5a6468bcdc1503` |
+| `stateful-strict-disjoint-h16` (17845997314) | `130126dc3f5956022109e5bdcdfbec5c14760393e192151d7450ad072a2baad5` | `3f93b50be5115166307bb74ae767895f1ae36b98a1f710d8985fa44c07fce184` |
+| `bounded-loop-gcd-audit` (17846535918) | `ff9c9d1b42b07158e08d1f4f2051d24f207cbcc9b34dec2462d57a3662600d55` | `919be8268cb30106df4c0e514005171c4aec1474196adac8fcb79249aa659b4b` |
+
+The fresh structural artifact now parses as strict JSON, so the prior writer/newline defect is corrected for this run. However, source review exposed a separate and more consequential issue: `benchmark_stateful_structural_robustness.py` still generated training and held-out sequences independently with replacement. I reconstructed the exact deterministic RNG streams from the checked-in source, seeds, and configuration. For 288 task instances at the maximum 32-example training budget and 100 held-out sequences, **135/288 tasks had at least one exact input-sequence overlap**; 997 training sequences were also present in held-out sets when summed across tasks. By alphabet size: 96/96 tasks overlapped for alphabet 2, 38/96 for alphabet 3, and 1/96 for alphabet 4. This artifact is valid JSON but is **not leakage-safe** and must not be used as strict unseen-sequence evidence.
+
+The structural aggregate also remains unfavorable to the NRA learner: across 36 alphabet/state/budget configurations, state-merging exact rate was lower than EDSM in 28, equal in 7, and higher in 1; mean paired difference in the median-across-seed task medians was -12.01 percentage points (median -8.50 pp). These are synthetic descriptive aggregates without confidence intervals.
+
+### Structural benchmark correction now committed to PR #64
+
+The structural benchmark was corrected on the existing #64 branch:
+- `133f4f5a313e23c7f3c0c8b12d96b6693b77c57f` — use the existing `sample_disjoint_sequences` helper to create unique train and held-out sequences, report overlap and unique counts, and retain failed learner fits as zero-score rows rather than silently dropping them.
+- `e03cfd26fc746faf62f0068c502ba1c91d268cd3` — add regression tests for zero sequence overlap, sequence-space overflow, and invalid-fit accounting.
+- `b210045cbcb15c584ac4826f6aea85ccf2d34cc3` — keep invalid model-state values numerically aggregable.
+
+The corrected benchmark records the split protocol and per-row overlap counts, and reports a per-seed valid-fit rate. A fresh structural artifact is required before this correction can be considered verified. Latest #64 head is `b210045cbcb15c584ac4826f6aea85ccf2d34cc3`; no CI run was yet visible for that SHA. No new G6 conclusion is inferred from the source patch alone.
+
+### Paired-noise G6 results remain negative
+
+The fresh paired-noise artifact contains 10 seeds, 20 tasks/seed, 2 state tiers, 3 budgets, and 3 training-output flip rates (1%, 5%, 10%), for 1,200 task-budget runs and 18 state/budget/noise summary cells. Train and held-out input sequences are unique and disjoint by construction; held-out labels remain clean.
+
+Clean NRA-minus-EDSM exact-rate advantages by (states, budget) are:
+- (4,16): -0.02325
+- (4,32): -0.00435
+- (4,64): -0.00070
+- (8,16): -0.09270
+- (8,32): -0.01950
+- (8,64): -0.00500
+
+All 18 retention ratios are undefined because the clean advantage is non-positive; all primary 95% intervals are null and all `threshold_pass` fields are false. Positive-denominator bootstrap fractions range from 0% to 3.72%, far below the predeclared 95% validity requirement. At 10% training-label noise, the candidate fit was valid in 0/200 tasks for every state/budget cell. G6 remains failed.
+
+### Strict-disjoint horizon sweeps
+
+The horizon-8, horizon-12, and horizon-16 artifacts report zero train/test sequence overlap by construction. They remain synthetic Mealy-machine experiments and do not create a positive clean advantage for NRA. For nominal 8-state random Mealy tasks, NRA state-merging versus EDSM median exact rates were:
+- Horizon 12: budget 4 = 0.070 vs 0.225; budget 8 = 0.320 vs 0.595; budget 16 = 0.775 vs 1.000; budgets 32 and 64 = 1.000 vs 1.000.
+- Horizon 16: budget 4 = 0.025 vs 0.125; budget 8 = 0.135 vs 0.470; budget 16 = 0.695 vs 1.000; budgets 32 and 64 = 1.000 vs 1.000.
+
+These do not satisfy G6's positive-clean-advantage prerequisite or demonstrate retained advantage under stress.
+
+### G2 provenance and PSB2 adapter status
+
+The [Zenodo PSB2 v1.0.1 record](https://zenodo.org/records/5084812) identifies Helmuth and Kelly as dataset creators and explicitly lists the dataset license as MIT. It contains 25 program-synthesis problems, separate edge and random cases, and one million random cases per problem; the archive is 2.1 GB. The authors recommend placing every edge case in training and using a larger unseen random test set. Their paper recommends 200 training examples including all edge cases, 2,000 unseen test examples, and a fixed execution budget in its reported setup ([GECCO 2021 paper](https://doi.org/10.1145/3449639.3459285)). The separate `psb2-python` sampling library is EPL-2.0; PR #55's adapter does not import it.
+
+The adapter uses a local seeded reservoir split, retains all edge examples, excludes edge/random and duplicate-row overlap, and records per-file SHA-256 values. Its current tests use mocked local files. **No real PSB2 files have yet been downloaded and benchmarked**, and the recorded per-file hashes have not yet been compared with a published upstream per-file manifest. The new GCD artifact is still one synthetic bounded-loop task, not PSB2 evidence: positive-only cohort 10,000/10,000 positive held-out correct but only 2,561/5,060 signed-zero cases correct (50.6126%; Wilson 95% [49.2351%, 51.9892%]); signed-zero-inclusive cohort 5,060/5,060 boundary cases correct (100%). G2 remains failed; the required 200 genuinely unseen task evaluation has not been run.
+
+### G1, G4, G5, and G7 status
+
+- **G1 remains failed.** On run [51703989228](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51703989228), the full predeclared null-calibration step was skipped and only the bounded pull-request smoke ran. The 20-task-per-family smoke is not the required 10,000 tasks/family. True-switch sensitivity remains 551/600 = 91.83%. The connected GitHub integration exposes fetch and rerun operations but no workflow-dispatch operation; no alternate paid/browser route was used.
+- **G4 remains open.** Temporal, dispatch, and FSM evidence still use different mechanisms; no unchanged discovery/reuse mechanism has passed across three independent domains.
+- **G5 remains failed.** The last ten-seed version-space benchmark still shows 100% exactness only on bounded known-DSL tasks, query-count reductions but only 1.06%, 0.73%, and 0.92% end-to-end wall-time savings at depths 2, 4, and 5. External oracle/network, startup, environment, and library learning/maintenance costs remain excluded.
+- **G7 remains open.** Manifest validation and local CI are not independent reproduction; no external group has reproduced the results.
+
+### Gate decision
+
+No frozen threshold, acceptance rule, or scope was changed. **G3 remains the sole passed gate, only within the bounded nine-operator DSL. G1, G2, G5, and G6 remain failed; G4 and G7 remain open. Overall: 1/7.** All PRs remain open and unmerged.
+
+## 2026-12-26 follow-up — latest CI state and PSB2 adapter RAM correction
+
+### PR #64 latest-head verification
+
+Latest PR #64 head: b210045cbcb15c584ac4826f6aea85ccf2d34cc3.
+- Push tests run https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51885935157: completed successfully.
+- Pull-request tests run https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51885939067: completed successfully; raw job log reports **576 passed, 3 skipped** and Cloudflare worker tests passed.
+- Pull-request research run https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51885939045: still in progress at the latest check. Its G6 paired-noise job completed successfully, and its isolated NRA research test step completed successfully. The full benchmark job had not yet reached step 50, “Run multi-seed structural robustness benchmark”; the fresh corrected structural artifact is therefore still pending.
+
+The new G6 noise artifact is ID 17888175014, ZIP SHA-256 5a3cdba2ad040b94dd741c74b9b579dda08fbc28a6bc3f3cb4c7ac19f4215497, inner JSON SHA-256 92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5. The inner JSON is byte-identical to the previously inspected paired-noise result; the ZIP digest differs. All 18 retention summaries remain failed with non-positive clean advantage and undefined primary retention intervals. No G6 status change.
+
+### PR #55 PSB2 adapter memory audit and correction
+
+Further source inspection found that the PSB2 adapter's _exclude_edge_duplicates stored canonical keys for every row in the million-row random pool in a Python set. This contradicted the adapter's bounded-RAM claim: deduplication memory grew with the full dataset, not with the requested train/test reservoir.
+
+Corrected on the existing PR #55 branch:
+- b5de48acfbd4acd68078695f3c93e07e9a53ea8f — move the random-row deduplication index to a temporary SQLite database with a disk-backed primary key; keep the edge-key set and reservoir in memory; close and remove the temporary index after sampling.
+- 2914f66201a98a95bb116fe703c77cc86f0466f2 — add a regression test verifying that the index is disk-backed and cleaned up.
+
+The existing duplicate-row and edge-overlap tests continue to exercise the split semantics. New push test run 51886357266, pull_request test run 51886360386, and pull_request research run 51886360408 were in progress at the latest check. No pass is claimed until they complete.
+
+The PSB2 evaluator currently defines schemas for only 9 of the suite's 25 problems, and the branch has no PSB2 benchmark runner yet. The adapter and evaluator tests use mocked/local examples; no real PSB2 files have been downloaded or scored. The author-provided Python sampler's source independently confirms that it calls process-global random.seed and samples training and test rows separately from the same random pool, so it does not provide a strict disjointness guarantee; see https://github.com/thelmuth/psb2-python/blob/main/psb2/psb2.py. The adapter's disjoint, disk-backed sampling remains an implementation improvement, not G2 evidence.
+
+### Latest PR state
+
+All eight monitored PRs (#39, #54–#59, #64) remain open, draft, and unmerged. No frozen threshold changed; no gate decision changed.
+
+## 2026-12-26 follow-up — G1/G5 raw artifact digest and uncertainty audit
+
+### G1 smoke artifact raw verification
+
+Run 51703989228, artifact 17817226260:
+- ZIP SHA-256: aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a.
+- JSON SHA-256: a92ebc01d238640a3cf8b37790e043eb910bfd164e761e37d9f234e48ba1e90b.
+- 20 tasks/family; training size 200; independent validation size 1,000.
+- False accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 before per-bandwidth correction and 1/20 after correction (5%); other null families 0/20.
+- Wilson 95% upper limits are 23.61% for 1/20, 30.10% for 2/20, and 16.11% for 0/20. The smoke is far too small to establish a <=1% false-discovery rate.
+- True-switch sensitivity remains 551/600 = 91.83%, below the 99% exact-correctness threshold.
+- The workflow YAML has a workflow_dispatch input defaulting to 10,000 tasks/family, but the connected GitHub integration exposes no workflow-dispatch action. The full run remains unexecuted; no paid/browser workaround was used.
+
+### G5 raw artifact and paired-seed uncertainty re-analysis
+
+Run 51369595445, artifact 17680314812:
+- ZIP SHA-256: 0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f.
+- Aggregate JSON SHA-256 by depth: depth 2 = d54c86bed4d0dc5efe20b2f8922df74c40387ab40e181e2fdd1b1d93e4019870; depth 3 = 49af6a89cbd617bc33452727bd64fa82c53e43615e9fd7fb3395fdd8b0bd8dc2; depth 4 = b2cca2a7dde779b8c2f27d863115e24922b54237b2b7223240295be404262f01; depth 5 = bc86f357097de5db1a634957084d6028da89a58e3cccfb67052d47a824c0a2d2.
+- Ten seeds, randomized per-task policy order, 300 tasks at depths 2 and 3 and 200 tasks at depths 4 and 5. Held-out exact task rate is 100% within the bounded known DSL.
+- Query reductions versus fixed order from the aggregate raw results: depth 2 = 14.15%; depth 3 = 14.86%; depth 4 = 27.97%; depth 5 = 28.47%.
+- Recomputed from paired seed-level raw files, amortized end-to-end wall-time savings (including the shared per-task setup that the benchmark amortizes equally) are only: depth 2 = 0.986%; depth 3 = 0.127%; depth 4 = 0.725%; depth 5 = 0.915%.
+- Supplementary paired-seed t 95% intervals for those relative savings, using the paired wall-time differences divided by mean fixed-policy wall time, are: depth 2 [0.0005%, 1.971%]; depth 3 [-1.015%, 1.270%]; depth 4 [0.425%, 1.025%]; depth 5 [0.477%, 1.354%]. These are post-hoc uncertainty diagnostics from the raw per-seed files, not a change to the predeclared acceptance rule.
+- The benchmark explicitly excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance. Even the measured savings are under 1%; G5 cannot meet the >=10% point threshold or >5% lower-confidence-bound threshold.
+
+No gate decision changes: G1 and G5 remain failed.
