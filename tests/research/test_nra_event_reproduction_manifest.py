@@ -346,3 +346,31 @@ def test_schema_v2_external_dataset_rejects_symlink_escape(tmp_path):
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     errors = validate_manifest(manifest_path)
     assert any("dataset.path escapes" in error for error in errors)
+
+
+def test_schema_v2_dependency_lock_rejects_symlink_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-requirements.lock"
+    outside.write_text("numpy==2.4.6\\nscipy==1.17.1\\n", encoding="utf-8")
+    link = tmp_path / "linked-requirements.lock"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest["execution"]["dependency_lock"] = {
+        "path": link.name,
+        "sha256": digest,
+    }
+    lock_artifact = next(
+        item for item in manifest["artifacts"]
+        if item["path"] == "requirements.lock"
+    )
+    lock_artifact["path"] = link.name
+    lock_artifact["sha256"] = digest
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("dependency_lock.path escapes" in error for error in errors)
+    assert any("artifacts[" in error and "escapes the manifest directory" in error for error in errors)
