@@ -19,6 +19,19 @@ FAMILIES = (
 )
 
 
+class _DuplicateJSONKeyError(ValueError):
+    """Raised when a shard JSON object repeats a key."""
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJSONKeyError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _bootstrap_ratio(
     numerators: np.ndarray,
     denominators: np.ndarray,
@@ -79,8 +92,18 @@ def aggregate_shards(
     by_seed = {}
     reference_protocol = None
     for path in shard_paths:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        protocol = payload.get("protocol", {})
+        try:
+            payload = json.loads(
+                path.read_text(encoding="utf-8"),
+                object_pairs_hook=_unique_json_object,
+            )
+        except (OSError, json.JSONDecodeError, _DuplicateJSONKeyError) as exc:
+            raise ValueError(f"{path.name}: invalid shard JSON: {exc}") from exc
+        if not isinstance(payload, dict):
+            raise ValueError(f"{path.name}: shard root must be an object")
+        protocol = payload.get("protocol")
+        if not isinstance(protocol, dict):
+            raise ValueError(f"{path.name}: protocol must be an object")
         seeds = protocol.get("seeds", [])
         if (
             not isinstance(seeds, list) or len(seeds) != 1
