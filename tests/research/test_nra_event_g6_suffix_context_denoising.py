@@ -39,3 +39,24 @@ def test_suffix_denoised_edsm_handles_empty_and_valid_data():
     ]
     model = discover_suffix_denoised_edsm(examples, context_length=1)
     assert model is not None
+
+
+@pytest.mark.parametrize(
+    "examples",
+    [
+        [((0.9, 1), (0, 1))],
+        [((0, True), (0, 1))],
+        [((0, 1), ("1", 0))],
+    ],
+)
+def test_suffix_denoiser_rejects_silent_symbol_coercion(examples):
+    with pytest.raises(ValueError, match="symbols must be integers"):
+        suffix_majority_denoise(examples, context_length=1)
+
+
+def test_suffix_denoiser_accepts_integral_numpy_symbols():
+    import numpy as np
+
+    examples = [(np.asarray([0, 1], dtype=np.int64), np.asarray([1, 0], dtype=np.int64))]
+    cleaned = suffix_majority_denoise(examples, context_length=1)
+    assert cleaned == (((0, 1), (1, 0)),)
