@@ -1347,3 +1347,47 @@ Run 51369595445, artifact 17680314812:
 - The benchmark explicitly excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance. Even the measured savings are under 1%; G5 cannot meet the >=10% point threshold or >5% lower-confidence-bound threshold.
 
 No gate decision changes: G1 and G5 remain failed.
+
+
+---
+
+## December 27 verification addendum — latest artifacts and CI
+
+**Scope:** read-only verification of current PR heads and their GitHub Actions outputs. This addendum records results; it does not change any frozen threshold or gate decision.
+
+### CI state
+
+The latest pull-request workflows queried for PRs #39, #55, #56, #57, #58 and #59 all completed successfully on their respective current head commits. PR #56's G1 calibration workflow also completed successfully, but its full predeclared calibration step was **skipped**; only the bounded smoke calibration ran. Successful CI is not a gate pass.
+
+### G1 — bounded smoke calibration remains underpowered
+
+- Workflow run: [51703989228](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51703989228)
+- Artifact: `nra-g1-null-calibration`, ID `17817226260`, SHA-256 `aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a`.
+- Seven predeclared null families, 20 tasks per family (140 total), training n=200, independent validation n=1,000, three bandwidths (.25/.35/.50).
+- Any-bandwidth false accepts: smooth gradual transition 1/20 (5%); heteroskedastic context 2/20 (10%); all other families 0/20 in this smoke sample. The three-bandwidth corrected counts were 1/20 and 1/20 respectively for those two families.
+- Candidate/diagnostic availability was limited: 5/20 for the gradual-transition family and 15/20 for heteroskedastic context; abstentions must remain visible.
+- The 95% Wilson interval for 1/20 is 0.89–23.61%; for 2/20 it is 2.79–30.10%. Zero observed errors in 20 tasks still has an upper 95% Wilson bound of 16.11%.
+- The workflow explicitly skipped the full predeclared 10,000-task-per-family calibration. These results cannot establish a ≤1% false-discovery rate. G1 remains not passed.
+
+### G5 — fewer oracle queries did not produce lower measured local cost
+
+- Workflow run: [51886860811](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51886860811)
+- Artifact: `active-version-space-benchmark`, ID `17887938977`.
+- One seed, 100 depth-two tasks, two demonstrations/task, 40-item query pool, 16 independent signature probes, 100 held-out examples/task; all four policies scored 100/100 held-out exact tasks.
+- Active versus fixed-order: mean oracle queries 0.20 vs 0.26 (23.08% fewer), but mean end-to-end local wall time 0.394587 ms vs 0.377992 ms (+4.39% slower) and CPU time 0.394661 ms vs 0.378165 ms (+4.36% slower).
+- Behavior-uniform and MDL-behavior each used 0.20 mean queries but were slower still (0.435877 ms and 0.436877 ms wall time).
+- This is a single-seed descriptive artifact, not the counterbalanced multi-seed confirmatory estimate and has no uncertainty interval. It reinforces that oracle-query reduction alone is not total-cost reduction. G5 remains not passed.
+
+### G6 — strict-disjoint truncated-episode diagnostic
+
+- Workflow run: [51886860811](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51886860811)
+- Artifact: `stateful-truncation-disjoint`, ID `17889046970`.
+- 2,592 learner/task rows; 3 seeds; nominal state sizes 4 and 8; budgets 16/32/64; training prefix caps 2/4/6/8; 64 training episodes of length 8 and 100 held-out sequences of length 8 per task.
+- The artifact reports zero train/test sequence overlap for every run. It uses synthetic deterministic random Mealy machines, binary inputs, and clean held-out outputs; it does not test noisy labels or real-world event streams.
+- At state-size 4, EDSM exact-task rates (median across seed-level task medians) rose from 0.165–0.195 at prefix cap 2 to 1.00 at cap 6 with budgets 16/32/64. At state-size 8, the corresponding rates were 0.05–0.06 at cap 2 and 0.73 at cap 6/budget 64; at cap 8/budget 64 they reached 0.95.
+- The prefix-tree baseline scored zero exact-task rate across these truncated-episode conditions. This is a narrow and weak baseline comparison; it is not sufficient to quantify retained advantage under a matched clean-versus-stress protocol.
+- The benchmark has no predeclared clean-condition advantage denominator, no noise/missing-event stress sweep, and only three seeds. Zero overlap establishes split integrity, not robustness. G6 remains not passed.
+
+### Overall decision
+
+The latest verified evidence does not justify changing any gate status. **G3 remains the only passed gate, and only for its bounded known-DSL scope (1/7 overall).** Priority work remains: complete G1's full calibration, run a multi-seed counterbalanced G5 total-cost experiment, and define a matched clean/stress retention protocol for G6. Do not infer scientific success from CI completion or zero split overlap.
