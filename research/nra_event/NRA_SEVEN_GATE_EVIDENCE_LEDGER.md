@@ -1469,3 +1469,28 @@ Reason: the frozen gate floor is at least three independently specified domains 
 Scope is explicitly bounded: static hidden-confounder prediction, one-step temporal system identification, and two-server dispatch policy learning are synthetic tasks, and the common estimator is linear OLS. This pass does not establish transfer to real-world datasets, unknown primitive families, nonlinear dynamics, or unrelated model classes. Those are future external-validity extensions, not additional hidden conditions imposed on the frozen three-domain floor.
 
 G4 official status: **passed (bounded three-domain synthetic scope)**. G1, G2, G6, and G7 remain failed/open as previously recorded; G5 has a separate bounded version-space efficiency pass documented above. No threshold was lowered or changed.
+
+
+## 2026-12-27 G2 selector failure decomposition (PR #63; 30-seed artifact)
+
+The 30-seed cross-task-utility artifact was independently downloaded and inspected: workflow run 51461318503, artifact ID 17718795192, ZIP SHA-256 `d75ff30b71a327e4193e9d18138f9f6c7f57e474e542728aceefbc304a099b5a`. It contains 30 seed clusters × 204 held-out programs = 6,120 task-seed evaluations.
+
+The post-selection motif diagnostic found:
+- Candidate-pool program coverage: 100.00% (all 30 seeds; seed-cluster 95% CI 100.00–100.00%).
+- Candidate-pool unique held-out motif recall: 96.9363%; seed-cluster 95% CI 96.6422–97.2386%.
+- Selected-library program coverage: 27.6797%; seed-cluster 95% CI 27.2876–27.9902%.
+- Selected-library unique held-out motif recall: 14.5507%; seed-cluster 95% CI 14.3464–14.7059%.
+
+Interpretation: candidate generation already places nearly all held-out motifs in the pool, but the greedy training-utility selector retains very few of them. This localizes a major failure to selection/objective alignment rather than raw candidate availability. Motif presence is only structural coverage; it does not prove correct synthesis or reusable execution.
+
+The original accuracy result remains unchanged: conventional depth-three synthesis 97.8431% (seed-cluster 95% CI 97.5980–98.1046%); cross-task-utility library 74.0196% (95% CI 73.4150–74.5425%); paired difference -23.8235 percentage points (95% CI -24.4281 to -23.3007). G2 remains failed.
+
+PR #68 adds a training-only support-ranked selector experiment. It selects the eight phrases with the greatest distinct training-task support, deterministic tie-break, and evaluates on the same held-out program set. This is a new hypothesis, not evidence of improvement until its 30-seed artifact is inspected.
+
+## 2026-12-27 G1 paired diagnostic denominator correction
+
+PR #69 expands the strict-versus-permissive pooled-global baseline diagnostic to 30 seeds × 20 tasks × 7 families (600 true-switch tasks and 3,600 null tasks). The aggregator now reports verifier coverage, false acceptance among verifier-tested null proposals, and false acceptance over all requested null tasks, each with seed-cluster intervals. The latter prevents abstentions from disappearing from the denominator. This is diagnostic methodology only; G1 still requires the frozen >=99% exact-mechanism recovery and <=1% false-discovery floors. No pass is claimed before the aggregate artifact is inspected.
+
+## 2026-12-27 G7 reproduction-manifest schema v2
+
+PR #57 extends the validator to schema v2 with an immutable OCI image digest, exact argv command, working directory, Python implementation, explicit OMP/OpenBLAS/MKL/NumExpr thread counts, CPU model/architecture/kernel/logical CPU count, and a dependency-lock file whose path and SHA-256 must match the manifest artifact list. Schema v1 remains backward compatible. This strengthens reproducibility metadata and integrity checking; it does not constitute an independent reproduction. G7 remains open pending an external group rerun.
