@@ -148,8 +148,13 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
             required_threads = {"OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"}
             if not isinstance(thread_env, dict) or not required_threads.issubset(thread_env):
                 errors.append("execution.thread_environment must pin OMP, OpenBLAS, MKL, and NumExpr thread counts")
-            elif any(not _is_nonempty_string(thread_env.get(key)) for key in required_threads):
-                errors.append("execution.thread_environment values must be non-empty strings")
+            elif any(
+                not isinstance(thread_env.get(key), str)
+                or not thread_env[key].isdigit()
+                or int(thread_env[key]) < 1
+                for key in required_threads
+            ):
+                errors.append("execution.thread_environment values must be positive integer strings")
             hardware = execution.get("hardware")
             if not isinstance(hardware, dict):
                 errors.append("execution.hardware must be an object")
