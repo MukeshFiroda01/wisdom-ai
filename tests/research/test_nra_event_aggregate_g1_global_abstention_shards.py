@@ -159,3 +159,21 @@ def test_bootstrap_ratio_rejects_impossible_counts():
             replicates=1000,
             rng=np.random.default_rng(19),
         )
+
+
+
+def test_rejects_duplicate_json_keys_in_seed_shards(tmp_path):
+    shard = tmp_path / "duplicate.json"
+    shard.write_text(
+        '{"protocol": {"seeds": [1], "seeds": [2]}, "per_seed": []}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON object key"):
+        aggregate_shards([shard], [1, 2], bootstrap_replicates=1000)
+
+
+def test_rejects_non_object_shard_root(tmp_path):
+    shard = tmp_path / "not-an-object.json"
+    shard.write_text('[]', encoding="utf-8")
+    with pytest.raises(ValueError, match="shard root must be an object"):
+        aggregate_shards([shard], [1, 2], bootstrap_replicates=1000)
