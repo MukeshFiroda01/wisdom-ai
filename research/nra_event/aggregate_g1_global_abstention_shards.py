@@ -1,0 +1,205 @@
+"""Aggregate paired G1 global-abstention seed shards without losing seed clustering."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+
+FAMILIES = (
+    "true_switch",
+    "variance_only",
+    "variance_distinct_correlated",
+    "homoskedastic_correlated",
+    "heteroskedastic_independent",
+    "heteroskedastic_correlated",
+    "smooth_nonlinear",
+)
+
+
+def _bootstrap_ratio(
+    numerators: np.ndarray,
+    denominators: np.ndarray,
+    *,
+    replicates: int,
+    rng: np.random.Generator,
+) -> dict:
+    indices = rng.integers(0, len(numerators), size=(replicates, len(numerators)))
+    sampled_num = numerators[indices].sum(axis=1)
+    sampled_den = denominators[indices].sum(axis=1)
+    valid = sampled_den > 0
+    if valid.mean() < 0.95:
+        raise ValueError("fewer than 95% of seed-cluster bootstrap draws have a defined denominator")
+    rates = sampled_num[valid] / sampled_den[valid]
+    return {
+        "seed_cluster_bootstrap_95_ci": [float(x) for x in np.quantile(rates, [0.025, 0.975])],
+        "valid_replicates": int(valid.sum()),
+        "requested_replicates": replicates,
+    }
+
+
+def aggregate_shards(
+    shard_paths: Sequence[Path],
+    expected_seeds: Sequence[int],
+    *,
+    bootstrap_replicates: int = 20000,
+) -> dict:
+    if len(expected_seeds) < 2 or len(set(expected_seeds)) != len(expected_seeds):
+        raise ValueError("expected seeds must contain at least two unique values")
+    if bootstrap_replicates < 1000:
+        raise ValueError("at least 1000 bootstrap replicates are required")
+
+    by_seed = {}
+    for path in shard_paths:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        protocol = payload.get("protocol", {})
+        seeds = protocol.get("seeds", [])
+        if len(seeds) != 1:
+            raise ValueError(f"{path.name}: expected exactly one seed in shard")
+        seed = int(seeds[0])
+        if seed in by_seed:
+            raise ValueError(f"duplicate seed shard: {seed}")
+        rows = payload.get("per_seed", [])
+        if len(rows) != len(FAMILIES):
+            raise ValueError(f"{path.name}: expected {len(FAMILIES)} per-seed family rows")
+        mapped = {row["family"]: row for row in rows}
+        if set(mapped) != set(FAMILIES) or any(int(row["seed"]) != seed for row in rows):
+            raise ValueError(f"{path.name}: family/seed identity mismatch")
+        by_seed[seed] = {"protocol": protocol, "families": mapped}
+
+    missing = sorted(set(expected_seeds) - set(by_seed))
+    extra = sorted(set(by_seed) - set(expected_seeds))
+    if missing or extra:
+        raise ValueError(f"seed coverage mismatch; missing={missing}, extra={extra}")
+
+    first_protocol = by_seed[int(expected_seeds[0])]["protocol"]
+    tasks_per_family = int(first_protocol["tasks_per_family_per_seed"])
+    rng = np.random.default_rng(20271223)
+    family_results = []
+    for family in FAMILIES:
+        family_result = {"family": family, "is_null_control": family != "true_switch"}
+        for method in ("strict", "permissive_global"):
+            per_seed = []
+            for seed in expected_seeds:
+                row = by_seed[int(seed)]["families"][family]
+                counts = row["counts"][method]
+                per_seed.append({
+                    "seed": int(seed),
+                    "tasks_requested": tasks_per_family,
+                    **{key: int(counts[key]) for key in (
+                        "proposed", "abstained", "verifier_tested",
+                        "verifier_accepted", "exact_recovery"
+                    )},
+                    "abstention_reasons": row["abstention_reasons"][method],
+                })
+            total = {
+                key: sum(row[key] for row in per_seed)
+                for key in ("proposed", "abstained", "verifier_tested", "verifier_accepted", "exact_recovery")
+            }
+            result = {
+                **total,
+                "tasks_requested": tasks_per_family * len(expected_seeds),
+                "proposal_rate": total["proposed"] / (tasks_per_family * len(expected_seeds)),
+                "verifier_acceptance_rate_among_tested": (
+                    total["verifier_accepted"] / total["verifier_tested"]
+                    if total["verifier_tested"] else None
+                ),
+                "per_seed": per_seed,
+            }
+            result.update(_bootstrap_ratio(
+                np.asarray([row["verifier_accepted"] for row in per_seed], dtype=float),
+                np.asarray([row["verifier_tested"] for row in per_seed], dtype=float),
+                replicates=bootstrap_replicates, rng=rng,
+            ))
+            if family == "true_switch":
+                result["exact_recovery_rate_among_requested"] = (
+                    total["exact_recovery"] / result["tasks_requested"]
+                )
+                result["exact_recovery_seed_cluster_bootstrap_95_ci"] = _bootstrap_ratio(
+                    np.asarray([row["exact_recovery"] for row in per_seed], dtype=float),
+                    np.asarray([row["tasks_requested"] for row in per_seed], dtype=float),
+                    replicates=bootstrap_replicates, rng=rng,
+                )["seed_cluster_bootstrap_95_ci"]
+            family_result[method] = result
+        family_result["paired_permissive_minus_strict"] = {}
+        for key in ("proposed", "verifier_accepted", "exact_recovery"):
+            diffs = np.asarray([
+                by_seed[int(seed)]["families"][family]["counts"]["permissive_global"][key]
+                - by_seed[int(seed)]["families"][family]["counts"]["strict"][key]
+                for seed in expected_seeds
+            ], dtype=float)
+            draws = diffs[rng.integers(0, len(diffs), size=(bootstrap_replicates, len(diffs)))].mean(axis=1)
+            family_result["paired_permissive_minus_strict"][key] = {
+                "mean_per_seed_difference": float(diffs.mean()),
+                "seed_cluster_bootstrap_95_ci": [float(x) for x in np.quantile(draws, [0.025, 0.975])],
+            }
+        family_results.append(family_result)
+
+    null_families = [row for row in family_results if row["is_null_control"]]
+    combined = {}
+    for method in ("strict", "permissive_global"):
+        seed_num, seed_den = [], []
+        total_num = total_den = 0
+        for seed in expected_seeds:
+            num = den = 0
+            for family in null_families:
+                counts = by_seed[int(seed)]["families"][family["family"]]["counts"][method]
+                num += int(counts["verifier_accepted"])
+                den += int(counts["verifier_tested"])
+            seed_num.append(num)
+            seed_den.append(den)
+            total_num += num
+            total_den += den
+        combined[method] = {
+            "null_families": [row["family"] for row in null_families],
+            "tasks_requested": len(expected_seeds) * tasks_per_family * len(null_families),
+            "verifier_accepted": total_num,
+            "verifier_tested": total_den,
+            "false_acceptance_rate_among_tested": total_num / total_den if total_den else None,
+            "per_seed": [
+                {"seed": int(seed), "accepted": int(num), "tested": int(den),
+                 "rate": float(num / den) if den else None}
+                for seed, num, den in zip(expected_seeds, seed_num, seed_den)
+            ],
+        }
+        combined[method].update(_bootstrap_ratio(
+            np.asarray(seed_num, dtype=float), np.asarray(seed_den, dtype=float),
+            replicates=bootstrap_replicates, rng=rng,
+        ))
+
+    return {
+        "protocol": {
+            "seeds": [int(x) for x in expected_seeds],
+            "seed_count": len(expected_seeds),
+            "tasks_per_family_per_seed": tasks_per_family,
+            "families": list(FAMILIES),
+            "bootstrap_replicates": bootstrap_replicates,
+            "bootstrap_unit": "seed; tasks within seed remain clustered",
+            "only_changed_parameter": "allow_ambiguous_global_baseline: false vs true",
+        },
+        "family_results": family_results,
+        "combined_nulls": combined,
+        "interpretation": (
+            "Exploratory paired diagnostic only. A useful permissive fallback must increase true-switch recovery "
+            "without increasing false accepts on null families. This pilot does not replace the frozen G1 audit."
+        ),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input-dir", type=Path, required=True)
+    parser.add_argument("--seeds", type=int, nargs="+", required=True)
+    parser.add_argument("--bootstrap-replicates", type=int, default=20000)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    paths = sorted(args.input_dir.glob("g1-global-abstention-seed-*.json"))
+    result = aggregate_shards(paths, args.seeds, bootstrap_replicates=args.bootstrap_replicates)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
