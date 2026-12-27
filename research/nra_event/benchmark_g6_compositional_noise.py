@@ -353,6 +353,23 @@ def run(seeds=SEEDS) -> dict:
         })
         bit_matched_summaries[str(rate)] = result
 
+    # A robustness claim must survive both the information-richer direct
+    # comparator and the output-bit-budget-matched direct comparator.
+    gate_acceptance = {
+        "unmatched_direct_comparator_all_noise_levels": all(
+            row["threshold_pass"] for row in summaries.values()
+        ),
+        "bit_budget_matched_direct_comparator_all_noise_levels": all(
+            row["threshold_pass"] for row in bit_matched_summaries.values()
+        ),
+        "overall_threshold_pass": (
+            all(row["threshold_pass"] for row in summaries.values())
+            and all(row["threshold_pass"] for row in bit_matched_summaries.values())
+        ),
+        "required_noise_levels": [str(rate) for rate in NOISE_RATES],
+        "required_lower_95_retention_bound": 0.80,
+    }
+
     return {
         "protocol": {
             "seeds": list(seeds),
@@ -391,6 +408,7 @@ def run(seeds=SEEDS) -> dict:
         },
         "summaries": summaries,
         "bit_budget_matched_direct_final_only_summaries": bit_matched_summaries,
+        "gate_acceptance": gate_acceptance,
         "per_seed": per_seed,
         "scope_warning": "Synthetic binary Mealy-machine composition only; no real-world sequence domain or independent reproduction.",
     }
@@ -404,4 +422,8 @@ if __name__ == "__main__":
     payload = run(tuple(args.seeds))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    print(json.dumps(payload["summaries"], indent=2))
+    print(json.dumps({
+        "unmatched_direct_comparator": payload["summaries"],
+        "bit_budget_matched_direct_comparator": payload["bit_budget_matched_direct_final_only_summaries"],
+        "gate_acceptance": payload["gate_acceptance"],
+    }, indent=2))
