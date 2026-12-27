@@ -30,7 +30,10 @@ def _shard(path: Path, seed: int, multiplier: int = 1):
             "family": family,
             "seed": seed,
             "counts": {"strict": strict, "permissive_global": permissive},
-            "abstention_reasons": {"strict": {}, "permissive_global": {}},
+            "abstention_reasons": {
+                "strict": {"ambiguous": 1 * multiplier},
+                "permissive_global": {},
+            },
         })
     payload = {
         "protocol": {"seeds": [seed], "tasks_per_family_per_seed": 5},
@@ -91,3 +94,30 @@ def test_aggregator_family_schema_matches_actual_null_generator():
     assert FAMILIES == GENERATOR_FAMILIES
     assert "heavy_tail_contamination" in FAMILIES
     assert "high_dimensional_selection" in FAMILIES
+
+
+
+def test_rejects_protocol_drift_between_seed_shards(tmp_path):
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    _shard(first, 1)
+    _shard(second, 2)
+    payload = json.loads(second.read_text(encoding="utf-8"))
+    payload["protocol"]["tasks_per_family_per_seed"] = 6
+    second.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="protocol differs"):
+        aggregate_shards([first, second], [1, 2], bootstrap_replicates=1000)
+
+
+def test_rejects_impossible_counts_before_aggregation(tmp_path):
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    _shard(first, 1)
+    _shard(second, 2)
+    payload = json.loads(first.read_text(encoding="utf-8"))
+    payload["per_seed"][0]["counts"]["strict"]["verifier_accepted"] = 5
+    first.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="counts violate"):
+        aggregate_shards([first, second], [1, 2], bootstrap_replicates=1000)
