@@ -1,0 +1,47 @@
+name: NRA G4 equal-supervision FSM control
+on:
+  push:
+    branches: [research/nra-g4-equal-supervision-control]
+    paths:
+      - "research/nra_event/benchmark_g4_equal_supervision_control.py"
+      - "research/nra_event/benchmark_g4_matched_budget_fsm_domain.py"
+      - "tests/research/test_nra_event_g4_equal_supervision_control.py"
+      - ".github/workflows/nra-g4-equal-supervision-control.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g4_equal_supervision_control.py"
+      - "research/nra_event/benchmark_g4_matched_budget_fsm_domain.py"
+      - "tests/research/test_nra_event_g4_equal_supervision_control.py"
+      - ".github/workflows/nra-g4-equal-supervision-control.yml"
+concurrency:
+  group: nra-g4-equal-supervision-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g4_equal_supervision_control.py
+  multi_seed_audit:
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: python -m pip install numpy
+      - run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g4_equal_supervision_control --seeds 20280201 20280202 20280203 20280204 20280205 20280206 20280207 20280208 20280209 20280210 20280211 20280212 20280213 20280214 20280215 20280216 20280217 20280218 20280219 20280220 20280221 20280222 20280223 20280224 20280225 20280226 20280227 20280228 20280229 20280230 --output artifacts/g4-equal-supervision-control.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g4-equal-supervision-control
+          path: artifacts/g4-equal-supervision-control.json
+          if-no-files-found: warn
