@@ -2,10 +2,12 @@ from pathlib import Path
 import json
 
 import pytest
+import numpy as np
 
 from research.nra_event.aggregate_g1_global_abstention_shards import (
     FAMILIES,
     aggregate_shards,
+    _bootstrap_ratio,
 )
 
 
@@ -121,3 +123,39 @@ def test_rejects_impossible_counts_before_aggregation(tmp_path):
 
     with pytest.raises(ValueError, match="counts violate"):
         aggregate_shards([first, second], [1, 2], bootstrap_replicates=1000)
+
+
+
+def test_bootstrap_ratio_reports_undefined_interval_when_all_verifier_denominators_are_zero():
+    result = _bootstrap_ratio(
+        np.asarray([0, 0], dtype=float),
+        np.asarray([0, 0], dtype=float),
+        replicates=1000,
+        rng=np.random.default_rng(17),
+    )
+    assert result["seed_cluster_bootstrap_95_ci"] is None
+    assert result["valid_replicates"] == 0
+    assert result["interval_defined"] is False
+    assert result["valid_denominator_fraction"] == 0.0
+
+
+def test_bootstrap_ratio_reports_sparse_denominator_without_aborting_aggregation():
+    result = _bootstrap_ratio(
+        np.asarray([0, 0, 0, 1], dtype=float),
+        np.asarray([0, 0, 0, 1], dtype=float),
+        replicates=1000,
+        rng=np.random.default_rng(18),
+    )
+    assert result["interval_defined"] is False
+    assert result["seed_cluster_bootstrap_95_ci"] is None
+    assert result["valid_denominator_fraction"] < 0.95
+
+
+def test_bootstrap_ratio_rejects_impossible_counts():
+    with pytest.raises(ValueError, match="numerator <= denominator"):
+        _bootstrap_ratio(
+            np.asarray([2, 0], dtype=float),
+            np.asarray([1, 1], dtype=float),
+            replicates=1000,
+            rng=np.random.default_rng(19),
+        )
