@@ -1,0 +1,45 @@
+import numpy as np
+import pytest
+
+from research.nra_event.benchmark_contextual_alternative_nulls import _sample
+from research.nra_event.benchmark_g1_dimension_sweep import run
+
+
+def test_null_sampler_adds_requested_noise_predictors_without_changing_response_shape():
+    x, y = _sample(
+        np.random.default_rng(17), "high_dimensional_selection", 200, 0.04,
+        feature_count=48,
+    )
+    assert x.shape == (200, 48)
+    assert y.shape == (200,)
+    assert np.isfinite(x).all()
+    assert np.isfinite(y).all()
+
+
+def test_null_sampler_rejects_feature_count_below_core_dimension():
+    with pytest.raises(ValueError, match=">= 12"):
+        _sample(
+            np.random.default_rng(18), "high_dimensional_selection", 100, 0.04,
+            feature_count=11,
+        )
+
+
+def test_dimension_sweep_validates_dimensions_and_seed_count():
+    with pytest.raises(ValueError, match=">= 12"):
+        run(tuple(range(10)), feature_counts=(8,))
+    with pytest.raises(ValueError, match="ten unique"):
+        run((1, 2, 3), feature_counts=(12,))
+
+
+def test_dimension_sweep_reports_predeclared_null_task_counts():
+    result = run(
+        tuple(range(10, 20)),
+        feature_counts=(12, 24),
+        tasks_per_seed=1,
+        train_size=100,
+        validation_size=100,
+    )
+    assert result["protocol"]["total_null_tasks"] == 20
+    assert [row["feature_count"] for row in result["results"]] == [12, 24]
+    assert all(row["tasks_requested"] == 10 for row in result["results"])
+    assert all(row["false_accept_rate_all_null_tasks"]["estimate"] is not None for row in result["results"])
