@@ -378,7 +378,7 @@ def run(seeds=SEEDS) -> dict:
             "strict_disjoint_sequence_split": "equal train/test horizons; unique held-out sequences explicitly rejected if present in either relevant component training inputs or direct learner training inputs",
             "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
-            "comparison": "Primary direct EDSM receives two supervised output bits per event and therefore has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
+            "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",
             "retention": "mean paired stress advantage / mean paired clean advantage; seed-cluster percentile bootstrap",
             "acceptance": "positive clean advantage and lower 95% retention bound >=0.80 at every declared stress level",
