@@ -140,8 +140,9 @@ def aggregate_shards(
     null_families = [row for row in family_results if row["is_null_control"]]
     combined = {}
     for method in ("strict", "permissive_global"):
-        seed_num, seed_den = [], []
+        seed_num, seed_den, seed_all_den = [], [], []
         total_num = total_den = 0
+        per_seed_task_denominator = tasks_per_family * len(null_families)
         for seed in expected_seeds:
             num = den = 0
             for family in null_families:
@@ -150,24 +151,41 @@ def aggregate_shards(
                 den += int(counts["verifier_tested"])
             seed_num.append(num)
             seed_den.append(den)
+            seed_all_den.append(per_seed_task_denominator)
             total_num += num
             total_den += den
+        tasks_requested = len(expected_seeds) * per_seed_task_denominator
         combined[method] = {
             "null_families": [row["family"] for row in null_families],
-            "tasks_requested": len(expected_seeds) * tasks_per_family * len(null_families),
+            "tasks_requested": tasks_requested,
             "verifier_accepted": total_num,
             "verifier_tested": total_den,
+            "verifier_coverage_rate": total_den / tasks_requested if tasks_requested else None,
             "false_acceptance_rate_among_tested": total_num / total_den if total_den else None,
+            "false_acceptance_rate_among_all_null_tasks": total_num / tasks_requested if tasks_requested else None,
             "per_seed": [
-                {"seed": int(seed), "accepted": int(num), "tested": int(den),
-                 "rate": float(num / den) if den else None}
-                for seed, num, den in zip(expected_seeds, seed_num, seed_den)
+                {
+                    "seed": int(seed),
+                    "tasks_requested": int(all_den),
+                    "accepted": int(num),
+                    "tested": int(den),
+                    "verifier_coverage_rate": float(den / all_den) if all_den else None,
+                    "false_acceptance_rate_among_tested": float(num / den) if den else None,
+                    "false_acceptance_rate_among_all_null_tasks": float(num / all_den) if all_den else None,
+                }
+                for seed, num, den, all_den in zip(expected_seeds, seed_num, seed_den, seed_all_den)
             ],
         }
-        combined[method].update(_bootstrap_ratio(
+        tested_ci = _bootstrap_ratio(
             np.asarray(seed_num, dtype=float), np.asarray(seed_den, dtype=float),
             replicates=bootstrap_replicates, rng=rng,
-        ))
+        )
+        all_tasks_ci = _bootstrap_ratio(
+            np.asarray(seed_num, dtype=float), np.asarray(seed_all_den, dtype=float),
+            replicates=bootstrap_replicates, rng=rng,
+        )
+        combined[method]["false_acceptance_among_tested_seed_cluster_ci"] = tested_ci["seed_cluster_bootstrap_95_ci"]
+        combined[method]["false_acceptance_among_all_null_tasks_seed_cluster_ci"] = all_tasks_ci["seed_cluster_bootstrap_95_ci"]
 
     return {
         "protocol": {
