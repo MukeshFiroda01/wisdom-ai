@@ -177,3 +177,18 @@ def test_rejects_non_object_shard_root(tmp_path):
     shard.write_text('[]', encoding="utf-8")
     with pytest.raises(ValueError, match="shard root must be an object"):
         aggregate_shards([shard], [1, 2], bootstrap_replicates=1000)
+
+
+
+def test_rejects_exact_recovery_claims_on_null_families(tmp_path):
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    _shard(first, 1)
+    _shard(second, 2)
+    payload = json.loads(first.read_text(encoding="utf-8"))
+    null_row = next(row for row in payload["per_seed"] if row["family"] != "true_switch")
+    null_row["counts"]["strict"]["exact_recovery"] = 1
+    first.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="family bounds"):
+        aggregate_shards([first, second], [1, 2], bootstrap_replicates=1000)
