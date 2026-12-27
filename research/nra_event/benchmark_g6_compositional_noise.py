@@ -306,7 +306,10 @@ def run(seeds=SEEDS) -> dict:
             "direct_training_episode_count_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR,
             "component_supervised_output_bits_total": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
             "direct_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH * 2,
-            "direct_to_component_supervised_output_bit_ratio": 2.0,
+            "direct_to_component_supervised_output_bit_ratio": (
+                (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH * 2
+                / (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH)
+            ),
             "budget_interpretation": "Matched episode and input-event-symbol counts. The direct learner receives a paired two-bit intermediate/final output symbol per event, so its raw supervised output-bit budget is twice the component learners' aggregate. This is reported explicitly; the comparison is not claimed to be bit-budget matched.",
             "heldout_sequences_per_composed_task": HELDOUT_PER_PAIR,
             "training_sequence_length": TRAIN_LENGTH,
