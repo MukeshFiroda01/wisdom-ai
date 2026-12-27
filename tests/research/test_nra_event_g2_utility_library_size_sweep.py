@@ -1,3 +1,5 @@
+import pytest
+
 from research.nra_event.benchmark_g2_utility_library_size_sweep import run
 
 
