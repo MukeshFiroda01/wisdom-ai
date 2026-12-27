@@ -36,11 +36,14 @@ def _sample(
     *,
     correlation_x0_x5: float = 0.95,
     correlation_x1_x6: float = 0.90,
+    feature_count: int = 12,
 ):
     # Correlated predictors deliberately create support and context ambiguity.
     if not (0.0 <= correlation_x0_x5 <= 1.0 and 0.0 <= correlation_x1_x6 <= 1.0):
         raise ValueError("predictor correlations must be in [0, 1]")
-    x = rng.normal(size=(n, 12))
+    if type(feature_count) is not int or feature_count < 12:
+        raise ValueError("feature_count must be an integer >= 12")
+    x = rng.normal(size=(n, feature_count))
     x[:, 5] = correlation_x0_x5 * x[:, 0] + sqrt(1.0 - correlation_x0_x5**2) * x[:, 5]
     x[:, 6] = correlation_x1_x6 * x[:, 1] + sqrt(1.0 - correlation_x1_x6**2) * x[:, 6]
     base = 0.8 + 1.4 * x[:, 1] - 0.6 * x[:, 3]
