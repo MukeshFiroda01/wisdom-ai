@@ -1,0 +1,25 @@
+from research.nra_event.benchmark_g2_support_ranked_selector import (
+    _select_by_training_support,
+    run,
+)
+
+
+def test_support_selector_uses_only_training_candidate_support():
+    examples = [
+        [((0, 1), (1, 2)), ((1, 2), (2, 3))],
+        [((0, 1), (1, 2)), ((1, 2), (2, 3))],
+        [((0, 1), (1, 2)), ((1, 2), (2, 3))],
+    ]
+    result = _select_by_training_support(examples, max_depth=2, min_task_support=1, max_primitives=1)
+    assert result["selected_phrases"]
+    assert result["selected_phrases"][0] in result["candidate_phrases"]
+    assert result["selected_phrases"][0] == tuple(result["selected_phrases"][0])
+
+
+def test_support_ranked_benchmark_is_paired_and_keeps_heldout_out_of_selection():
+    result = run(seeds=(101, 102), heldout_limit=12)
+    assert result["protocol"]["heldout_never_used_for_selection"] is True
+    assert len(result["per_seed"]) == 2
+    assert all(row["baseline"]["heldout"] == 12 for row in result["per_seed"])
+    assert all(row["support_ranked"]["heldout"] == 12 for row in result["per_seed"])
+    assert result["summary"]["paired_delta_support_minus_baseline"] <= 1.0
