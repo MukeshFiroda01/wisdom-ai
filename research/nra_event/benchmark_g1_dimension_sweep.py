@@ -113,7 +113,7 @@ def run(
             "alpha": alpha,
             "training_only_candidate_selection": True,
             "independent_validation_verification": True,
-            "paired_design": "same seed/task identifiers across dimensions; samples are independently regenerated per dimension",
+            "paired_design": "common random numbers: the 12 core predictors and response-noise draws are identical across dimensions for each seed/task; only independent nuisance predictors are added",
             "bootstrap_unit": "seed cluster",
             "frozen_track1_threshold_changed": False,
             "total_null_tasks": len(seeds) * tasks_per_seed * len(feature_counts),
