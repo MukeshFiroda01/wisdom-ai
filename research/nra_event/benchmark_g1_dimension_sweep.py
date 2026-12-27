@@ -53,12 +53,15 @@ def run(
             selected_features: dict[str, int] = {}
             for task_index in range(tasks_per_seed):
                 task_seed = seed * 1_000_003 + task_index
-                rng = np.random.default_rng(task_seed)
+                # Separate deterministic streams keep train and validation
+                # common-random-number paired across feature-count conditions.
+                train_rng = np.random.default_rng(task_seed)
+                validation_rng = np.random.default_rng(task_seed + 0x5EED5EED)
                 xt, yt = _sample(
-                    rng, family, train_size, noise, feature_count=feature_count
+                    train_rng, family, train_size, noise, feature_count=feature_count
                 )
                 xv, yv = _sample(
-                    rng, family, validation_size, noise, feature_count=feature_count
+                    validation_rng, family, validation_size, noise, feature_count=feature_count
                 )
                 examples = [(row, (float(target),)) for row, target in zip(xt, yt)]
                 candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
