@@ -176,5 +176,5 @@ if __name__ == "__main__":
         args.train_size, args.validation_size, args.noise, args.alpha,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps(payload["protocol"], indent=2))
