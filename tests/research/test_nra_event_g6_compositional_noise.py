@@ -1,0 +1,20 @@
+from research.nra_event.benchmark_g6_compositional_noise import _flip_binary_trace, _flip_encoded_trace, run
+
+
+def test_noise_flip_helpers_preserve_input_and_output_alphabet():
+    import random
+    binary = ((0, 1, 0), (0, 1, 1))
+    encoded = ((0, 1, 0), (0, 1, 2))
+    assert _flip_binary_trace(binary, random.Random(1), 0.0) == binary
+    assert _flip_encoded_trace(encoded, random.Random(1), 0.0) == encoded
+    noisy = _flip_encoded_trace(encoded, random.Random(2), 1.0)
+    assert noisy[0] == encoded[0]
+    assert all(value in (0, 1, 2, 3) for value in noisy[1])
+
+
+def test_g6_composition_noise_protocol_reports_clean_advantage_and_retention():
+    result = run(seeds=(101, 102, 103, 104, 105, 106, 107, 108, 109, 110))
+    assert result["protocol"]["primary_metric"] == "exact composed-task rate"
+    assert set(result["summaries"]) == {"0.01", "0.05", "0.1"}
+    assert all(row["seed_count"] == 10 for row in result["summaries"].values())
+    assert all("threshold_pass" in row for row in result["summaries"].values())
