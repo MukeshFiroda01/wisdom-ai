@@ -1,0 +1,3 @@
+# G1 paired global-baseline diagnostic expansion
+
+The strict versus permissive pooled-global baseline comparison is expanded to 30 independent seeds and 20 tasks per null/true-switch family per seed (600 true-switch tasks and 3,600 null-control tasks total). Both methods receive paired samples and share the same regional fits, BIC margin, and independent verifier; only the ambiguous-global-baseline permission changes. This is a method diagnostic, not an official G1 pass. The aggregate must report coverage, abstention reasons, exact full-mechanism recovery, false acceptance among all null tasks and among verifier-tested proposals, and seed-cluster uncertainty.
