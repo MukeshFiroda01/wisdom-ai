@@ -1494,3 +1494,18 @@ PR #69 expands the strict-versus-permissive pooled-global baseline diagnostic to
 ## 2026-12-27 G7 reproduction-manifest schema v2
 
 PR #57 extends the validator to schema v2 with an immutable OCI image digest, exact argv command, working directory, Python implementation, explicit OMP/OpenBLAS/MKL/NumExpr thread counts, CPU model/architecture/kernel/logical CPU count, and a dependency-lock file whose path and SHA-256 must match the manifest artifact list. Schema v1 remains backward compatible. This strengthens reproducibility metadata and integrity checking; it does not constitute an independent reproduction. G7 remains open pending an external group rerun.
+
+
+## 2026-12-27 follow-up: G2 selector and G6 supervision accounting
+
+### G2 — three-way selector experiment (PR #68)
+
+The support-ranked selector benchmark now explicitly evaluates three methods on identical per-seed held-out demonstrations: conventional depth-three BFS, support-ranked macro reuse, and the existing cross-task-utility greedy macro selector. The first draft's regression test expected utility-greedy outputs that the benchmark did not yet emit; this mismatch was found by source inspection and corrected before accepting results. The paired summary now reports utility-greedy accuracy and support-minus-utility seed-cluster intervals. The full 30-seed artifact is still pending; no G2 pass is claimed.
+
+Relevant research context: synthesis quality depends on representative constraints/examples and search-space/selection design, not merely candidate availability. Pu et al. (ICML 2018) demonstrate that representative-example selection can affect synthesis time and stability (https://proceedings.mlr.press/v80/pu18b.html). This motivates selection diagnostics but does not validate support ranking as the correct solution. The held-out set remains a predeclared synthetic composition family over a supplied nine-operator DSL.
+
+### G6 — output-information budget qualification (PR #67)
+
+A deeper audit found that the G6 experiment matches episode count (128 per route) and input event-symbol count (1,536 per route), but does not match supervised output bits. Component learners receive 1,536 binary output labels in aggregate; the direct learner receives 1,536 paired two-bit output symbols, i.e. 3,072 output bits. The direct comparator therefore has twice the supervised output-bit budget. The benchmark now reports this ratio explicitly and the PR title/body no longer call the design equal-supervision in the information-theoretic sense.
+
+The comparison remains informative: the direct method receives a richer per-event target, but the result must be interpreted as matched episode/input-event budget, not matched label-bit budget. G6 still requires the complete frozen stress suite (distribution shift, noise, missingness/truncation, adversarial collisions, mechanism changes and out-of-family tasks) and independent seed-cluster intervals. The new noise slice alone cannot pass G6.
