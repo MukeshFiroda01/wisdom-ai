@@ -256,3 +256,16 @@ def test_schema_v1_remains_backward_compatible(tmp_path):
     manifest["artifacts"] = manifest["artifacts"][:1]
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     assert validate_manifest(manifest_path) == []
+
+def test_manifest_rejects_duplicate_json_keys(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(
+        '{"schema_version": 2, "schema_version": 1}',
+        encoding="utf-8",
+    )
+
+    errors = validate_manifest(manifest_path)
+
+    assert len(errors) == 1
+    assert "duplicate JSON object key" in errors[0]
+\n
