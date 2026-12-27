@@ -10,7 +10,7 @@ import numpy as np
 
 from research.nra_event.benchmark_g4_equal_supervision_control import _machine
 from research.nra_event.stateful_composition import compose_stateful_primitives
-from research.nra_event.stateful_primitives import discover_stateful_primitive
+from research.nra_event.stateful_noise_tolerant import discover_noise_tolerant_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 SEEDS = tuple(range(20261201, 20261231))
@@ -106,8 +106,8 @@ def _score_composed(model, heldout):
 
 def _safe_discover(traces):
     try:
-        return discover_stateful_primitive(traces)
-    except ValueError:
+        return discover_noise_tolerant_primitive(traces)
+    except (ValueError, ArithmeticError):
         return None
 
 
@@ -394,6 +394,7 @@ def run(seeds=SEEDS) -> dict:
             "heldout_sequence_length": HELDOUT_LENGTH,
             "strict_disjoint_sequence_split": "equal train/test horizons; unique held-out sequences explicitly rejected if present in either relevant component training inputs or direct learner training inputs",
             "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
+            "component_learner": "prefix-conditioned majority denoising followed by the unchanged deterministic RPNI-style state merger",
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",

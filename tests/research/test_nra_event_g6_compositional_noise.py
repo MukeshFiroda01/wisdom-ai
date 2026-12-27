@@ -43,3 +43,55 @@ def test_g6_composition_noise_protocol_reports_clean_advantage_and_retention():
     assert all(row["component_unique_train_sequences"] >= 16 for seed in result["per_seed"] for row in seed["split_audit"].values())
     assert all(row["direct_unique_train_sequences"] == 8 for seed in result["per_seed"] for row in seed["split_audit"].values())
     assert all(row["heldout_unique_sequences"] == 100 for seed in result["per_seed"] for row in seed["split_audit"].values())
+
+
+def test_prefix_majority_denoiser_resolves_repeated_context_label_conflicts():
+    from research.nra_event.stateful_noise_tolerant import (
+        prefix_majority_denoise,
+        discover_noise_tolerant_primitive,
+    )
+    from research.nra_event.stateful_primitives import discover_stateful_primitive
+
+    examples = [
+        ((0, 1, 0), (0, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+        ((0, 1, 0), (1, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+    ]
+    # The original learner rejects the contradictory first transition.
+    assert discover_stateful_primitive(examples) is None
+    cleaned = prefix_majority_denoise(examples)
+    assert len(cleaned) == len(examples)
+    assert all(len(events) == len(outputs) for events, outputs in cleaned)
+    model = discover_noise_tolerant_primitive(examples)
+    assert model is not None
+    assert model.apply((0, 1, 0)) == (0, 1, 0)
+
+
+def test_prefix_majority_denoiser_is_deterministic_and_does_not_mutate_inputs():
+    from research.nra_event.stateful_noise_tolerant import prefix_majority_denoise
+
+    examples = [([0, 1], [0, 1]), ([0, 1], [1, 1])]
+    before = [([*events], [*outputs]) for events, outputs in examples]
+    first = prefix_majority_denoise(examples)
+    second = prefix_majority_denoise(examples)
+    assert first == second
+    assert examples == before
+
+
+def test_prefix_majority_edsm_variant_is_separate_and_handles_repeated_context_conflicts():
+    from research.nra_event.stateful_noise_tolerant_edsm import (
+        discover_noise_tolerant_edsm,
+    )
+    from research.nra_event.stateful_edsm import discover_edsm_mealy
+
+    examples = [
+        ((0, 1, 0), (0, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+        ((0, 1, 0), (1, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+    ]
+    assert discover_edsm_mealy(examples) is None
+    model = discover_noise_tolerant_edsm(examples)
+    assert model is not None
+    assert model.apply((0, 1, 0)) == (0, 1, 0)
