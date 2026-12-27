@@ -199,6 +199,27 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
             if actual != expected:
                 errors.append(f"{prefix}.sha256 mismatch for {relative}")
 
+    if manifest.get("schema_version") == 2:
+        execution = manifest.get("execution")
+        lock = execution.get("dependency_lock") if isinstance(execution, dict) else None
+        if isinstance(lock, dict) and _is_nonempty_string(lock.get("path")) and isinstance(lock.get("sha256"), str) and _SHA256.fullmatch(lock["sha256"]):
+            root = path.parent.resolve()
+            lock_target = (root / lock["path"]).resolve()
+            if lock_target != root and root not in lock_target.parents:
+                errors.append("execution.dependency_lock.path escapes the manifest directory")
+            elif not lock_target.is_file():
+                errors.append("execution.dependency_lock.path does not exist")
+            elif _sha256(lock_target) != lock["sha256"]:
+                errors.append("execution.dependency_lock.sha256 mismatch")
+            listed = any(
+                isinstance(item, dict)
+                and item.get("path") == lock.get("path")
+                and item.get("sha256") == lock.get("sha256")
+                for item in (artifacts if isinstance(artifacts, list) else [])
+            )
+            if not listed:
+                errors.append("execution.dependency_lock must also be listed in artifacts with the same checksum")
+
     return errors
 
 
