@@ -50,6 +50,8 @@ def test_aggregates_complete_seed_shards_and_preserves_paired_counts(tmp_path):
     assert true["permissive_global"]["exact_recovery"] == 10
     assert true["paired_permissive_minus_strict"]["exact_recovery"]["mean_per_seed_difference"] == 1
     assert result["combined_nulls"]["strict"]["false_acceptance_rate_among_tested"] == 0
+    assert result["combined_nulls"]["strict"]["false_acceptance_rate_among_all_null_tasks"] == 0
+    assert result["combined_nulls"]["strict"]["verifier_coverage_rate"] == pytest.approx(0.8)
 
 
 def test_rejects_missing_or_duplicate_seed_shards(tmp_path):
@@ -59,3 +61,25 @@ def test_rejects_missing_or_duplicate_seed_shards(tmp_path):
     _shard(tmp_path / "b.json", 1)
     with pytest.raises(ValueError, match="duplicate seed"):
         aggregate_shards([tmp_path / "a.json", tmp_path / "b.json"], [1, 2], bootstrap_replicates=1000)
+
+
+
+def test_reports_false_acceptance_both_among_tested_and_all_null_tasks(tmp_path):
+    first = tmp_path / "g1-global-abstention-seed-1.json"
+    second = tmp_path / "g1-global-abstention-seed-2.json"
+    _shard(first, 1)
+    _shard(second, 2)
+    payload = json.loads(first.read_text(encoding="utf-8"))
+    null_row = next(row for row in payload["per_seed"] if row["family"] != "true_switch")
+    null_row["counts"]["strict"]["verifier_accepted"] = 1
+    first.write_text(json.dumps(payload), encoding="utf-8")
+
+    result = aggregate_shards([first, second], [1, 2], bootstrap_replicates=1000)
+    strict = result["combined_nulls"]["strict"]
+    assert strict["tasks_requested"] == 60
+    assert strict["verifier_tested"] == 48
+    assert strict["verifier_accepted"] == 1
+    assert strict["false_acceptance_rate_among_tested"] == pytest.approx(1 / 48)
+    assert strict["false_acceptance_rate_among_all_null_tasks"] == pytest.approx(1 / 60)
+    assert strict["false_acceptance_among_all_null_tasks_seed_cluster_ci"]
+    assert strict["per_seed"][0]["false_acceptance_rate_among_all_null_tasks"] == pytest.approx(1 / 30)
