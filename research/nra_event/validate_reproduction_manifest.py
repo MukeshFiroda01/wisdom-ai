@@ -15,6 +15,19 @@ _ENVIRONMENT_FIELDS = ("python", "os", "cpu", "numpy", "scipy", "blas")
 _PLACEHOLDER_LICENSES = {"", "unknown", "unspecified", "tbd", "to be determined", "n/a", "na", "none"}
 
 
+class _DuplicateJSONKeyError(ValueError):
+    """Raised when a JSON object repeats a key."""
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJSONKeyError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _is_nonempty_string(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
@@ -31,8 +44,11 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
     """Return all reproducibility-manifest validation errors."""
     path = Path(manifest_path)
     try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        manifest = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_unique_json_object,
+        )
+    except (OSError, json.JSONDecodeError, _DuplicateJSONKeyError) as exc:
         return [f"cannot read valid JSON manifest: {exc}"]
     if not isinstance(manifest, dict):
         return ["manifest root must be an object"]
