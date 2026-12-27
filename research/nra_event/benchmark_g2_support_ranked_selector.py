@@ -152,6 +152,7 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, heldout_limit=None) -> dict:
             "bootstrap_unit": "independent seed",
             "bootstrap_replicates": BOOTSTRAP_REPLICATES,
             "heldout_never_used_for_selection": True,
+            "timing_note": "Single-pass per-task wall timings are descriptive only; no timing repetitions or cost-gate inference are claimed."
         },
         "summary": {
             "baseline_mean_exact_rate": float(np.mean(baseline_rates)),
