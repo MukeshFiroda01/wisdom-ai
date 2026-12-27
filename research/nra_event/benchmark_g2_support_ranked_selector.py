@@ -145,6 +145,21 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, heldout_limit=None) -> dict:
             "heldout_motif_coverage": coverage,
             "utility_greedy_motif_coverage": utility_coverage,
         })
+    baseline_rates = [row["baseline"]["exact_rate"] for row in rows]
+    reuse_rates = [row["support_ranked"]["exact_rate"] for row in rows]
+    utility_rates = [row["utility_greedy"]["exact_rate"] for row in rows]
+    deltas = [reuse - baseline for reuse, baseline in zip(reuse_rates, baseline_rates)]
+    support_minus_utility = [support - utility for support, utility in zip(reuse_rates, utility_rates)]
+    savings = [
+        row["end_to_end_wall_saving_fraction"]
+        for row in rows
+        if row["end_to_end_wall_saving_fraction"] is not None
+    ]
+    utility_savings = [
+        row["utility_greedy_end_to_end_wall_saving_fraction"]
+        for row in rows
+        if row["utility_greedy_end_to_end_wall_saving_fraction"] is not None
+    ]
     return {
         "protocol": {
             "seeds": list(seeds),
