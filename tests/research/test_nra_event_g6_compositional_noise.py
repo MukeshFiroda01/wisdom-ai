@@ -15,6 +15,12 @@ def test_noise_flip_helpers_preserve_input_and_output_alphabet():
 def test_g6_composition_noise_protocol_reports_clean_advantage_and_retention():
     result = run(seeds=(101, 102, 103, 104, 105, 106, 107, 108, 109, 110))
     assert result["protocol"]["primary_metric"] == "exact composed-task rate"
+    assert result["protocol"]["component_training_episode_count_total"] == 128
+    assert result["protocol"]["direct_training_episode_count_total"] == 128
+    assert result["protocol"]["component_supervised_output_bits_total"] == 1536
+    assert result["protocol"]["direct_supervised_output_bits_total"] == 3072
+    assert result["protocol"]["direct_to_component_supervised_output_bit_ratio"] == 2.0
+    assert "not claimed to be bit-budget matched" in result["protocol"]["budget_interpretation"]
     assert set(result["summaries"]) == {"0.01", "0.05", "0.1"}
     assert all(row["seed_count"] == 10 for row in result["summaries"].values())
     assert all("threshold_pass" in row for row in result["summaries"].values())
