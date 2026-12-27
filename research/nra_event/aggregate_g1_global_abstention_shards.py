@@ -51,22 +51,62 @@ def aggregate_shards(
     if bootstrap_replicates < 1000:
         raise ValueError("at least 1000 bootstrap replicates are required")
 
+    if any(type(seed) is not int for seed in expected_seeds):
+        raise ValueError("expected seeds must be integers")
     by_seed = {}
+    reference_protocol = None
     for path in shard_paths:
         payload = json.loads(path.read_text(encoding="utf-8"))
         protocol = payload.get("protocol", {})
         seeds = protocol.get("seeds", [])
-        if len(seeds) != 1:
-            raise ValueError(f"{path.name}: expected exactly one seed in shard")
-        seed = int(seeds[0])
+        if (
+            not isinstance(seeds, list) or len(seeds) != 1
+            or type(seeds[0]) is not int
+        ):
+            raise ValueError(f"{path.name}: expected exactly one integer seed in shard")
+        seed = seeds[0]
         if seed in by_seed:
             raise ValueError(f"duplicate seed shard: {seed}")
+        tasks = protocol.get("tasks_per_family_per_seed")
+        if type(tasks) is not int or tasks < 1:
+            raise ValueError(f"{path.name}: tasks_per_family_per_seed must be a positive integer")
+        comparable_protocol = {key: value for key, value in protocol.items() if key != "seeds"}
+        if reference_protocol is None:
+            reference_protocol = comparable_protocol
+        elif comparable_protocol != reference_protocol:
+            raise ValueError(f"{path.name}: shard protocol differs from other seeds")
         rows = payload.get("per_seed", [])
-        if len(rows) != len(FAMILIES):
+        if not isinstance(rows, list) or len(rows) != len(FAMILIES):
             raise ValueError(f"{path.name}: expected {len(FAMILIES)} per-seed family rows")
-        mapped = {row["family"]: row for row in rows}
-        if set(mapped) != set(FAMILIES) or any(int(row["seed"]) != seed for row in rows):
+        if any(not isinstance(row, dict) for row in rows):
+            raise ValueError(f"{path.name}: each per-seed family row must be an object")
+        mapped = {row.get("family"): row for row in rows}
+        if set(mapped) != set(FAMILIES) or any(type(row.get("seed")) is not int or row["seed"] != seed for row in rows):
             raise ValueError(f"{path.name}: family/seed identity mismatch")
+        for family, row in mapped.items():
+            counts_by_method = row.get("counts")
+            reasons_by_method = row.get("abstention_reasons")
+            if not isinstance(counts_by_method, dict) or not isinstance(reasons_by_method, dict):
+                raise ValueError(f"{path.name}: {family} is missing counts or abstention reasons")
+            for method in ("strict", "permissive_global"):
+                counts = counts_by_method.get(method)
+                if not isinstance(counts, dict):
+                    raise ValueError(f"{path.name}: {family}/{method} counts must be an object")
+                required_counts = ("proposed", "abstained", "verifier_tested", "verifier_accepted", "exact_recovery")
+                if any(type(counts.get(key)) is not int or counts[key] < 0 for key in required_counts):
+                    raise ValueError(f"{path.name}: {family}/{method} counts must be non-negative integers")
+                if (
+                    counts["proposed"] + counts["abstained"] != tasks
+                    or counts["verifier_tested"] > counts["proposed"]
+                    or counts["verifier_accepted"] > counts["verifier_tested"]
+                    or counts["exact_recovery"] > counts["proposed"]
+                ):
+                    raise ValueError(f"{path.name}: {family}/{method} counts violate task/proposal/verifier bounds")
+                reasons = reasons_by_method.get(method)
+                if not isinstance(reasons, dict) or any(type(value) is not int or value < 0 for value in reasons.values()):
+                    raise ValueError(f"{path.name}: {family}/{method} abstention reasons must be non-negative integer counts")
+                if sum(reasons.values()) != counts["abstained"]:
+                    raise ValueError(f"{path.name}: {family}/{method} abstention reasons do not sum to abstained")
         by_seed[seed] = {"protocol": protocol, "families": mapped}
 
     missing = sorted(set(expected_seeds) - set(by_seed))
