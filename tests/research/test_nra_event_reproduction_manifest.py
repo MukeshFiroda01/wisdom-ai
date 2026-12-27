@@ -233,30 +233,6 @@ def test_schema_v1_remains_backward_compatible(tmp_path):
     assert validate_manifest(manifest_path) == []
 
 
-
-def test_schema_v2_rejects_unpinned_threads_and_dependency_lock_tampering(tmp_path):
-    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
-    del manifest["execution"]["thread_environment"]["OPENBLAS_NUM_THREADS"]
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    errors = validate_manifest(manifest_path)
-    assert any("thread_environment" in error for error in errors)
-
-    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
-    lock = tmp_path / "requirements.lock"
-    lock.write_text("numpy==2.4.7\n", encoding="utf-8")
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    errors = validate_manifest(manifest_path)
-    assert any("dependency_lock.sha256 mismatch" in error for error in errors)
-
-
-def test_schema_v1_remains_backward_compatible(tmp_path):
-    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
-    manifest["schema_version"] = 1
-    manifest.pop("execution")
-    manifest["artifacts"] = manifest["artifacts"][:1]
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    assert validate_manifest(manifest_path) == []
-
 def test_manifest_rejects_duplicate_json_keys(tmp_path):
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(
