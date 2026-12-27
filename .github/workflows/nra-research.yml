@@ -31,6 +31,7 @@ jobs:
         run: >-
           python -m pytest -q
           tests/research/test_nra_event.py
+          tests/research/test_nra_event_reproduction_manifest.py
           tests/research/test_nra_event_composition.py
           tests/research/test_nra_event_kb_adapter.py
           tests/research/test_nra_event_kb_overlay.py
