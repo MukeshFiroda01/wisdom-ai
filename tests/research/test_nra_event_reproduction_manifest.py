@@ -244,3 +244,105 @@ def test_manifest_rejects_duplicate_json_keys(tmp_path):
 
     assert len(errors) == 1
     assert "duplicate JSON object key" in errors[0]
+
+
+def test_schema_v2_external_dataset_file_is_checksum_verified_and_listed(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    dataset = tmp_path / "dataset.csv"
+    dataset.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    digest = hashlib.sha256(dataset.read_bytes()).hexdigest()
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/dataset.csv",
+        "version": "2026-01",
+        "license": "CC BY 4.0",
+        "path": "dataset.csv",
+        "sha256": digest,
+    }
+    manifest["artifacts"].append({"path": "dataset.csv", "sha256": digest})
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert validate_manifest(manifest_path) == []
+
+
+def test_schema_v2_external_dataset_rejects_missing_file_checksum_and_unlisted_data(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    dataset = tmp_path / "dataset.csv"
+    dataset.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    digest = hashlib.sha256(dataset.read_bytes()).hexdigest()
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/dataset.csv",
+        "version": "2026-01",
+        "license": "CC BY 4.0",
+        "path": "dataset.csv",
+        "sha256": "0" * 64,
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("dataset.sha256 mismatch" in error for error in errors)
+    assert any("external dataset must also be listed" in error for error in errors)
+
+    manifest["dataset"]["sha256"] = digest
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("external dataset must also be listed" in error for error in errors)
+
+
+def test_schema_v2_external_dataset_rejects_path_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-dataset.csv"
+    outside.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/dataset.csv",
+        "version": "2026-01",
+        "license": "CC BY 4.0",
+        "path": "../outside-dataset.csv",
+        "sha256": digest,
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("dataset.path escapes" in error for error in errors)
+
+
+def test_schema_v2_external_dataset_rejects_absolute_manifest_path(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    dataset = tmp_path / "dataset.csv"
+    dataset.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    digest = hashlib.sha256(dataset.read_bytes()).hexdigest()
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/dataset.csv",
+        "version": "2026-01",
+        "license": "CC BY 4.0",
+        "path": str(dataset),
+        "sha256": digest,
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("must be manifest-relative" in error for error in errors)
+
+
+def test_schema_v2_external_dataset_rejects_symlink_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-dataset-link.csv"
+    outside.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    link = tmp_path / "linked-dataset.csv"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/dataset.csv",
+        "version": "2026-01",
+        "license": "CC BY 4.0",
+        "path": link.name,
+        "sha256": digest,
+    }
+    manifest["artifacts"].append({"path": link.name, "sha256": digest})
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("dataset.path escapes" in error for error in errors)

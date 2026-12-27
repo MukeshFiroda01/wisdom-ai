@@ -6,7 +6,7 @@ This is an execution checklist for an independent research group. It is not evid
 
 ## Before the independent run
 
-1. Freeze the exact 40-character source commit, generator commit, dataset version, license/rights statement and dataset SHA-256.
+1. Freeze the exact 40-character source commit, generator commit, dataset version, license/rights statement and dataset SHA-256. For an external dataset, include the exact downloaded dataset file at a manifest-relative path and list the same path/checksum in the artifact inventory; schema-v2 validation verifies the bytes and rejects path traversal.
 2. Freeze the full protocol: task sampling, train/validation/test splits, seeds, baselines, metrics, thresholds, exclusions, failure handling and bootstrap unit.
 3. Publish the exact command as an argv array, not an undocumented shell history.
 4. Publish an immutable OCI image digest and dependency lockfile SHA-256. Record Python implementation/version, NumPy/SciPy/BLAS versions, BLAS thread variables, CPU model/count/architecture, OS and kernel.
@@ -16,7 +16,7 @@ This is an execution checklist for an independent research group. It is not evid
 
 The external group should:
 - obtain the source and data independently from the frozen identifiers;
-- verify source, generator, dataset and dependency-lock checksums before running;
+- verify source, generator, dataset and dependency-lock checksums before running; the dataset checksum must match the actual downloaded file, not only a recorded 64-character string;
 - use a fresh environment and a separate execution account/organization;
 - execute the frozen command without editing the algorithm, data, thresholds or acceptance criteria;
 - preserve stdout, stderr, exit code, wall/CPU time, peak RSS, environment metadata and raw outputs;
