@@ -229,3 +229,69 @@ jobs:
         run: python -m research.nra_event.benchmark_affine_transform_discovery --tasks 100 --modulus 31
       - name: Compare exhaustive, adaptive, and generator-table identity discovery
         run: python -m research.nra_event.benchmark_transformation_identity_discovery --tasks 30 --states 17 --max-length 5
+
+  g1-global-abstention-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy scipy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g1_global_abstention_diagnostic.py tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py
+
+  g1-global-abstention-shards:
+    needs: g1-global-abstention-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        seed: [20271201, 20271202, 20271203, 20271204, 20271205, 20271206, 20271207, 20271208, 20271209, 20271210, 20271211, 20271212, 20271213, 20271214, 20271215, 20271216, 20271217, 20271218, 20271219, 20271220, 20271221, 20271222, 20271223, 20271224, 20271225, 20271226, 20271227, 20271228, 20271229, 20271230]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy scipy
+      - name: Run paired strict versus permissive diagnostic for one seed
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g1_global_abstention_diagnostic \
+            --seeds ${{ matrix.seed }} --tasks-per-family 20 \
+            --output artifacts/g1-global-abstention-seed-${{ matrix.seed }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-global-abstention-seed-${{ matrix.seed }}
+          path: artifacts/g1-global-abstention-seed-${{ matrix.seed }}.json
+          if-no-files-found: error
+
+  g1-global-abstention-aggregate:
+    needs: g1-global-abstention-shards
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nra-g1-global-abstention-seed-*
+          path: artifacts/shards
+          merge-multiple: true
+      - name: Validate all thirty shards and aggregate paired seed-level results
+        run: |
+          python -m research.nra_event.aggregate_g1_global_abstention_shards \
+            --input-dir artifacts/shards \
+            --seeds 20271201 20271202 20271203 20271204 20271205 20271206 20271207 20271208 20271209 20271210 20271211 20271212 20271213 20271214 20271215 20271216 20271217 20271218 20271219 20271220 20271221 20271222 20271223 20271224 20271225 20271226 20271227 20271228 20271229 20271230 \
+            --output artifacts/g1-global-abstention-aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-global-abstention-aggregate
+          path: artifacts/g1-global-abstention-aggregate.json
+          if-no-files-found: error
