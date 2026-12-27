@@ -30,3 +30,27 @@ def test_pair_lookahead_rejects_invalid_shortlist():
 def test_pair_lookahead_requires_ten_unique_seeds():
     with pytest.raises(ValueError, match="ten unique"):
         run((1, 2, 3), shortlist_size=CANDIDATE_SHORTLIST_SIZE)
+
+
+def test_pair_lookahead_accounts_for_full_discovery_and_search_cost():
+    train_pairs, _ = _task_grid()
+    training = []
+    for index, (mi, ti) in enumerate(train_pairs):
+        examples, _ = _examples(MOTIFS[mi] + (TAILS[ti],), 20261241 + index, train_count=6)
+        training.append(examples)
+    result = _pair_lookahead(training, shortlist_size=4)
+    for key in (
+        "discovery_wall_ms",
+        "discovery_cpu_ms",
+        "search_wall_ms",
+        "search_cpu_ms",
+        "total_selection_wall_ms",
+        "total_selection_cpu_ms",
+    ):
+        assert result[key] >= 0.0
+    assert result["total_selection_wall_ms"] == pytest.approx(
+        result["discovery_wall_ms"] + result["search_wall_ms"]
+    )
+    assert result["total_selection_cpu_ms"] == pytest.approx(
+        result["discovery_cpu_ms"] + result["search_cpu_ms"]
+    )
