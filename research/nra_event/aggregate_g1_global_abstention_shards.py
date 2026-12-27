@@ -10,12 +10,12 @@ import numpy as np
 
 FAMILIES = (
     "true_switch",
-    "variance_only",
-    "variance_distinct_correlated",
     "homoskedastic_correlated",
     "heteroskedastic_independent",
     "heteroskedastic_correlated",
     "smooth_nonlinear",
+    "heavy_tail_contamination",
+    "high_dimensional_selection",
 )
 
 
