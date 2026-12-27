@@ -165,7 +165,7 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                     isinstance(item, dict)
                     and item.get("path") == dataset_path
                     and item.get("sha256") == dataset_sha
-                    for item in (artifacts if isinstance(artifacts, list) else [])
+                    for item in (manifest.get("artifacts") if isinstance(manifest.get("artifacts"), list) else [])
                 )
                 if not listed_dataset:
                     errors.append("external dataset must also be listed in artifacts with the same checksum")
