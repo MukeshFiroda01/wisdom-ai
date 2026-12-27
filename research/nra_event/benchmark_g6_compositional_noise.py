@@ -24,6 +24,7 @@ COMPONENT_EPISODES = 16
 TRAIN_LENGTH = 8
 HELDOUT_PER_PAIR = 100
 HELDOUT_LENGTH = 8
+DIRECT_EPISODES_PER_PAIR = (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES) // (COMPONENTS_PER_SIDE ** 2)
 BOOTSTRAP_REPLICATES = 20_000
 
 
@@ -231,7 +232,7 @@ def run(seeds=SEEDS) -> dict:
             "independent_seed_count": len(seeds),
             "composed_tasks_per_seed": COMPONENTS_PER_SIDE**2,
             "component_episodes_per_machine": COMPONENT_EPISODES,
-            "direct_episodes_per_composed_task": direct_per_pair if False else 8,
+            "direct_episodes_per_composed_task": DIRECT_EPISODES_PER_PAIR,
             "training_event_symbols_per_route": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
             "heldout_sequences_per_composed_task": HELDOUT_PER_PAIR,
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
