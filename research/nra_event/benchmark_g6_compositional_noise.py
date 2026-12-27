@@ -420,7 +420,12 @@ def run(
             "heldout_sequence_length": HELDOUT_LENGTH,
             "strict_disjoint_sequence_split": "equal train/test horizons; unique held-out sequences explicitly rejected if present in either relevant component training inputs or direct learner training inputs",
             "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
-            "component_learner": "prefix-conditioned majority denoising followed by the independent EDSM-inspired Mealy state merger",
+            "component_learner": (
+                "prefix-conditioned majority denoising followed by the independent EDSM-inspired Mealy state merger"
+                if suffix_context_length is None
+                else f"bounded suffix-context majority denoising (context_length={suffix_context_length}) followed by the independent EDSM-inspired Mealy state merger"
+            ),
+            "suffix_context_length": suffix_context_length,
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",
