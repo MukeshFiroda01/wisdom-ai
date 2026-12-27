@@ -146,8 +146,9 @@ def aggregate_shards(
                     or counts["verifier_tested"] > counts["proposed"]
                     or counts["verifier_accepted"] > counts["verifier_tested"]
                     or counts["exact_recovery"] > counts["proposed"]
+                    or (family != "true_switch" and counts["exact_recovery"] != 0)
                 ):
-                    raise ValueError(f"{path.name}: {family}/{method} counts violate task/proposal/verifier bounds")
+                    raise ValueError(f"{path.name}: {family}/{method} counts violate task/proposal/verifier/family bounds")
                 reasons = reasons_by_method.get(method)
                 if not isinstance(reasons, dict) or any(type(value) is not int or value < 0 for value in reasons.values()):
                     raise ValueError(f"{path.name}: {family}/{method} abstention reasons must be non-negative integer counts")
