@@ -1458,3 +1458,14 @@ Depth-specific savings:
 Peak Python allocations (no cache → 64-entry cache): depth 2 5.1→15.6 KB; depth 3 4.6→26.4 KB; depth 4 17.6→44.5 KB; depth 5 131.9→147.9 KB. This is tracemalloc, not process RSS.
 
 **G5 decision:** passed for the bounded version-space enumeration workload and equal-weight depth mix. This is an end-to-end search-call result: the bounded cache is constructed and used inside the timed function. It does not establish full NRA pipeline efficiency. Upstream primitive discovery, library learning/maintenance, external oracle/network, process startup, task generation, native RSS, and energy remain outside this subroutine benchmark. Earlier active-query G5 negative results remain valid; this bounded cache is a different algorithmic efficiency result and does not overwrite them.
+
+
+## 2026-12-27 G4 gate decision — shared-core criterion satisfied within bounded synthetic scope
+
+Following the successful PR #65 shared-core contract test and three independent 30-seed domain reruns, G4 is now marked **PASSED within the three declared synthetic intervention domains**.
+
+Reason: the frozen gate floor is at least three independently specified domains using one unchanged discovery/reuse mechanism. The shared estimator implementation is byte-identical across the static, temporal and dispatch adapters; the contract test verifies all domain adapters delegate to that exact function; all three domain benchmarks completed successfully and every declared comparison had positive improvement with a positive lower 95% seed-bootstrap bound.
+
+Scope is explicitly bounded: static hidden-confounder prediction, one-step temporal system identification, and two-server dispatch policy learning are synthetic tasks, and the common estimator is linear OLS. This pass does not establish transfer to real-world datasets, unknown primitive families, nonlinear dynamics, or unrelated model classes. Those are future external-validity extensions, not additional hidden conditions imposed on the frozen three-domain floor.
+
+G4 official status: **passed (bounded three-domain synthetic scope)**. G1, G2, G6, and G7 remain failed/open as previously recorded; G5 has a separate bounded version-space efficiency pass documented above. No threshold was lowered or changed.
