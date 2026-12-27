@@ -1,0 +1,45 @@
+name: NRA G5 bounded prefix-cache confirmatory audit
+on:
+  push:
+    branches: [research/nra-g5-bounded-prefix-confirmatory-20261227]
+    paths:
+      - "research/nra_event/benchmark_g5_bounded_prefix_confirmatory.py"
+      - "research/nra_event/active_version_space.py"
+      - "tests/research/test_nra_event_g5_bounded_prefix_confirmatory.py"
+      - ".github/workflows/nra-g5-bounded-prefix-confirmatory.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g5_bounded_prefix_confirmatory.py"
+      - "research/nra_event/active_version_space.py"
+      - "tests/research/test_nra_event_g5_bounded_prefix_confirmatory.py"
+      - ".github/workflows/nra-g5-bounded-prefix-confirmatory.yml"
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g5_bounded_prefix_confirmatory.py
+  confirmatory:
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g5_bounded_prefix_confirmatory --output artifacts/g5-bounded-prefix-confirmatory.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g5-bounded-prefix-confirmatory
+          path: artifacts/g5-bounded-prefix-confirmatory.json
+          if-no-files-found: error
