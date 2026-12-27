@@ -43,26 +43,30 @@ def _sample(
         raise ValueError("predictor correlations must be in [0, 1]")
     if type(feature_count) is not int or feature_count < 12:
         raise ValueError("feature_count must be an integer >= 12")
-    x = rng.normal(size=(n, feature_count))
-    x[:, 5] = correlation_x0_x5 * x[:, 0] + sqrt(1.0 - correlation_x0_x5**2) * x[:, 5]
-    x[:, 6] = correlation_x1_x6 * x[:, 1] + sqrt(1.0 - correlation_x1_x6**2) * x[:, 6]
-    base = 0.8 + 1.4 * x[:, 1] - 0.6 * x[:, 3]
+    # Draw the 12 core predictors and response noise before adding nuisance
+    # dimensions. Reusing the same task seed across p therefore gives common
+    # random numbers for all core features and labels, making dimension deltas
+    # genuinely paired rather than merely sharing seed identifiers.
+    x_core = rng.normal(size=(n, 12))
+    x_core[:, 5] = correlation_x0_x5 * x_core[:, 0] + sqrt(1.0 - correlation_x0_x5**2) * x_core[:, 5]
+    x_core[:, 6] = correlation_x1_x6 * x_core[:, 1] + sqrt(1.0 - correlation_x1_x6**2) * x_core[:, 6]
+    base = 0.8 + 1.4 * x_core[:, 1] - 0.6 * x_core[:, 3]
     if family == "true_switch":
-        lower = 1.2 + 2.0 * x[:, 1] - 0.5 * x[:, 3]
-        upper = -0.7 - 1.5 * x[:, 2] + 0.8 * x[:, 4]
-        mean = np.where(x[:, 0] <= 0.0, lower, upper)
+        lower = 1.2 + 2.0 * x_core[:, 1] - 0.5 * x_core[:, 3]
+        upper = -0.7 - 1.5 * x_core[:, 2] + 0.8 * x_core[:, 4]
+        mean = np.where(x_core[:, 0] <= 0.0, lower, upper)
         eps = rng.standard_t(3, n) / sqrt(3.0)
         y = mean + noise * eps
     elif family == "homoskedastic_correlated":
         y = base + noise * rng.normal(size=n)
     elif family == "heteroskedastic_independent":
-        scale = np.where(x[:, 0] <= 0.0, noise, noise * 8.0)
+        scale = np.where(x_core[:, 0] <= 0.0, noise, noise * 8.0)
         y = base + scale * rng.standard_t(3, n) / sqrt(3.0)
     elif family == "heteroskedastic_correlated":
-        scale = np.where(x[:, 5] <= 0.0, noise, noise * 8.0)
+        scale = np.where(x_core[:, 5] <= 0.0, noise, noise * 8.0)
         y = base + scale * rng.standard_t(3, n) / sqrt(3.0)
     elif family == "smooth_nonlinear":
-        y = base + 0.35 * np.tanh(1.5 * x[:, 0]) + noise * rng.standard_t(3, n) / sqrt(3.0)
+        y = base + 0.35 * np.tanh(1.5 * x_core[:, 0]) + noise * rng.standard_t(3, n) / sqrt(3.0)
     elif family == "heavy_tail_contamination":
         eps = rng.normal(size=n)
         contaminated = rng.random(n) < 0.03
@@ -71,9 +75,14 @@ def _sample(
     elif family == "high_dimensional_selection":
         # Null response has no context switch; many correlated split candidates
         # create a deliberate feature/threshold selection challenge.
-        y = 0.2 + 0.15 * x[:, 1] + noise * rng.standard_t(3, n) / sqrt(3.0)
+        y = 0.2 + 0.15 * x_core[:, 1] + noise * rng.standard_t(3, n) / sqrt(3.0)
     else:
         raise ValueError(f"unknown family: {family}")
+    if feature_count > 12:
+        nuisance = rng.normal(size=(n, feature_count - 12))
+        x = np.concatenate((x_core, nuisance), axis=1)
+    else:
+        x = x_core
     return x, y
 
 
