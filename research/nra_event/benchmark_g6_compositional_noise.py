@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 
 from research.nra_event.benchmark_g4_equal_supervision_control import _machine
-from research.nra_event.benchmark_g4_matched_budget_fsm_domain import _trace
 from research.nra_event.stateful_composition import compose_stateful_primitives
 from research.nra_event.stateful_primitives import discover_stateful_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
