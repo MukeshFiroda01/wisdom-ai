@@ -129,7 +129,10 @@ def _seed_run(seed: int, component_episodes: int = COMPONENT_EPISODES) -> dict:
                 _unique_component_traces(machine, data_rng, component_episodes, TRAIN_LENGTH)
             )
 
-    direct_per_pair = component_episodes // 2
+    direct_total_episode_symbols = 2 * COMPONENTS_PER_SIDE * component_episodes
+    direct_per_pair, remainder = divmod(direct_total_episode_symbols, COMPONENTS_PER_SIDE ** 2)
+    if remainder:
+        raise ValueError("component episode budget cannot be exactly matched by integer direct episodes")
     direct_clean = {}
     heldout = {}
     heldout_overlap = {}
