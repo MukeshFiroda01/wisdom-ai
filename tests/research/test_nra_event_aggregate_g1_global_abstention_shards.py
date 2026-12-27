@@ -83,3 +83,11 @@ def test_reports_false_acceptance_both_among_tested_and_all_null_tasks(tmp_path)
     assert strict["false_acceptance_rate_among_all_null_tasks"] == pytest.approx(1 / 60)
     assert strict["false_acceptance_among_all_null_tasks_seed_cluster_ci"]
     assert strict["per_seed"][0]["false_acceptance_rate_among_all_null_tasks"] == pytest.approx(1 / 30)
+
+
+
+def test_aggregator_family_schema_matches_actual_null_generator():
+    from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES as GENERATOR_FAMILIES
+    assert FAMILIES == GENERATOR_FAMILIES
+    assert "heavy_tail_contamination" in FAMILIES
+    assert "high_dimensional_selection" in FAMILIES
