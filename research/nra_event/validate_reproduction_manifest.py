@@ -142,6 +142,32 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 errors.append(f"environment.{key} must be non-empty")
 
     if manifest.get("schema_version") == 2:
+        dataset = manifest.get("dataset")
+        if isinstance(dataset, dict) and dataset.get("kind") == "external":
+            dataset_path = dataset.get("path")
+            dataset_sha = dataset.get("sha256")
+            if not _is_nonempty_string(dataset_path):
+                errors.append("schema-v2 external dataset requires dataset.path")
+            elif not isinstance(dataset_sha, str) or not _SHA256.fullmatch(dataset_sha):
+                errors.append("schema-v2 external dataset requires a valid dataset.sha256")
+            else:
+                dataset_target = (path.parent.resolve() / dataset_path).resolve()
+                dataset_root = path.parent.resolve()
+                if dataset_target != dataset_root and dataset_root not in dataset_target.parents:
+                    errors.append("dataset.path escapes the manifest directory")
+                elif not dataset_target.is_file():
+                    errors.append("dataset.path does not exist")
+                elif _sha256(dataset_target) != dataset_sha:
+                    errors.append("dataset.sha256 mismatch")
+                listed_dataset = any(
+                    isinstance(item, dict)
+                    and item.get("path") == dataset_path
+                    and item.get("sha256") == dataset_sha
+                    for item in (artifacts if isinstance(artifacts, list) else [])
+                )
+                if not listed_dataset:
+                    errors.append("external dataset must also be listed in artifacts with the same checksum")
+
         execution = manifest.get("execution")
         if not isinstance(execution, dict):
             errors.append("schema_version 2 requires an execution object")
