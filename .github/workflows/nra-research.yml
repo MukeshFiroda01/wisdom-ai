@@ -270,7 +270,7 @@ jobs:
 
   g1-global-abstention-aggregate:
     needs: g1-global-abstention-shards
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -284,7 +284,7 @@ jobs:
           pattern: nra-g1-global-abstention-seed-*
           path: artifacts/shards
           merge-multiple: true
-      - name: Validate all thirty shards and aggregate paired seed-level results
+      - name: Validate thirty shards and aggregate paired results
         run: |
           python -m research.nra_event.aggregate_g1_global_abstention_shards \
             --input-dir artifacts/shards \
