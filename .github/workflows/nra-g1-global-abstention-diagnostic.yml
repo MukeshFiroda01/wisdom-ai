@@ -47,7 +47,7 @@ jobs:
       - run: python -m pytest -q tests/research/test_nra_event_g1_global_abstention_diagnostic.py tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py
 
   paired-pilot-shards:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'pull_request'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 30
