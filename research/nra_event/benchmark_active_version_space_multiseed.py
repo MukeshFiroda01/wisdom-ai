@@ -165,7 +165,7 @@ def run_many(
         "limitations": [
             "Synthetic bounded-composition targets in a known DSL; not open-ended primitive invention.",
             "Wall time and CPU time are measured in-process and can still be affected by shared-runner noise.",
-            "This audit does not measure peak memory, energy, or persistent library storage.",
+            "The Python tracemalloc peak excludes native NumPy allocations and OS-level RSS; energy and persistent library storage are not measured.",
             "The seed bootstrap quantifies between-seed variation for this generator, not domain-level variation.",
             "A G5 pass requires the frozen end-to-end cost criterion and full discovery/setup/storage/reuse accounting.",
         ],
