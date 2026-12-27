@@ -6,9 +6,9 @@ from research.nra_event.benchmark_g2_support_ranked_selector import (
 
 def test_support_selector_uses_only_training_candidate_support():
     examples = [
-        [((0, 1), (1, 2)), ((1, 2), (2, 3))],
-        [((0, 1), (1, 2)), ((1, 2), (2, 3))],
-        [((0, 1), (1, 2)), ((1, 2), (2, 3))],
+        [((0, 1), (2, 1)), ((1, 2), (3, 2))],
+        [((0, 1), (2, 1)), ((1, 2), (3, 2))],
+        [((0, 1), (2, 1)), ((1, 2), (3, 2))],
     ]
     result = _select_by_training_support(examples, max_depth=2, min_task_support=1, max_primitives=1)
     assert result["selected_phrases"]
