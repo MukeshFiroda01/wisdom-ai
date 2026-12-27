@@ -1,0 +1,77 @@
+name: NRA G4 shared estimator cross-domain audit
+on:
+  push:
+    branches: [research/nra-g4-shared-estimator-core-20261227]
+    paths:
+      - "research/nra_event/g4_shared_estimator.py"
+      - "research/nra_event/causal_intervention.py"
+      - "research/nra_event/dynamical_intervention.py"
+      - "research/nra_event/intervention_policy_learning.py"
+      - "tests/research/test_nra_event_g4_shared_estimator.py"
+      - ".github/workflows/nra-g4-shared-estimator.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/g4_shared_estimator.py"
+      - "research/nra_event/causal_intervention.py"
+      - "research/nra_event/dynamical_intervention.py"
+      - "research/nra_event/intervention_policy_learning.py"
+      - "tests/research/test_nra_event_g4_shared_estimator.py"
+      - ".github/workflows/nra-g4-shared-estimator.yml"
+permissions:
+  contents: read
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - run: |
+          python -m pytest -q \
+            tests/research/test_nra_event_g4_shared_estimator.py \
+            tests/research/test_nra_event_causal_intervention.py \
+            tests/research/test_nra_event_dynamical_intervention.py \
+            tests/research/test_nra_event_intervention_policy_learning.py
+  three-domain-confirmatory-rerun:
+    needs: contract-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Static intervention domain, 30 seeds
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_causal_intervention_multiseed \
+            --seeds 20270101 20270102 20270103 20270104 20270105 20270106 20270107 20270108 20270109 20270110 \
+                    20270111 20270112 20270113 20270114 20270115 20270116 20270117 20270118 20270119 20270120 \
+                    20270121 20270122 20270123 20270124 20270125 20270126 20270127 20270128 20270129 20270130 \
+            --observational-samples 2000 --intervention-sizes 250 1000 4000 --test-samples 2000 \
+            --output artifacts/g4-static-shared-core.json
+      - name: Temporal intervention domain, 30 seeds
+        run: |
+          python -m research.nra_event.benchmark_dynamical_intervention_multiseed \
+            --seeds 20270101 20270102 20270103 20270104 20270105 20270106 20270107 20270108 20270109 20270110 \
+                    20270111 20270112 20270113 20270114 20270115 20270116 20270117 20270118 20270119 20270120 \
+                    20270121 20270122 20270123 20270124 20270125 20270126 20270127 20270128 20270129 20270130 \
+            --observational-samples 2000 --intervention-sizes 250 1000 4000 --test-samples 2000 \
+            --bootstrap-replicates 10000 --output artifacts/g4-temporal-shared-core.json
+      - name: Dispatch policy domain, 30 seeds
+        run: |
+          python -m research.nra_event.intervention_policy_learning \
+            --seeds 20270101 20270102 20270103 20270104 20270105 20270106 20270107 20270108 20270109 20270110 \
+                    20270111 20270112 20270113 20270114 20270115 20270116 20270117 20270118 20270119 20270120 \
+                    20270121 20270122 20270123 20270124 20270125 20270126 20270127 20270128 20270129 20270130 \
+            --intervention-sizes 250 1000 4000 --observational-size 4000 --test-size 5000 \
+            --bootstrap-replicates 10000 --output artifacts/g4-dispatch-shared-core.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g4-shared-core-three-domain
+          path: artifacts/*.json
+          if-no-files-found: error
