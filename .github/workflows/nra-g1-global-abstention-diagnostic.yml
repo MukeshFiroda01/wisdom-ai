@@ -76,7 +76,7 @@ jobs:
           if-no-files-found: error
 
   aggregate:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     needs: paired-pilot-shards
     runs-on: ubuntu-latest
     timeout-minutes: 10
