@@ -48,8 +48,8 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
     if errors:
         return errors
 
-    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
-        errors.append("schema_version must equal 1")
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] not in {1, 2}:
+        errors.append("schema_version must equal 1 or 2")
     if not isinstance(manifest["gate"], str) or manifest["gate"] not in {f"G{i}" for i in range(1, 8)}:
         errors.append("gate must be one of G1 through G7")
     if not _is_nonempty_string(manifest["repository"]):
@@ -124,6 +124,51 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
         for key in _ENVIRONMENT_FIELDS:
             if not _is_nonempty_string(environment.get(key)):
                 errors.append(f"environment.{key} must be non-empty")
+
+    if manifest.get("schema_version") == 2:
+        execution = manifest.get("execution")
+        if not isinstance(execution, dict):
+            errors.append("schema_version 2 requires an execution object")
+        else:
+            command = execution.get("command")
+            if (
+                not isinstance(command, list) or not command
+                or any(not _is_nonempty_string(part) for part in command)
+            ):
+                errors.append("execution.command must be a non-empty argv list of strings")
+            if not _is_nonempty_string(execution.get("working_directory")):
+                errors.append("execution.working_directory must be non-empty")
+            image_digest = execution.get("container_image_digest")
+            if not isinstance(image_digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_digest):
+                errors.append("execution.container_image_digest must be an immutable sha256 OCI digest")
+            implementation = execution.get("python_implementation")
+            if not _is_nonempty_string(implementation):
+                errors.append("execution.python_implementation must be non-empty")
+            thread_env = execution.get("thread_environment")
+            required_threads = {"OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"}
+            if not isinstance(thread_env, dict) or not required_threads.issubset(thread_env):
+                errors.append("execution.thread_environment must pin OMP, OpenBLAS, MKL, and NumExpr thread counts")
+            elif any(not _is_nonempty_string(thread_env.get(key)) for key in required_threads):
+                errors.append("execution.thread_environment values must be non-empty strings")
+            hardware = execution.get("hardware")
+            if not isinstance(hardware, dict):
+                errors.append("execution.hardware must be an object")
+            else:
+                for key in ("cpu_model", "architecture", "kernel"):
+                    if not _is_nonempty_string(hardware.get(key)):
+                        errors.append(f"execution.hardware.{key} must be non-empty")
+                if type(hardware.get("logical_cpu_count")) is not int or hardware["logical_cpu_count"] < 1:
+                    errors.append("execution.hardware.logical_cpu_count must be a positive integer")
+            lock = execution.get("dependency_lock")
+            if not isinstance(lock, dict):
+                errors.append("execution.dependency_lock must be an object")
+            else:
+                lock_path = lock.get("path")
+                lock_sha = lock.get("sha256")
+                if not _is_nonempty_string(lock_path):
+                    errors.append("execution.dependency_lock.path must be non-empty")
+                if not isinstance(lock_sha, str) or not _SHA256.fullmatch(lock_sha):
+                    errors.append("execution.dependency_lock.sha256 must be a 64-character lowercase SHA-256")
 
     artifacts = manifest["artifacts"]
     if not isinstance(artifacts, list) or not artifacts:
