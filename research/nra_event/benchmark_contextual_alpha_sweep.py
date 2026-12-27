@@ -35,6 +35,42 @@ def _wilson(successes: int, total: int, z: float = 1.959963984540054) -> list[fl
     return [max(0.0, center - radius), min(1.0, center + radius)]
 
 
+
+def _seed_cluster_bootstrap_ratio_ci(
+    per_seed: list[dict],
+    alpha_index: int,
+    denominator_key: str,
+    *,
+    replicates: int = 5000,
+    seed: int = 731942,
+) -> list[float] | None:
+    """Percentile CI by resampling whole seeds, preserving within-seed dependence."""
+    if not per_seed or replicates < 100:
+        return None
+    pairs = [
+        (
+            int(row["alpha_results"][alpha_index]["accepted"]),
+            int(row[denominator_key]),
+        )
+        for row in per_seed
+    ]
+    if sum(denominator for _, denominator in pairs) == 0:
+        return None
+    rng = np.random.default_rng(seed)
+    estimates = np.empty(replicates, dtype=float)
+    n = len(pairs)
+    for index in range(replicates):
+        selected = rng.integers(0, n, size=n)
+        numerator = sum(pairs[j][0] for j in selected)
+        denominator = sum(pairs[j][1] for j in selected)
+        estimates[index] = numerator / denominator if denominator else np.nan
+    finite = estimates[np.isfinite(estimates)]
+    if not len(finite):
+        return None
+    lower, upper = np.quantile(finite, (0.025, 0.975))
+    return [float(lower), float(upper)]
+
+
 def run(
     tasks_per_family: int = 100,
     seeds: int = 5,
@@ -168,6 +204,14 @@ def run(
                     if family == "true_switch" and correct_context_p_values else None
                 ),
                 "acceptance_rate_wilson_95": _wilson(accepted, proposed_total),
+                "seed_cluster_bootstrap_95_among_proposed": _seed_cluster_bootstrap_ratio_ci(
+                    per_seed, len(alpha_results), "candidate_proposed",
+                    seed=731942 + len(alpha_results),
+                ),
+                "seed_cluster_bootstrap_95_among_tested": _seed_cluster_bootstrap_ratio_ci(
+                    per_seed, len(alpha_results), "p_values_recorded",
+                    seed=841271 + len(alpha_results),
+                ),
             })
 
         families.append({
