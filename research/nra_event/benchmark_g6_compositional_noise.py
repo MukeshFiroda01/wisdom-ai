@@ -10,7 +10,7 @@ import numpy as np
 
 from research.nra_event.benchmark_g4_equal_supervision_control import _machine
 from research.nra_event.stateful_composition import compose_stateful_primitives
-from research.nra_event.stateful_primitives import discover_stateful_primitive
+from research.nra_event.stateful_noise_tolerant import discover_noise_tolerant_primitive
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 SEEDS = tuple(range(20261201, 20261231))
@@ -106,8 +106,8 @@ def _score_composed(model, heldout):
 
 def _safe_discover(traces):
     try:
-        return discover_stateful_primitive(traces)
-    except ValueError:
+        return discover_noise_tolerant_primitive(traces)
+    except (ValueError, ArithmeticError):
         return None
 
 
