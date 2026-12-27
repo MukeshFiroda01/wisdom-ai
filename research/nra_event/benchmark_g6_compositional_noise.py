@@ -8,10 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from research.nra_event.benchmark_g4_equal_supervision_control import (
-    _machine,
-    _paired_trace,
-)
+from research.nra_event.benchmark_g4_equal_supervision_control import _machine
 from research.nra_event.benchmark_g4_matched_budget_fsm_domain import _trace
 from research.nra_event.stateful_composition import compose_stateful_primitives
 from research.nra_event.stateful_primitives import discover_stateful_primitive
@@ -21,11 +18,56 @@ SEEDS = tuple(range(20261201, 20261231))
 NOISE_RATES = (0.01, 0.05, 0.10)
 COMPONENTS_PER_SIDE = 4
 COMPONENT_EPISODES = 16
-TRAIN_LENGTH = 8
+TRAIN_LENGTH = 12
 HELDOUT_PER_PAIR = 100
 HELDOUT_LENGTH = 12
 DIRECT_EPISODES_PER_PAIR = (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES) // (COMPONENTS_PER_SIDE ** 2)
 BOOTSTRAP_REPLICATES = 20_000
+
+
+
+
+
+def _unique_component_traces(machine, rng: random.Random, count: int, length: int):
+    traces = []
+    seen = set()
+    attempts = 0
+    while len(traces) < count and attempts < count * 100:
+        attempts += 1
+        events = tuple(rng.randrange(2) for _ in range(length))
+        if events in seen:
+            continue
+        outputs = machine.apply(events)
+        if outputs is None:
+            raise AssertionError("generated component machine must be complete")
+        seen.add(events)
+        traces.append((events, outputs))
+    if len(traces) != count:
+        raise RuntimeError("could not sample enough unique component training sequences")
+    return traces
+
+
+def _unique_paired_traces(first, second, rng: random.Random, count: int, length: int, forbidden):
+    traces = []
+    seen = set(forbidden)
+    attempts = 0
+    while len(traces) < count and attempts < count * 100:
+        attempts += 1
+        events = tuple(rng.randrange(2) for _ in range(length))
+        if events in seen:
+            continue
+        intermediate = first.apply(events)
+        if intermediate is None:
+            raise AssertionError("generated first component must be complete")
+        final = second.apply(intermediate)
+        if final is None:
+            raise AssertionError("generated second component must be complete")
+        encoded = tuple(2 * mid + out for mid, out in zip(intermediate, final))
+        seen.add(events)
+        traces.append((events, encoded))
+    if len(traces) != count:
+        raise RuntimeError("could not sample enough unique direct training sequences")
+    return traces
 
 
 def _flip_binary_trace(trace, rng: random.Random, rate: float):
@@ -77,30 +119,27 @@ def _seed_run(seed: int) -> dict:
     first_truth = [_machine(machine_rng) for _ in range(COMPONENTS_PER_SIDE)]
     second_truth = [_machine(machine_rng) for _ in range(COMPONENTS_PER_SIDE)]
 
+    if TRAIN_LENGTH != HELDOUT_LENGTH:
+        raise ValueError("strict-disjoint robustness requires equal train and held-out sequence lengths")
     component_clean = []
     for group in (first_truth, second_truth):
         for machine in group:
-            component_clean.append([
-                _trace(machine, data_rng, TRAIN_LENGTH)
-                for _ in range(COMPONENT_EPISODES)
-            ])
+            component_clean.append(
+                _unique_component_traces(machine, data_rng, COMPONENT_EPISODES, TRAIN_LENGTH)
+            )
 
-    direct_per_pair = (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES) // (COMPONENTS_PER_SIDE**2)
+    direct_per_pair = DIRECT_EPISODES_PER_PAIR
     direct_clean = {}
     heldout = {}
     heldout_overlap = {}
     for i, first in enumerate(first_truth):
         for j, second in enumerate(second_truth):
-            direct_clean[(i, j)] = [
-                _paired_trace(first, second, data_rng, TRAIN_LENGTH)
-                for _ in range(direct_per_pair)
-            ]
+            component_traces = component_clean[i] + component_clean[COMPONENTS_PER_SIDE + j]
+            component_inputs = {tuple(events) for events, _ in component_traces}
+            direct_clean[(i, j)] = _unique_paired_traces(
+                first, second, data_rng, direct_per_pair, TRAIN_LENGTH, component_inputs
+            )
             truth = compose_stateful_primitives(first, second)
-            component_inputs = {
-                tuple(events)
-                for trace in (component_clean[i] + component_clean[COMPONENTS_PER_SIDE + j])
-                for events, _ in [trace]
-            }
             direct_inputs = {tuple(events) for events, _ in direct_clean[(i, j)]}
             forbidden = component_inputs | direct_inputs
             test_inputs = set()
@@ -123,7 +162,10 @@ def _seed_run(seed: int) -> dict:
             heldout_overlap[(i, j)] = {
                 "component_train_test_overlap": len(component_inputs & test_inputs),
                 "direct_train_test_overlap": len(direct_inputs & test_inputs),
+                "component_unique_train_sequences": len(component_inputs),
+                "direct_unique_train_sequences": len(direct_inputs),
                 "heldout_unique_sequences": len(test_inputs),
+                "train_sequence_length": TRAIN_LENGTH,
                 "heldout_length": HELDOUT_LENGTH,
             }
 
