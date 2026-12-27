@@ -26,17 +26,40 @@ def _bootstrap_ratio(
     replicates: int,
     rng: np.random.Generator,
 ) -> dict:
+    numerators = np.asarray(numerators, dtype=np.float64)
+    denominators = np.asarray(denominators, dtype=np.float64)
+    if (
+        numerators.ndim != 1 or denominators.ndim != 1
+        or len(numerators) == 0 or len(numerators) != len(denominators)
+        or not np.all(np.isfinite(numerators))
+        or not np.all(np.isfinite(denominators))
+        or np.any(numerators < 0) or np.any(denominators < 0)
+        or np.any(numerators > denominators)
+        or type(replicates) is not int or replicates < 1
+    ):
+        raise ValueError("bootstrap ratio requires paired finite non-negative counts with numerator <= denominator")
     indices = rng.integers(0, len(numerators), size=(replicates, len(numerators)))
     sampled_num = numerators[indices].sum(axis=1)
     sampled_den = denominators[indices].sum(axis=1)
     valid = sampled_den > 0
-    if valid.mean() < 0.95:
-        raise ValueError("fewer than 95% of seed-cluster bootstrap draws have a defined denominator")
+    valid_fraction = float(valid.mean())
+    if valid_fraction < 0.95:
+        return {
+            "seed_cluster_bootstrap_95_ci": None,
+            "valid_replicates": int(valid.sum()),
+            "requested_replicates": replicates,
+            "valid_denominator_fraction": valid_fraction,
+            "interval_defined": False,
+            "undefined_reason": "fewer than 95% of seed-cluster bootstrap draws have a positive denominator",
+        }
     rates = sampled_num[valid] / sampled_den[valid]
     return {
         "seed_cluster_bootstrap_95_ci": [float(x) for x in np.quantile(rates, [0.025, 0.975])],
         "valid_replicates": int(valid.sum()),
         "requested_replicates": replicates,
+        "valid_denominator_fraction": valid_fraction,
+        "interval_defined": True,
+        "undefined_reason": None,
     }
 
 
