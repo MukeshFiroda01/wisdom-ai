@@ -21,7 +21,7 @@ from research.nra_event.contextual_sparse_affine import (
 
 DEFAULT_SEEDS = tuple(range(20261201, 20261231))
 DEFAULT_CORRELATIONS = (0.0, 0.5, 0.8, 0.95, 0.99, 1.0)
-DEFAULT_FAMILIES = ("heteroskedastic_correlated", "high_dimensional_selection")
+DEFAULT_FAMILIES = ("heteroskedastic_independent", "high_dimensional_selection")
 
 
 def _ratio_ci(numerators: Sequence[int], denominators: Sequence[int], seed: int, replicates: int = 20000):
@@ -65,7 +65,7 @@ def run(
         raise ValueError("correlations must be non-empty and unique")
     if any(not isinstance(r, (int, float)) or isinstance(r, bool) or not np.isfinite(r) or not 0 <= r <= 1 for r in correlations):
         raise ValueError("correlations must be finite values in [0, 1]")
-    allowed = {"heteroskedastic_correlated", "high_dimensional_selection"}
+    allowed = {"heteroskedastic_independent", "high_dimensional_selection"}
     if not families or len(set(families)) != len(families) or any(f not in allowed for f in families):
         raise ValueError("families must be a non-empty unique subset of the predeclared null families")
     if type(tasks_per_family) is not int or tasks_per_family < 1:
