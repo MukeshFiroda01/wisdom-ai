@@ -1,4 +1,4 @@
-"""Paired G6 noise audit for equal-supervision compositional FSM reuse."""
+"""Paired G6 noise audit for compositional FSM reuse under matched event counts."""
 from __future__ import annotations
 
 import argparse
@@ -223,7 +223,7 @@ def _seed_run(seed: int) -> dict:
                 "exact_composed_task_rate": float(np.mean([x[1] for x in compositional_scores])),
                 "failed_component_compositions": compositional_failures,
             },
-            "direct_edsm_equal_supervision": {
+            "direct_edsm": {
                 "mean_exact_sequence_rate": float(np.mean([x[0] for x in direct_scores])),
                 "exact_composed_task_rate": float(np.mean([x[1] for x in direct_scores])),
                 "failed_direct_models": direct_failures,
@@ -273,13 +273,13 @@ def run(seeds=SEEDS) -> dict:
         clean = row["conditions"][0]
         clean_by_seed[seed] = (
             clean["compositional_reuse"]["exact_composed_task_rate"]
-            - clean["direct_edsm_equal_supervision"]["exact_composed_task_rate"]
+            - clean["direct_edsm"]["exact_composed_task_rate"]
         )
         for condition in row["conditions"][1:]:
             rate = condition["noise_rate_per_output_bit"]
             stress_by_seed[rate][seed] = (
                 condition["compositional_reuse"]["exact_composed_task_rate"]
-                - condition["direct_edsm_equal_supervision"]["exact_composed_task_rate"]
+                - condition["direct_edsm"]["exact_composed_task_rate"]
             )
     clean_advantages = [clean_by_seed[s] for s in seeds]
     summaries = {}
@@ -317,7 +317,7 @@ def run(seeds=SEEDS) -> dict:
             "strict_disjoint_sequence_split": "equal train/test horizons; unique held-out sequences explicitly rejected if present in either relevant component training inputs or direct learner training inputs",
             "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
-            "comparison": "compositional reuse vs direct EDSM with matched total episode and event-symbol budgets and both supervision channels",
+            "comparison": "compositional reuse vs direct EDSM with matched total episode and input-event-symbol counts; direct receives two supervised output bits per event while component learners receive one bit per event, so raw output-bit budgets are not matched",
             "primary_metric": "exact composed-task rate",
             "retention": "mean paired stress advantage / mean paired clean advantage; seed-cluster percentile bootstrap",
             "acceptance": "positive clean advantage and lower 95% retention bound >=0.80 at every declared stress level",
