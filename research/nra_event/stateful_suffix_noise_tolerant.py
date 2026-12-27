@@ -7,6 +7,7 @@ claim that suffixes identify hidden machine state.
 from __future__ import annotations
 
 from collections import Counter
+from numbers import Integral
 from typing import Sequence
 
 from research.nra_event.stateful_edsm import EDSMMealy, discover_edsm_mealy
@@ -21,8 +22,15 @@ def suffix_majority_denoise(
     normalized = []
     counts: dict[tuple[tuple[int, ...], int], Counter[int]] = {}
     for raw_events, raw_outputs in examples:
-        events = tuple(int(x) for x in raw_events)
-        outputs = tuple(int(y) for y in raw_outputs)
+        raw_event_values = tuple(raw_events)
+        raw_output_values = tuple(raw_outputs)
+        if any(
+            isinstance(value, bool) or not isinstance(value, Integral)
+            for value in (*raw_event_values, *raw_output_values)
+        ):
+            raise ValueError("event and output symbols must be integers, not coerced values")
+        events = tuple(int(x) for x in raw_event_values)
+        outputs = tuple(int(y) for y in raw_output_values)
         if len(events) != len(outputs):
             raise ValueError("each event trace must have one output per event")
         normalized.append((events, outputs))
