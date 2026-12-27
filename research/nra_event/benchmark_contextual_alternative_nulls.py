@@ -28,11 +28,21 @@ FAMILIES = (
 )
 
 
-def _sample(rng: np.random.Generator, family: str, n: int, noise: float):
+def _sample(
+    rng: np.random.Generator,
+    family: str,
+    n: int,
+    noise: float,
+    *,
+    correlation_x0_x5: float = 0.95,
+    correlation_x1_x6: float = 0.90,
+):
     # Correlated predictors deliberately create support and context ambiguity.
+    if not (0.0 <= correlation_x0_x5 <= 1.0 and 0.0 <= correlation_x1_x6 <= 1.0):
+        raise ValueError("predictor correlations must be in [0, 1]")
     x = rng.normal(size=(n, 12))
-    x[:, 5] = 0.95 * x[:, 0] + sqrt(1.0 - 0.95**2) * x[:, 5]
-    x[:, 6] = 0.90 * x[:, 1] + sqrt(1.0 - 0.90**2) * x[:, 6]
+    x[:, 5] = correlation_x0_x5 * x[:, 0] + sqrt(1.0 - correlation_x0_x5**2) * x[:, 5]
+    x[:, 6] = correlation_x1_x6 * x[:, 1] + sqrt(1.0 - correlation_x1_x6**2) * x[:, 6]
     base = 0.8 + 1.4 * x[:, 1] - 0.6 * x[:, 3]
     if family == "true_switch":
         lower = 1.2 + 2.0 * x[:, 1] - 0.5 * x[:, 3]
