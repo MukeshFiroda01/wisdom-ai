@@ -1410,3 +1410,30 @@ The latest verified evidence does not justify changing any gate status. **G3 rem
 Paired intervals above were independently recomputed from the ten seed-level active-minus-fixed relative wall-time savings using two-sided Student-t intervals (9 degrees of freedom); tasks remain nested within seeds. CPU-time savings were nearly identical: 1.067%, 0.030%, 0.721%, and 1.006% respectively, with corresponding 95% intervals 0.006–2.127%, -1.176–1.237%, 0.360–1.082%, and 0.503–1.509%.
 
 **Interpretation:** counterbalancing and ten seed clusters improve the timing comparison. Active selection reduces oracle queries, but local end-to-end wall/CPU savings are small; depth 3 is indistinguishable from zero. Every upper 95% bound is below the frozen 5% lower-bound requirement, and every point estimate is below the 10% target. This is stronger evidence against the current G5 claim than query-count reduction alone. It still omits several lifecycle costs listed above. G5 remains not passed; no threshold or default policy is changed.
+
+
+## 2026-12-27 G4 shared-core implementation and three-domain rerun
+
+Implementation PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/65  
+Shared-core workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52121382119  
+Workflow conclusion: contract tests succeeded; all three 30-seed benchmark reruns succeeded.
+
+One unchanged implementation, `research/nra_event/g4_shared_estimator.py::fit_linear_with_intercept`, is now called by:
+1. Static hidden-confounder intervention transfer.
+2. One-step temporal system identification.
+3. Two-server dispatch policy learning (same core called once per arm).
+
+The spy-based contract test confirms all four underlying fits delegate to that exact function. The common solver performs float64 OLS with an intercept using NumPy `lstsq(rcond=None)`; domain-specific data construction and evaluation remain separate.
+
+Combined artifact ID `17980991231`, ZIP SHA-256 `b4b03aede019098d5de78e7d5cfafbcb0bf85db3804395656a1abe9ad74aba75`.
+Contained JSON SHA-256:
+- Static: `fcdb40b92c3e307922846d0bcbe7c1756b6d9c66fe03a2a42a98af2886eef98f`.
+- Temporal: `40c90cf928a86a87b53a121482d2fadc4b50bedc6f218ce47a45e3f98521c642`.
+- Dispatch: `e1efe7a49b89c3e70c45db4939d677beab39344141d6df243b5679bd76c02173`.
+
+All 30-seed cells had positive improvement and positive lower 95% seed-bootstrap bounds:
+- Static domain: 12/12 cells positive; relative RMSE reduction 38.76%–77.84%.
+- Temporal domain: 3/3 cells positive; sample-matched relative RMSE reduction 43.49%–43.64%.
+- Dispatch domain: 3/3 cells positive; relative held-out regret reduction 90.56%–99.45%, 30/30 seeds improved in each condition.
+
+**Interpretation/status:** This is a substantive shared-implementation result and materially strengthens G4. However, the three domains remain synthetic and all use linear least squares. The existing G4 objective requires transfer beyond the synthetic intervention family; therefore this evidence alone is not promoted to an official G4 pass. G4 remains open pending at least one genuinely external domain (and a predeclared common protocol) that uses the same unchanged estimator. No other gate status changes.
