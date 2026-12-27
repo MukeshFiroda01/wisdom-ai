@@ -22,4 +22,6 @@ def test_support_ranked_benchmark_is_paired_and_keeps_heldout_out_of_selection()
     assert len(result["per_seed"]) == 2
     assert all(row["baseline"]["heldout"] == 12 for row in result["per_seed"])
     assert all(row["support_ranked"]["heldout"] == 12 for row in result["per_seed"])
+    assert all(row["utility_greedy"]["heldout"] == 12 for row in result["per_seed"])
+    assert "paired_delta_support_minus_utility_greedy" in result["summary"]
     assert result["summary"]["paired_delta_support_minus_baseline"] <= 1.0
