@@ -23,7 +23,7 @@ COMPONENTS_PER_SIDE = 4
 COMPONENT_EPISODES = 16
 TRAIN_LENGTH = 8
 HELDOUT_PER_PAIR = 100
-HELDOUT_LENGTH = 8
+HELDOUT_LENGTH = 12
 DIRECT_EPISODES_PER_PAIR = (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES) // (COMPONENTS_PER_SIDE ** 2)
 BOOTSTRAP_REPLICATES = 20_000
 
@@ -88,6 +88,7 @@ def _seed_run(seed: int) -> dict:
     direct_per_pair = (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES) // (COMPONENTS_PER_SIDE**2)
     direct_clean = {}
     heldout = {}
+    heldout_overlap = {}
     for i, first in enumerate(first_truth):
         for j, second in enumerate(second_truth):
             direct_clean[(i, j)] = [
@@ -95,10 +96,36 @@ def _seed_run(seed: int) -> dict:
                 for _ in range(direct_per_pair)
             ]
             truth = compose_stateful_primitives(first, second)
-            heldout[(i, j)] = [
-                _trace(truth, data_rng, HELDOUT_LENGTH)
-                for _ in range(HELDOUT_PER_PAIR)
-            ]
+            component_inputs = {
+                tuple(events)
+                for trace in (component_clean[i] + component_clean[COMPONENTS_PER_SIDE + j])
+                for events, _ in [trace]
+            }
+            direct_inputs = {tuple(events) for events, _ in direct_clean[(i, j)]}
+            forbidden = component_inputs | direct_inputs
+            test_inputs = set()
+            test_rows = []
+            attempts = 0
+            max_attempts = HELDOUT_PER_PAIR * 100
+            while len(test_rows) < HELDOUT_PER_PAIR and attempts < max_attempts:
+                attempts += 1
+                events = tuple(data_rng.randrange(2) for _ in range(HELDOUT_LENGTH))
+                if events in forbidden or events in test_inputs:
+                    continue
+                outputs = truth.apply(events)
+                if outputs is None:
+                    raise AssertionError("generated truth machine must be complete")
+                test_inputs.add(events)
+                test_rows.append((events, outputs))
+            if len(test_rows) != HELDOUT_PER_PAIR:
+                raise RuntimeError("could not generate enough unique disjoint held-out sequences")
+            heldout[(i, j)] = test_rows
+            heldout_overlap[(i, j)] = {
+                "component_train_test_overlap": len(component_inputs & test_inputs),
+                "direct_train_test_overlap": len(direct_inputs & test_inputs),
+                "heldout_unique_sequences": len(test_inputs),
+                "heldout_length": HELDOUT_LENGTH,
+            }
 
     rows = []
     for noise_index, rate in enumerate((0.0,) + NOISE_RATES):
@@ -161,7 +188,7 @@ def _seed_run(seed: int) -> dict:
                 "failed_direct_models": direct_failures,
             },
         })
-    return {"seed": seed, "conditions": rows}
+    return {"seed": seed, "conditions": rows, "split_audit": {f"{i}-{j}": heldout_overlap[(i, j)] for i in range(COMPONENTS_PER_SIDE) for j in range(COMPONENTS_PER_SIDE)}}
 
 
 def _bootstrap_retention(clean_advantages, stress_advantages, seed):
@@ -235,6 +262,8 @@ def run(seeds=SEEDS) -> dict:
             "direct_episodes_per_composed_task": DIRECT_EPISODES_PER_PAIR,
             "training_event_symbols_per_route": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
             "heldout_sequences_per_composed_task": HELDOUT_PER_PAIR,
+            "heldout_sequence_length": HELDOUT_LENGTH,
+            "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "compositional reuse vs direct EDSM with matched total episode and event-symbol budgets and both supervision channels",
             "primary_metric": "exact composed-task rate",
