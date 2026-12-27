@@ -322,3 +322,27 @@ def test_schema_v2_external_dataset_rejects_absolute_manifest_path(tmp_path):
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     errors = validate_manifest(manifest_path)
     assert any("must be manifest-relative" in error for error in errors)
+
+
+def test_schema_v2_external_dataset_rejects_symlink_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-dataset-link.csv"
+    outside.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    link = tmp_path / "linked-dataset.csv"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest["dataset"] = {
+        "kind": "external",
+        "source_url": "https://example.org/dataset.csv",
+        "version": "2026-01",
+        "license": "CC BY 4.0",
+        "path": link.name,
+        "sha256": digest,
+    }
+    manifest["artifacts"].append({"path": link.name, "sha256": digest})
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("dataset.path escapes" in error for error in errors)
