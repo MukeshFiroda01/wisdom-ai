@@ -111,7 +111,9 @@ def _safe_discover(traces):
         return None
 
 
-def _seed_run(seed: int) -> dict:
+def _seed_run(seed: int, component_episodes: int = COMPONENT_EPISODES) -> dict:
+    if type(component_episodes) is not int or component_episodes < 2 or component_episodes % 2:
+        raise ValueError("component_episodes must be an even integer >= 2")
     root = random.Random(seed)
     machine_rng = random.Random(root.randrange(2**32))
     data_rng = random.Random(root.randrange(2**32))
@@ -124,10 +126,10 @@ def _seed_run(seed: int) -> dict:
     for group in (first_truth, second_truth):
         for machine in group:
             component_clean.append(
-                _unique_component_traces(machine, data_rng, COMPONENT_EPISODES, TRAIN_LENGTH)
+                _unique_component_traces(machine, data_rng, component_episodes, TRAIN_LENGTH)
             )
 
-    direct_per_pair = DIRECT_EPISODES_PER_PAIR
+    direct_per_pair = component_episodes // 2
     direct_clean = {}
     heldout = {}
     heldout_overlap = {}
@@ -289,10 +291,12 @@ def _bootstrap_retention(clean_advantages, stress_advantages, seed):
     }
 
 
-def run(seeds=SEEDS) -> dict:
+def run(seeds=SEEDS, component_episodes: int = COMPONENT_EPISODES) -> dict:
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique seeds required")
-    per_seed = [_seed_run(int(seed)) for seed in seeds]
+    if type(component_episodes) is not int or component_episodes < 2 or component_episodes % 2:
+        raise ValueError("component_episodes must be an even integer >= 2")
+    per_seed = [_seed_run(int(seed), component_episodes) for seed in seeds]
     clean_by_seed = {}
     stress_by_seed = {rate: {} for rate in NOISE_RATES}
     for row in per_seed:
@@ -375,18 +379,18 @@ def run(seeds=SEEDS) -> dict:
             "seeds": list(seeds),
             "independent_seed_count": len(seeds),
             "composed_tasks_per_seed": COMPONENTS_PER_SIDE**2,
-            "component_episodes_per_machine": COMPONENT_EPISODES,
-            "direct_episodes_per_composed_task": DIRECT_EPISODES_PER_PAIR,
-            "training_event_symbols_per_route": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
-            "component_training_episode_count_total": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES,
-            "direct_training_episode_count_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR,
-            "component_supervised_output_bits_total": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
-            "direct_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH * 2,
-            "direct_final_only_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH,
+            "component_episodes_per_machine": component_episodes,
+            "direct_episodes_per_composed_task": component_episodes // 2,
+            "training_event_symbols_per_route": 2 * COMPONENTS_PER_SIDE * component_episodes * TRAIN_LENGTH,
+            "component_training_episode_count_total": 2 * COMPONENTS_PER_SIDE * component_episodes,
+            "direct_training_episode_count_total": (COMPONENTS_PER_SIDE ** 2) * (component_episodes // 2),
+            "component_supervised_output_bits_total": 2 * COMPONENTS_PER_SIDE * component_episodes * TRAIN_LENGTH,
+            "direct_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * (component_episodes // 2) * TRAIN_LENGTH * 2,
+            "direct_final_only_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * (component_episodes // 2) * TRAIN_LENGTH,
             "direct_final_only_to_component_supervised_output_bit_ratio": 1.0,
             "direct_to_component_supervised_output_bit_ratio": (
-                (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH * 2
-                / (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH)
+                (COMPONENTS_PER_SIDE ** 2) * (component_episodes // 2) * TRAIN_LENGTH * 2
+                / (2 * COMPONENTS_PER_SIDE * component_episodes * TRAIN_LENGTH)
             ),
             "budget_interpretation": "Matched episode and input-event-symbol counts. The direct learner receives a paired two-bit intermediate/final output symbol per event, so its raw supervised output-bit budget is twice the component learners' aggregate. This is reported explicitly; the comparison is not claimed to be bit-budget matched.",
             "heldout_sequences_per_composed_task": HELDOUT_PER_PAIR,
