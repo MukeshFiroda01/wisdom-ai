@@ -244,4 +244,3 @@ def test_manifest_rejects_duplicate_json_keys(tmp_path):
 
     assert len(errors) == 1
     assert "duplicate JSON object key" in errors[0]
-\n
