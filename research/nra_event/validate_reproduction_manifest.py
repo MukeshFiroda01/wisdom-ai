@@ -150,6 +150,8 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 errors.append("schema-v2 external dataset requires dataset.path")
             elif not isinstance(dataset_sha, str) or not _SHA256.fullmatch(dataset_sha):
                 errors.append("schema-v2 external dataset requires a valid dataset.sha256")
+            elif Path(dataset_path).is_absolute():
+                errors.append("dataset.path must be manifest-relative, not absolute")
             else:
                 dataset_target = (path.parent.resolve() / dataset_path).resolve()
                 dataset_root = path.parent.resolve()
