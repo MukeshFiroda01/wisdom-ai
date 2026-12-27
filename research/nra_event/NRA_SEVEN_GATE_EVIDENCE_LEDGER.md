@@ -1391,3 +1391,22 @@ The latest pull-request workflows queried for PRs #39, #55, #56, #57, #58 and #5
 ### Overall decision
 
 The latest verified evidence does not justify changing any gate status. **G3 remains the only passed gate, and only for its bounded known-DSL scope (1/7 overall).** Priority work remains: complete G1's full calibration, run a multi-seed counterbalanced G5 total-cost experiment, and define a matched clean/stress retention protocol for G6. Do not infer scientific success from CI completion or zero split overlap.
+
+
+## 2026-12-27 G5 counterbalanced multi-seed result — PR #59 artifact inspection
+
+- Workflow run: [51369595445](https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51369595445).
+- Artifact `nra-version-space-multiseed-compositions`, ID `17680314812`; ZIP SHA-256 `0fad18a62770c92ad51bd9a710dd15544d9632e744dd2220469904fc1249d12f`.
+- Downloaded and inspected all raw per-seed JSON files and aggregate outputs. Ten independent seed clusters (20261218–20261227), four policies, randomized per-task policy execution order, deterministic separate order RNG. Depths 2/3 have 300 tasks each; depths 4/5 have 200 tasks each. All policies achieved 100% held-out exact-task rate in this bounded known-DSL study.
+- Shared task construction is timed separately and equally amortized across policies. The measured policy scope includes synthesis and held-out verification. It excludes external oracle/network latency, process startup, environment setup, and library learning/maintenance.
+
+| Target depth | Active vs fixed mean oracle queries/task | Query reduction | Paired wall-time saving | Paired 95% CI across 10 seeds |
+|---:|---:|---:|---:|---:|
+| 2 | 0.3033 vs 0.3533 | 14.15% | 1.064% | 0.005% to 2.123% |
+| 3 | 0.2100 vs 0.2467 | 14.86% | 0.031% | -1.173% to 1.234% |
+| 4 | 0.4250 vs 0.5900 | 27.97% | 0.723% | 0.362% to 1.083% |
+| 5 | 0.4900 vs 0.6850 | 28.47% | 1.009% | 0.507% to 1.510% |
+
+Paired intervals above were independently recomputed from the ten seed-level active-minus-fixed relative wall-time savings using two-sided Student-t intervals (9 degrees of freedom); tasks remain nested within seeds. CPU-time savings were nearly identical: 1.067%, 0.030%, 0.721%, and 1.006% respectively, with corresponding 95% intervals 0.006–2.127%, -1.176–1.237%, 0.360–1.082%, and 0.503–1.509%.
+
+**Interpretation:** counterbalancing and ten seed clusters improve the timing comparison. Active selection reduces oracle queries, but local end-to-end wall/CPU savings are small; depth 3 is indistinguishable from zero. Every upper 95% bound is below the frozen 5% lower-bound requirement, and every point estimate is below the 10% target. This is stronger evidence against the current G5 claim than query-count reduction alone. It still omits several lifecycle costs listed above. G5 remains not passed; no threshold or default policy is changed.
