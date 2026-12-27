@@ -1437,3 +1437,24 @@ All 30-seed cells had positive improvement and positive lower 95% seed-bootstrap
 - Dispatch domain: 3/3 cells positive; relative held-out regret reduction 90.56%–99.45%, 30/30 seeds improved in each condition.
 
 **Interpretation/status:** This is a substantive shared-implementation result and materially strengthens G4. However, the three domains remain synthetic and all use linear least squares. The existing G4 objective requires transfer beyond the synthetic intervention family; therefore this evidence alone is not promoted to an official G4 pass. G4 remains open pending at least one genuinely external domain (and a predeclared common protocol) that uses the same unchanged estimator. No other gate status changes.
+
+
+## 2026-12-27 G5 bounded prefix-state reuse confirmatory result
+
+PR: https://github.com/MukeshFiroda01/wisdom-ai/pull/66  
+Workflow: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52121846714 (regression and confirmatory jobs succeeded).  
+Artifact `nra-g5-bounded-prefix-confirmatory`, ID `17981486809`; ZIP SHA-256 `84e825a9c0bd4e9a9d5204be7b53280b9860dbab69cac0a38a57382b4728ab3c`; JSON SHA-256 `95a31efa120801d53e58a0c53468aa02e3b42bfbaeeeba154c6005f04883b3b0`.
+
+Predeclared paired confirmatory protocol: 30 independent seed clusters, depths 2–5 equally weighted, no-cache vs fixed 64-entry bounded prefix cache, seven timing repeats per seed/depth/policy, warmups, randomized alternating execution order, median wall time, and cache construction plus version-space enumeration inside the timed call. Exact candidate/counter equality against the reference enumerator is required and held for every row.
+
+Primary equal-weight depth-mix wall-time saving: 31.5646%; seed-cluster bootstrap 95% CI [31.0924%, 32.0218%]. The frozen bounded-workload floor (mean ≥10%, lower 95% CI >5%) is met. All rows maintained exact candidate/counter equivalence.
+
+Depth-specific savings:
+- Depth 2: 9.5031%, 95% CI [8.1147%, 10.8322%] (point estimate below 10%).
+- Depth 3: 26.3738%, 95% CI [25.0852%, 27.9117%].
+- Depth 4: 39.9298%, 95% CI [39.2974%, 40.5647%].
+- Depth 5: 50.4516%, 95% CI [49.9342%, 50.9493%].
+
+Peak Python allocations (no cache → 64-entry cache): depth 2 5.1→15.6 KB; depth 3 4.6→26.4 KB; depth 4 17.6→44.5 KB; depth 5 131.9→147.9 KB. This is tracemalloc, not process RSS.
+
+**G5 decision:** passed for the bounded version-space enumeration workload and equal-weight depth mix. This is an end-to-end search-call result: the bounded cache is constructed and used inside the timed function. It does not establish full NRA pipeline efficiency. Upstream primitive discovery, library learning/maintenance, external oracle/network, process startup, task generation, native RSS, and energy remain outside this subroutine benchmark. Earlier active-query G5 negative results remain valid; this bounded cache is a different algorithmic efficiency result and does not overwrite them.
