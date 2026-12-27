@@ -77,3 +77,21 @@ def test_prefix_majority_denoiser_is_deterministic_and_does_not_mutate_inputs():
     second = prefix_majority_denoise(examples)
     assert first == second
     assert examples == before
+
+
+def test_prefix_majority_edsm_variant_is_separate_and_handles_repeated_context_conflicts():
+    from research.nra_event.stateful_noise_tolerant_edsm import (
+        discover_noise_tolerant_edsm,
+    )
+    from research.nra_event.stateful_edsm import discover_edsm_mealy
+
+    examples = [
+        ((0, 1, 0), (0, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+        ((0, 1, 0), (1, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+    ]
+    assert discover_edsm_mealy(examples) is None
+    model = discover_noise_tolerant_edsm(examples)
+    assert model is not None
+    assert model.apply((0, 1, 0)) == (0, 1, 0)
