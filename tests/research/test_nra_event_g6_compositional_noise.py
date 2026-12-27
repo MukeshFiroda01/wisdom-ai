@@ -18,7 +18,9 @@ def test_g6_composition_noise_protocol_reports_clean_advantage_and_retention():
     assert set(result["summaries"]) == {"0.01", "0.05", "0.1"}
     assert all(row["seed_count"] == 10 for row in result["summaries"].values())
     assert all("threshold_pass" in row for row in result["summaries"].values())
-    assert all(row["heldout_length"] == 12 for row in result["per_seed"][0]["split_audit"].values())
+    assert all(row["train_sequence_length"] == row["heldout_length"] == 12 for seed in result["per_seed"] for row in seed["split_audit"].values())
     assert all(row["component_train_test_overlap"] == 0 for seed in result["per_seed"] for row in seed["split_audit"].values())
     assert all(row["direct_train_test_overlap"] == 0 for seed in result["per_seed"] for row in seed["split_audit"].values())
+    assert all(row["component_unique_train_sequences"] == 32 for seed in result["per_seed"] for row in seed["split_audit"].values())
+    assert all(row["direct_unique_train_sequences"] == 8 for seed in result["per_seed"] for row in seed["split_audit"].values())
     assert all(row["heldout_unique_sequences"] == 100 for seed in result["per_seed"] for row in seed["split_audit"].values())
