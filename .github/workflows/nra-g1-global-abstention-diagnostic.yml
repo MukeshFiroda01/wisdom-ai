@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - research/nra-g1-global-abstention-diagnostic
+      - research/nra-g1-abstention-diagnostic-clean-20261227
     paths:
       - "research/nra_event/benchmark_g1_global_abstention_diagnostic.py"
       - "research/nra_event/aggregate_g1_global_abstention_shards.py"
