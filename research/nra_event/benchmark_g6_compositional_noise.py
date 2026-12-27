@@ -1,0 +1,263 @@
+"""Paired G6 noise audit for equal-supervision compositional FSM reuse."""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+from pathlib import Path
+
+import numpy as np
+
+from research.nra_event.benchmark_g4_equal_supervision_control import (
+    _machine,
+    _paired_trace,
+)
+from research.nra_event.benchmark_g4_matched_budget_fsm_domain import _trace
+from research.nra_event.stateful_composition import compose_stateful_primitives
+from research.nra_event.stateful_primitives import discover_stateful_primitive
+from research.nra_event.stateful_edsm import discover_edsm_mealy
+
+SEEDS = tuple(range(20261201, 20261231))
+NOISE_RATES = (0.01, 0.05, 0.10)
+COMPONENTS_PER_SIDE = 4
+COMPONENT_EPISODES = 16
+TRAIN_LENGTH = 8
+HELDOUT_PER_PAIR = 100
+HELDOUT_LENGTH = 8
+BOOTSTRAP_REPLICATES = 20_000
+
+
+def _flip_binary_trace(trace, rng: random.Random, rate: float):
+    inputs, outputs = trace
+    return inputs, tuple(int(value) ^ int(rng.random() < rate) for value in outputs)
+
+
+def _flip_encoded_trace(trace, rng: random.Random, rate: float):
+    inputs, outputs = trace
+    encoded = []
+    for value in outputs:
+        intermediate, final = divmod(int(value), 2)
+        intermediate ^= int(rng.random() < rate)
+        final ^= int(rng.random() < rate)
+        encoded.append(2 * intermediate + final)
+    return inputs, tuple(encoded)
+
+
+def _score_final(model, heldout):
+    exact = 0
+    for inputs, expected in heldout:
+        encoded = model.apply(inputs)
+        actual = None if encoded is None else tuple(int(v) % 2 for v in encoded)
+        exact += int(actual == expected)
+    return exact / len(heldout), int(exact == len(heldout))
+
+
+def _score_composed(model, heldout):
+    if model is None:
+        return 0.0, 0
+    exact = 0
+    for inputs, expected in heldout:
+        actual = model.apply(inputs)
+        exact += int(actual == expected)
+    return exact / len(heldout), int(exact == len(heldout))
+
+
+def _safe_discover(traces):
+    try:
+        return discover_stateful_primitive(traces)
+    except ValueError:
+        return None
+
+
+def _seed_run(seed: int) -> dict:
+    root = random.Random(seed)
+    machine_rng = random.Random(root.randrange(2**32))
+    data_rng = random.Random(root.randrange(2**32))
+    first_truth = [_machine(machine_rng) for _ in range(COMPONENTS_PER_SIDE)]
+    second_truth = [_machine(machine_rng) for _ in range(COMPONENTS_PER_SIDE)]
+
+    component_clean = []
+    for group in (first_truth, second_truth):
+        for machine in group:
+            component_clean.append([
+                _trace(machine, data_rng, TRAIN_LENGTH)
+                for _ in range(COMPONENT_EPISODES)
+            ])
+
+    direct_per_pair = (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES) // (COMPONENTS_PER_SIDE**2)
+    direct_clean = {}
+    heldout = {}
+    for i, first in enumerate(first_truth):
+        for j, second in enumerate(second_truth):
+            direct_clean[(i, j)] = [
+                _paired_trace(first, second, data_rng, TRAIN_LENGTH)
+                for _ in range(direct_per_pair)
+            ]
+            truth = compose_stateful_primitives(first, second)
+            heldout[(i, j)] = [
+                _trace(truth, data_rng, HELDOUT_LENGTH)
+                for _ in range(HELDOUT_PER_PAIR)
+            ]
+
+    rows = []
+    for noise_index, rate in enumerate((0.0,) + NOISE_RATES):
+        noise_rng = random.Random(seed ^ (noise_index * 0x9E3779B1) ^ 0x6A09E667)
+        learned_first = []
+        learned_second = []
+        for component_index, clean_traces in enumerate(component_clean):
+            noisy = [
+                _flip_binary_trace(trace, noise_rng, rate)
+                for trace in clean_traces
+            ]
+            learned = _safe_discover(noisy)
+            (learned_first if component_index < COMPONENTS_PER_SIDE else learned_second).append(learned)
+
+        compositional_scores = []
+        direct_scores = []
+        compositional_failures = 0
+        direct_failures = 0
+        for i, first in enumerate(first_truth):
+            for j, second in enumerate(second_truth):
+                truth_heldout = heldout[(i, j)]
+                left = learned_first[i]
+                right = learned_second[j]
+                composed = None
+                if left is not None and right is not None:
+                    try:
+                        composed = compose_stateful_primitives(left, right)
+                    except ValueError:
+                        composed = None
+                comp_score = _score_composed(composed, truth_heldout)
+                compositional_scores.append(comp_score)
+                compositional_failures += int(composed is None)
+
+                direct_traces = [
+                    _flip_encoded_trace(trace, noise_rng, rate)
+                    for trace in direct_clean[(i, j)]
+                ]
+                try:
+                    direct = discover_edsm_mealy(direct_traces)
+                except ValueError:
+                    direct = None
+                if direct is None:
+                    direct_score = (0.0, 0)
+                    direct_failures += 1
+                else:
+                    direct_score = _score_final(direct, truth_heldout)
+                direct_scores.append(direct_score)
+
+        rows.append({
+            "seed": seed,
+            "noise_rate_per_output_bit": rate,
+            "compositional_reuse": {
+                "mean_exact_sequence_rate": float(np.mean([x[0] for x in compositional_scores])),
+                "exact_composed_task_rate": float(np.mean([x[1] for x in compositional_scores])),
+                "failed_component_compositions": compositional_failures,
+            },
+            "direct_edsm_equal_supervision": {
+                "mean_exact_sequence_rate": float(np.mean([x[0] for x in direct_scores])),
+                "exact_composed_task_rate": float(np.mean([x[1] for x in direct_scores])),
+                "failed_direct_models": direct_failures,
+            },
+        })
+    return {"seed": seed, "conditions": rows}
+
+
+def _bootstrap_retention(clean_advantages, stress_advantages, seed):
+    clean = np.asarray(clean_advantages, dtype=np.float64)
+    stress = np.asarray(stress_advantages, dtype=np.float64)
+    rng = np.random.default_rng(seed)
+    indices = rng.integers(0, len(clean), size=(BOOTSTRAP_REPLICATES, len(clean)))
+    clean_draws = clean[indices].mean(axis=1)
+    stress_draws = stress[indices].mean(axis=1)
+    valid = clean_draws > 0
+    if valid.mean() < 0.95:
+        return {
+            "valid_bootstrap_fraction": float(valid.mean()),
+            "retention_95_ci": None,
+            "retention_mean": None,
+            "threshold_pass": False,
+        }
+    ratios = stress_draws[valid] / clean_draws[valid]
+    ci = [float(x) for x in np.quantile(ratios, [0.025, 0.975])]
+    mean_clean = float(clean.mean())
+    mean_stress = float(stress.mean())
+    retention = mean_stress / mean_clean if mean_clean > 0 else None
+    return {
+        "mean_clean_advantage": mean_clean,
+        "mean_stress_advantage": mean_stress,
+        "retention_mean": retention,
+        "retention_95_ci": ci,
+        "valid_bootstrap_fraction": float(valid.mean()),
+        "threshold_pass": bool(mean_clean > 0 and ci[0] >= 0.80),
+    }
+
+
+def run(seeds=SEEDS) -> dict:
+    if len(seeds) < 10 or len(set(seeds)) != len(seeds):
+        raise ValueError("at least ten unique seeds required")
+    per_seed = [_seed_run(int(seed)) for seed in seeds]
+    clean_by_seed = {}
+    stress_by_seed = {rate: {} for rate in NOISE_RATES}
+    for row in per_seed:
+        seed = row["seed"]
+        clean = row["conditions"][0]
+        clean_by_seed[seed] = (
+            clean["compositional_reuse"]["exact_composed_task_rate"]
+            - clean["direct_edsm_equal_supervision"]["exact_composed_task_rate"]
+        )
+        for condition in row["conditions"][1:]:
+            rate = condition["noise_rate_per_output_bit"]
+            stress_by_seed[rate][seed] = (
+                condition["compositional_reuse"]["exact_composed_task_rate"]
+                - condition["direct_edsm_equal_supervision"]["exact_composed_task_rate"]
+            )
+    clean_advantages = [clean_by_seed[s] for s in seeds]
+    summaries = {}
+    for index, rate in enumerate(NOISE_RATES):
+        stress_advantages = [stress_by_seed[rate][s] for s in seeds]
+        result = _bootstrap_retention(
+            clean_advantages, stress_advantages, 20261231 + index
+        )
+        result.update({
+            "noise_rate_per_output_bit": rate,
+            "positive_clean_advantage_seeds": int(sum(x > 0 for x in clean_advantages)),
+            "seed_count": len(seeds),
+        })
+        summaries[str(rate)] = result
+    return {
+        "protocol": {
+            "seeds": list(seeds),
+            "independent_seed_count": len(seeds),
+            "composed_tasks_per_seed": COMPONENTS_PER_SIDE**2,
+            "component_episodes_per_machine": COMPONENT_EPISODES,
+            "direct_episodes_per_composed_task": direct_per_pair if False else 8,
+            "training_event_symbols_per_route": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
+            "heldout_sequences_per_composed_task": HELDOUT_PER_PAIR,
+            "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
+            "comparison": "compositional reuse vs direct EDSM with matched total episode and event-symbol budgets and both supervision channels",
+            "primary_metric": "exact composed-task rate",
+            "retention": "mean paired stress advantage / mean paired clean advantage; seed-cluster percentile bootstrap",
+            "acceptance": "positive clean advantage and lower 95% retention bound >=0.80 at every declared stress level",
+            "bootstrap_replicates": BOOTSTRAP_REPLICATES,
+        },
+        "clean_advantage_seed_summary": {
+            "mean": float(np.mean(clean_advantages)),
+            "positive_seeds": int(sum(x > 0 for x in clean_advantages)),
+            "seed_values": clean_advantages,
+        },
+        "summaries": summaries,
+        "per_seed": per_seed,
+        "scope_warning": "Synthetic binary Mealy-machine composition only; no real-world sequence domain or independent reproduction.",
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    payload = run(tuple(args.seeds))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(payload["summaries"], indent=2))
