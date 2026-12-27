@@ -13,7 +13,7 @@ def _write_valid_manifest(tmp_path):
     artifact = tmp_path / "raw-results.json"
     artifact.write_text('{"tasks": 10}\n', encoding="utf-8")
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "gate": "G1",
         "repository": "MukeshFiroda01/wisdom-ai",
         "code_commit": "a" * 40,
@@ -39,10 +39,38 @@ def _write_valid_manifest(tmp_path):
             "scipy": "1.17.1",
             "blas": "OpenBLAS 0.3.31",
         },
-        "artifacts": [{
-            "path": "raw-results.json",
-            "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
-        }],
+        "execution": {
+            "command": ["python", "-m", "research.nra_event.benchmark_example", "--output", "results.json"],
+            "working_directory": ".",
+            "container_image_digest": "sha256:" + "c" * 64,
+            "python_implementation": "CPython",
+            "thread_environment": {
+                "OMP_NUM_THREADS": "1",
+                "OPENBLAS_NUM_THREADS": "1",
+                "MKL_NUM_THREADS": "1",
+                "NUMEXPR_NUM_THREADS": "1",
+            },
+            "hardware": {
+                "cpu_model": "AMD EPYC 7763",
+                "logical_cpu_count": 4,
+                "architecture": "x86_64",
+                "kernel": "Linux 7.0.0",
+            },
+            "dependency_lock": {
+                "path": "requirements.lock",
+                "sha256": hashlib.sha256(lock.read_bytes()).hexdigest(),
+            },
+        },
+        "artifacts": [
+            {
+                "path": "raw-results.json",
+                "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+            },
+            {
+                "path": "requirements.lock",
+                "sha256": hashlib.sha256(lock.read_bytes()).hexdigest(),
+            },
+        ],
     }
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -170,3 +198,28 @@ def test_manifest_accepts_large_finite_integer_threshold_without_overflow(tmp_pa
     errors = validate_manifest(manifest_path)
 
     assert errors == []
+
+
+
+def test_schema_v2_rejects_unpinned_threads_and_dependency_lock_tampering(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    del manifest["execution"]["thread_environment"]["OPENBLAS_NUM_THREADS"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("thread_environment" in error for error in errors)
+
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    lock = tmp_path / "requirements.lock"
+    lock.write_text("numpy==2.4.7\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    errors = validate_manifest(manifest_path)
+    assert any("dependency_lock.sha256 mismatch" in error for error in errors)
+
+
+def test_schema_v1_remains_backward_compatible(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["schema_version"] = 1
+    manifest.pop("execution")
+    manifest["artifacts"] = manifest["artifacts"][:1]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert validate_manifest(manifest_path) == []
