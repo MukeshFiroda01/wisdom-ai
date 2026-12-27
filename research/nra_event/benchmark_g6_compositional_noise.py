@@ -11,6 +11,7 @@ import numpy as np
 from research.nra_event.benchmark_g4_equal_supervision_control import _machine
 from research.nra_event.stateful_composition import compose_stateful_primitives
 from research.nra_event.stateful_noise_tolerant_edsm import discover_noise_tolerant_edsm
+from research.nra_event.stateful_suffix_noise_tolerant import discover_suffix_denoised_edsm
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 SEEDS = tuple(range(20261201, 20261231))
@@ -104,14 +105,22 @@ def _score_composed(model, heldout):
     return exact / len(heldout), int(exact == len(heldout))
 
 
-def _safe_discover(traces):
+def _safe_discover(traces, suffix_context_length: int | None = None):
     try:
-        return discover_noise_tolerant_edsm(traces)
+        if suffix_context_length is None:
+            return discover_noise_tolerant_edsm(traces)
+        return discover_suffix_denoised_edsm(
+            traces, context_length=suffix_context_length
+        )
     except (ValueError, ArithmeticError):
         return None
 
 
-def _seed_run(seed: int, component_episodes: int = COMPONENT_EPISODES) -> dict:
+def _seed_run(
+    seed: int,
+    component_episodes: int = COMPONENT_EPISODES,
+    suffix_context_length: int | None = None,
+) -> dict:
     if type(component_episodes) is not int or component_episodes < 2 or component_episodes % 2:
         raise ValueError("component_episodes must be an even integer >= 2")
     root = random.Random(seed)
@@ -183,7 +192,7 @@ def _seed_run(seed: int, component_episodes: int = COMPONENT_EPISODES) -> dict:
                 _flip_binary_trace(trace, noise_rng, rate)
                 for trace in clean_traces
             ]
-            learned = _safe_discover(noisy)
+            learned = _safe_discover(noisy, suffix_context_length)
             (learned_first if component_index < COMPONENTS_PER_SIDE else learned_second).append(learned)
 
         compositional_scores = []
@@ -294,12 +303,23 @@ def _bootstrap_retention(clean_advantages, stress_advantages, seed):
     }
 
 
-def run(seeds=SEEDS, component_episodes: int = COMPONENT_EPISODES) -> dict:
+def run(
+    seeds=SEEDS,
+    component_episodes: int = COMPONENT_EPISODES,
+    suffix_context_length: int | None = None,
+) -> dict:
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique seeds required")
     if type(component_episodes) is not int or component_episodes < 2 or component_episodes % 2:
         raise ValueError("component_episodes must be an even integer >= 2")
-    per_seed = [_seed_run(int(seed), component_episodes) for seed in seeds]
+    if suffix_context_length is not None and (
+        type(suffix_context_length) is not int or suffix_context_length < 0
+    ):
+        raise ValueError("suffix_context_length must be None or a non-negative integer")
+    per_seed = [
+        _seed_run(int(seed), component_episodes, suffix_context_length)
+        for seed in seeds
+    ]
     clean_by_seed = {}
     stress_by_seed = {rate: {} for rate in NOISE_RATES}
     for row in per_seed:
@@ -401,7 +421,12 @@ def run(seeds=SEEDS, component_episodes: int = COMPONENT_EPISODES) -> dict:
             "heldout_sequence_length": HELDOUT_LENGTH,
             "strict_disjoint_sequence_split": "equal train/test horizons; unique held-out sequences explicitly rejected if present in either relevant component training inputs or direct learner training inputs",
             "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
-            "component_learner": "prefix-conditioned majority denoising followed by the independent EDSM-inspired Mealy state merger",
+            "component_learner": (
+                "prefix-conditioned majority denoising followed by the independent EDSM-inspired Mealy state merger"
+                if suffix_context_length is None
+                else f"bounded suffix-context majority denoising (context_length={suffix_context_length}) followed by the independent EDSM-inspired Mealy state merger"
+            ),
+            "suffix_context_length": suffix_context_length,
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",

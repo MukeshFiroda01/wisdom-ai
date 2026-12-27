@@ -1,0 +1,41 @@
+import pytest
+
+from research.nra_event.stateful_suffix_noise_tolerant import (
+    suffix_majority_denoise,
+    discover_suffix_denoised_edsm,
+)
+
+
+def test_suffix_context_zero_pools_by_current_event_and_uses_deterministic_tie_break():
+    examples = [
+        ((0, 1), (1, 0)),
+        ((1, 1), (0, 1)),
+    ]
+    cleaned = suffix_majority_denoise(examples, context_length=0)
+    assert cleaned[0][1][1] == 0
+    assert cleaned[1][1][1] == 0
+
+
+def test_suffix_context_preserves_inputs_and_rejects_invalid_traces():
+    examples = [([0, 1], [0, 1]), ([1, 0], [1, 0])]
+    before = [([*x], [*y]) for x, y in examples]
+    first = suffix_majority_denoise(examples, context_length=1)
+    second = suffix_majority_denoise(examples, context_length=1)
+    assert first == second
+    assert examples == before
+    with pytest.raises(ValueError, match="non-negative"):
+        suffix_majority_denoise(examples, context_length=-1)
+    with pytest.raises(ValueError, match="one output"):
+        suffix_majority_denoise([((0, 1), (0,))], context_length=1)
+
+
+def test_suffix_denoised_edsm_handles_empty_and_valid_data():
+    assert discover_suffix_denoised_edsm([], context_length=1) is None
+    examples = [
+        ((0, 1, 0), (0, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+        ((0, 1, 0), (1, 1, 0)),
+        ((0, 1, 1), (0, 1, 1)),
+    ]
+    model = discover_suffix_denoised_edsm(examples, context_length=1)
+    assert model is not None
