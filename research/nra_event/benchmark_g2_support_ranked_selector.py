@@ -15,7 +15,7 @@ from typing import Sequence
 
 import numpy as np
 
-from research.nra_event.benchmark_cross_task_utility_library import _candidate_phrases
+from research.nra_event.benchmark_cross_task_utility_library import _candidate_phrases, _select_by_cross_task_utility
 from research.nra_event.benchmark_g2_cross_task_utility_generalization import _heldout_motif_coverage
 from research.nra_event.benchmark_g2_unseen_compositions import (
     HELDOUT_PROGRAMS, TRAIN_PROGRAMS, _examples,
@@ -106,38 +106,45 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, heldout_limit=None) -> dict:
             task_examples, max_depth=3, min_task_support=3, max_primitives=8
         )
         library = selection["library"]
-        base = _evaluate_method(HELDOUT_PROGRAMS, seed, heldout_limit=heldout_limit)
-        reused = _evaluate_method(HELDOUT_PROGRAMS, seed, library=library, heldout_limit=heldout_limit)
-        coverage = _heldout_motif_coverage(
-            HELDOUT_PROGRAMS if heldout_limit is None else HELDOUT_PROGRAMS[:heldout_limit],
-            selection["candidate_phrases"], selection["selected_phrases"],
-        )
-        serialization_ms_start = time.perf_counter()
+        utility_selection = _select_by_cross_task_utility(task_examples, max_depth=3, min_task_support=3, max_primitives=8)
+        utility_library = utility_selection["library"]
+        selected_programs = HELDOUT_PROGRAMS if heldout_limit is None else HELDOUT_PROGRAMS[:heldout_limit]
+        base = _evaluate_method(selected_programs, seed)
+        reused = _evaluate_method(selected_programs, seed, library=library)
+        utility_reused = _evaluate_method(selected_programs, seed, library=utility_library)
+        coverage = _heldout_motif_coverage(selected_programs, selection["candidate_phrases"], selection["selected_phrases"])
+        utility_coverage = _heldout_motif_coverage(selected_programs, utility_selection["candidate_phrases"], utility_selection["selected_phrases"])
+        serialization_started = time.perf_counter()
         serialized = json.dumps(library, sort_keys=True, separators=(",", ":")).encode()
-        serialization_ms = (time.perf_counter() - serialization_ms_start) * 1000.0
+        serialization_ms = (time.perf_counter() - serialization_started) * 1000.0
+        utility_serialization_started = time.perf_counter()
+        utility_serialized = json.dumps(utility_library, sort_keys=True, separators=(",", ":")).encode()
+        utility_serialization_ms = (time.perf_counter() - utility_serialization_started) * 1000.0
         setup_ms = selection["discovery_and_selection_wall_ms"] + serialization_ms
+        utility_setup_ms = float(utility_selection["discovery_wall_ms"]) + float(utility_selection["selection_wall_ms"]) + utility_serialization_ms
         total_reuse_ms = setup_ms + reused["reuse_wall_ms"]
+        utility_total_reuse_ms = utility_setup_ms + utility_reused["reuse_wall_ms"]
         saving = (base["reuse_wall_ms"] - total_reuse_ms) / base["reuse_wall_ms"] if base["reuse_wall_ms"] else None
+        utility_saving = (base["reuse_wall_ms"] - utility_total_reuse_ms) / base["reuse_wall_ms"] if base["reuse_wall_ms"] else None
         rows.append({
             "seed": seed,
             "selected_library": {name: list(body) for name, body in library.items()},
+            "utility_greedy_library": {name: list(body) for name, body in utility_library.items()},
             "candidate_phrase_count": len(selection["candidate_phrases"]),
-            "selected_phrase_support": {
-                "/".join(phrase): selection["support"]["/".join(phrase)]
-                for phrase in selection["selected_phrases"]
-            },
+            "selected_phrase_support": {"/".join(phrase): selection["support"]["/".join(phrase)] for phrase in selection["selected_phrases"]},
             "candidate_programs_examined": selection["candidate_programs_examined"],
             "library_storage_bytes": len(serialized),
+            "utility_greedy_library_storage_bytes": len(utility_serialized),
             "setup_wall_ms": setup_ms,
+            "utility_greedy_setup_wall_ms": utility_setup_ms,
             "baseline": base,
             "support_ranked": reused,
+            "utility_greedy": utility_reused,
             "end_to_end_wall_saving_fraction": saving,
+            "utility_greedy_end_to_end_wall_saving_fraction": utility_saving,
             "heldout_motif_coverage": coverage,
+            "utility_greedy_motif_coverage": utility_coverage,
         })
-    baseline_rates = [row["baseline"]["exact_rate"] for row in rows]
-    reuse_rates = [row["support_ranked"]["exact_rate"] for row in rows]
-    deltas = [b-a for a,b in zip(baseline_rates,reuse_rates)]
-    savings = [row["end_to_end_wall_saving_fraction"] for row in rows if row["end_to_end_wall_saving_fraction"] is not None]
     return {
         "protocol": {
             "seeds": list(seeds),
@@ -159,10 +166,16 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, heldout_limit=None) -> dict:
             "baseline_seed_cluster_95_ci": _ci(baseline_rates, 20261251),
             "support_ranked_mean_exact_rate": float(np.mean(reuse_rates)),
             "support_ranked_seed_cluster_95_ci": _ci(reuse_rates, 20261252),
+            "utility_greedy_mean_exact_rate": float(np.mean(utility_rates)),
+            "utility_greedy_seed_cluster_95_ci": _ci(utility_rates, 20261254),
+            "paired_delta_support_minus_utility_greedy": float(np.mean(support_minus_utility)),
+            "support_minus_utility_seed_cluster_95_ci": _ci(support_minus_utility, 20261255),
             "paired_delta_support_minus_baseline": float(np.mean(deltas)),
             "paired_delta_seed_cluster_95_ci": _ci(deltas, 20261253),
             "seeds_at_or_above_95_percent": int(sum(x >= 0.95 for x in reuse_rates)),
             "mean_end_to_end_wall_saving_fraction": float(np.mean(savings)) if savings else None,
+            "mean_utility_greedy_end_to_end_wall_saving_fraction": float(np.mean(utility_savings)) if utility_savings else None,
+            "mean_utility_greedy_motif_recall": float(np.mean([row["utility_greedy_motif_coverage"]["selected_unique_motif_recall"] for row in rows])),
             "mean_selected_motif_recall": float(np.mean([row["heldout_motif_coverage"]["selected_unique_motif_recall"] for row in rows])),
             "mean_candidate_pool_motif_recall": float(np.mean([row["heldout_motif_coverage"]["candidate_unique_motif_recall"] for row in rows])),
             "mean_selected_library_coverage_rate": float(np.mean([row["heldout_motif_coverage"]["selected_library_coverage_rate"] for row in rows])),
