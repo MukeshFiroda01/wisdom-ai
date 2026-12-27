@@ -21,6 +21,9 @@ def test_g6_composition_noise_protocol_reports_clean_advantage_and_retention():
     assert result["protocol"]["direct_supervised_output_bits_total"] == 3072
     assert result["protocol"]["direct_to_component_supervised_output_bit_ratio"] == 2.0
     assert "not claimed to be bit-budget matched" in result["protocol"]["budget_interpretation"]
+    assert "raw output-bit budgets are not matched" in result["protocol"]["comparison"]
+    assert "direct_edsm_equal_supervision" not in str(result)
+    assert "direct_edsm" in result["per_seed"][0]["conditions"][0]
     assert set(result["summaries"]) == {"0.01", "0.05", "0.1"}
     assert all(row["seed_count"] == 10 for row in result["summaries"].values())
     assert all("threshold_pass" in row for row in result["summaries"].values())
