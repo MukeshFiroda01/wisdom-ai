@@ -50,6 +50,11 @@ def _select_by_task_coverage(
                 phrase = tuple(candidate[start : start + 2])
                 phrase_tasks.setdefault(phrase, set()).add(task_index)
 
+    phrase_tasks = {
+        phrase: tasks
+        for phrase, tasks in phrase_tasks.items()
+        if len(tasks) >= min_task_support
+    }
     candidate_set = set(phrases)
     if candidate_set != set(phrase_tasks):
         raise AssertionError("task-level phrase support disagrees with candidate discovery")
