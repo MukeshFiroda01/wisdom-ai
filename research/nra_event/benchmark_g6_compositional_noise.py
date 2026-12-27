@@ -183,8 +183,10 @@ def _seed_run(seed: int) -> dict:
 
         compositional_scores = []
         direct_scores = []
+        direct_final_only_scores = []
         compositional_failures = 0
         direct_failures = 0
+        direct_final_only_failures = 0
         for i, first in enumerate(first_truth):
             for j, second in enumerate(second_truth):
                 truth_heldout = heldout[(i, j)]
@@ -215,6 +217,26 @@ def _seed_run(seed: int) -> dict:
                     direct_score = _score_final(direct, truth_heldout)
                 direct_scores.append(direct_score)
 
+                # Same direct demonstrations and input-event budget, but retain
+                # only the final output bit. This matches the aggregate
+                # component learners' supervised output-bit budget.
+                final_only_traces = [
+                    (inputs, tuple(int(value) % 2 for value in outputs))
+                    for inputs, outputs in direct_traces
+                ]
+                try:
+                    direct_final_only = discover_edsm_mealy(final_only_traces)
+                except ValueError:
+                    direct_final_only = None
+                if direct_final_only is None:
+                    direct_final_only_score = (0.0, 0)
+                    direct_final_only_failures += 1
+                else:
+                    direct_final_only_score = _score_composed(
+                        direct_final_only, truth_heldout
+                    )
+                direct_final_only_scores.append(direct_final_only_score)
+
         rows.append({
             "seed": seed,
             "noise_rate_per_output_bit": rate,
@@ -227,6 +249,11 @@ def _seed_run(seed: int) -> dict:
                 "mean_exact_sequence_rate": float(np.mean([x[0] for x in direct_scores])),
                 "exact_composed_task_rate": float(np.mean([x[1] for x in direct_scores])),
                 "failed_direct_models": direct_failures,
+            },
+            "direct_edsm_final_only_bit_matched": {
+                "mean_exact_sequence_rate": float(np.mean([x[0] for x in direct_final_only_scores])),
+                "exact_composed_task_rate": float(np.mean([x[1] for x in direct_final_only_scores])),
+                "failed_direct_models": direct_final_only_failures,
             },
         })
     return {"seed": seed, "conditions": rows, "split_audit": {f"{i}-{j}": heldout_overlap[(i, j)] for i in range(COMPONENTS_PER_SIDE) for j in range(COMPONENTS_PER_SIDE)}}
@@ -282,6 +309,20 @@ def run(seeds=SEEDS) -> dict:
                 - condition["direct_edsm"]["exact_composed_task_rate"]
             )
     clean_advantages = [clean_by_seed[s] for s in seeds]
+    clean_final_only_advantages = [
+        row["conditions"][0]["compositional_reuse"]["exact_composed_task_rate"]
+        - row["conditions"][0]["direct_edsm_final_only_bit_matched"]["exact_composed_task_rate"]
+        for row in per_seed
+    ]
+    stress_final_only_by_seed = {rate: {} for rate in NOISE_RATES}
+    for row in per_seed:
+        seed = row["seed"]
+        for condition in row["conditions"][1:]:
+            rate = condition["noise_rate_per_output_bit"]
+            stress_final_only_by_seed[rate][seed] = (
+                condition["compositional_reuse"]["exact_composed_task_rate"]
+                - condition["direct_edsm_final_only_bit_matched"]["exact_composed_task_rate"]
+            )
     summaries = {}
     for index, rate in enumerate(NOISE_RATES):
         stress_advantages = [stress_by_seed[rate][s] for s in seeds]
@@ -294,6 +335,41 @@ def run(seeds=SEEDS) -> dict:
             "seed_count": len(seeds),
         })
         summaries[str(rate)] = result
+    bit_matched_summaries = {}
+    for index, rate in enumerate(NOISE_RATES):
+        stress_advantages = [stress_final_only_by_seed[rate][s] for s in seeds]
+        result = _bootstrap_retention(
+            clean_final_only_advantages,
+            stress_advantages,
+            20261301 + index,
+        )
+        result.update({
+            "noise_rate_per_output_bit": rate,
+            "positive_clean_advantage_seeds": int(
+                sum(x > 0 for x in clean_final_only_advantages)
+            ),
+            "seed_count": len(seeds),
+            "comparator": "direct EDSM trained only on final output bits",
+        })
+        bit_matched_summaries[str(rate)] = result
+
+    # A robustness claim must survive both the information-richer direct
+    # comparator and the output-bit-budget-matched direct comparator.
+    gate_acceptance = {
+        "unmatched_direct_comparator_all_noise_levels": all(
+            row["threshold_pass"] for row in summaries.values()
+        ),
+        "bit_budget_matched_direct_comparator_all_noise_levels": all(
+            row["threshold_pass"] for row in bit_matched_summaries.values()
+        ),
+        "overall_threshold_pass": (
+            all(row["threshold_pass"] for row in summaries.values())
+            and all(row["threshold_pass"] for row in bit_matched_summaries.values())
+        ),
+        "required_noise_levels": [str(rate) for rate in NOISE_RATES],
+        "required_lower_95_retention_bound": 0.80,
+    }
+
     return {
         "protocol": {
             "seeds": list(seeds),
@@ -306,6 +382,8 @@ def run(seeds=SEEDS) -> dict:
             "direct_training_episode_count_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR,
             "component_supervised_output_bits_total": 2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH,
             "direct_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH * 2,
+            "direct_final_only_supervised_output_bits_total": (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH,
+            "direct_final_only_to_component_supervised_output_bit_ratio": 1.0,
             "direct_to_component_supervised_output_bit_ratio": (
                 (COMPONENTS_PER_SIDE ** 2) * DIRECT_EPISODES_PER_PAIR * TRAIN_LENGTH * 2
                 / (2 * COMPONENTS_PER_SIDE * COMPONENT_EPISODES * TRAIN_LENGTH)
@@ -317,7 +395,7 @@ def run(seeds=SEEDS) -> dict:
             "strict_disjoint_sequence_split": "equal train/test horizons; unique held-out sequences explicitly rejected if present in either relevant component training inputs or direct learner training inputs",
             "heldout_split": "unique per pair and explicitly disjoint from both component learners and the direct equal-supervision learner training inputs",
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
-            "comparison": "compositional reuse vs direct EDSM with matched total episode and input-event-symbol counts; direct receives two supervised output bits per event while component learners receive one bit per event, so raw output-bit budgets are not matched",
+            "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",
             "retention": "mean paired stress advantage / mean paired clean advantage; seed-cluster percentile bootstrap",
             "acceptance": "positive clean advantage and lower 95% retention bound >=0.80 at every declared stress level",
@@ -329,6 +407,8 @@ def run(seeds=SEEDS) -> dict:
             "seed_values": clean_advantages,
         },
         "summaries": summaries,
+        "bit_budget_matched_direct_final_only_summaries": bit_matched_summaries,
+        "gate_acceptance": gate_acceptance,
         "per_seed": per_seed,
         "scope_warning": "Synthetic binary Mealy-machine composition only; no real-world sequence domain or independent reproduction.",
     }
@@ -342,4 +422,8 @@ if __name__ == "__main__":
     payload = run(tuple(args.seeds))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    print(json.dumps(payload["summaries"], indent=2))
+    print(json.dumps({
+        "unmatched_direct_comparator": payload["summaries"],
+        "bit_budget_matched_direct_comparator": payload["bit_budget_matched_direct_final_only_summaries"],
+        "gate_acceptance": payload["gate_acceptance"],
+    }, indent=2))
