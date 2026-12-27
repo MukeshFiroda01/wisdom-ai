@@ -60,13 +60,22 @@ def run(
             )
             selection_wall_ms = (time.perf_counter() - started) * 1000.0
             selection_cpu_ms = (time.process_time() - selection_cpu_started) * 1000.0
+            serialization_wall_started = time.perf_counter()
+            serialization_cpu_started = time.process_time()
+            serialized_library = json.dumps(
+                selection["library"], sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+            serialization_wall_ms = (time.perf_counter() - serialization_wall_started) * 1000.0
+            serialization_cpu_ms = (time.process_time() - serialization_cpu_started) * 1000.0
             reuse_cpu_started = time.process_time()
             evaluated = _evaluate_method(
                 selected_programs, seed, library=selection["library"]
             )
             reuse_cpu_ms = (time.process_time() - reuse_cpu_started) * 1000.0
-            total_lifecycle_wall_ms = selection_wall_ms + evaluated["reuse_wall_ms"]
-            total_lifecycle_cpu_ms = selection_cpu_ms + reuse_cpu_ms
+            total_lifecycle_wall_ms = (
+                selection_wall_ms + serialization_wall_ms + evaluated["reuse_wall_ms"]
+            )
+            total_lifecycle_cpu_ms = selection_cpu_ms + serialization_cpu_ms + reuse_cpu_ms
             baseline_wall_ms = baseline["reuse_wall_ms"]
             size_rows.append({
                 "max_library_size": size,
@@ -82,7 +91,9 @@ def run(
                 "candidate_discovery_cpu_ms": selection["discovery_cpu_ms"],
                 "selection_utility_wall_ms": selection["selection_utility_wall_ms"],
                 "selection_utility_cpu_ms": selection["selection_utility_cpu_ms"],
-                "library_storage_bytes": selection["library_json_bytes"],
+                "library_storage_bytes": len(serialized_library),
+                "serialization_wall_ms": serialization_wall_ms,
+                "serialization_cpu_ms": serialization_cpu_ms,
                 "reuse_cpu_ms": reuse_cpu_ms,
                 "total_lifecycle_wall_ms": total_lifecycle_wall_ms,
                 "total_lifecycle_cpu_ms": total_lifecycle_cpu_ms,
@@ -164,7 +175,7 @@ def run(
             "paired_design": "same seed-specific training examples and held-out tasks for every library size",
             "heldout_never_used_for_selection": True,
             "primary_metric": "exact held-out program success on all eight held-out examples",
-            "lifecycle_cost": "candidate discovery + utility selection + held-out reuse; CPU and wall time reported separately",
+            "lifecycle_cost": "candidate discovery + utility selection + library serialization + held-out reuse; CPU and wall time reported separately",
             "storage": "serialized library bytes reported per seed and capacity",
             "bootstrap_unit": "independent seed",
             "bootstrap_replicates": 20000,
