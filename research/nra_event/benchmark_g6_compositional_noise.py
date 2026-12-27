@@ -10,7 +10,8 @@ import numpy as np
 
 from research.nra_event.benchmark_g4_equal_supervision_control import _machine
 from research.nra_event.stateful_composition import compose_stateful_primitives
-from research.nra_event.stateful_noise_tolerant_edsm import discover_noise_tolerant_edsm\nfrom research.nra_event.stateful_suffix_noise_tolerant import discover_suffix_denoised_edsm
+from research.nra_event.stateful_noise_tolerant_edsm import discover_noise_tolerant_edsm
+from research.nra_event.stateful_suffix_noise_tolerant import discover_suffix_denoised_edsm
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
 SEEDS = tuple(range(20261201, 20261231))
