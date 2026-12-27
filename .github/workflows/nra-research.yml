@@ -280,3 +280,30 @@ jobs:
           name: nra-g2-task-coverage-selector
           path: artifacts/g2-task-coverage-selector.json
           if-no-files-found: error
+
+  g2-utility-library-size-sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: python -m pip install numpy pytest
+      - name: Test G2 utility-library size sweep
+        run: python -m pytest -q tests/research/test_nra_event_g2_utility_library_size_sweep.py
+      - name: Run 30-seed paired library-size sweep
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g2_utility_library_size_sweep \
+            --seeds 20261201 20261202 20261203 20261204 20261205 20261206 20261207 20261208 20261209 20261210 \
+                    20261211 20261212 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 \
+                    20261221 20261222 20261223 20261224 20261225 20261226 20261227 20261228 20261229 20261230 \
+            --library-sizes 4 8 12 16 \
+            --output artifacts/g2-utility-library-size-sweep.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g2-utility-library-size-sweep
+          path: artifacts/g2-utility-library-size-sweep.json
+          if-no-files-found: error
