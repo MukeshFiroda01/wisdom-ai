@@ -110,8 +110,8 @@ jobs:
       - name: Validate coverage and calculate paired seed-cluster interval
         run: |
           mkdir -p artifacts/summary
-          python -m research.nra_event.aggregate_contextual_global_baseline_sensitivity \\
-            artifacts/g1-global-baseline-sensitivity/*.json \\
+          python -m research.nra_event.aggregate_contextual_global_baseline_sensitivity \
+            artifacts/g1-global-baseline-sensitivity/*.json \
             --output artifacts/summary/g1-global-baseline-sensitivity-aggregate.json
       - uses: actions/upload-artifact@v4
         with:
