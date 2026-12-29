@@ -280,3 +280,13 @@ def test_schema_v2_synthetic_manifest_requires_generator_in_artifacts(tmp_path):
     errors = validate_manifest(manifest_path)
 
     assert any("generator source must be listed" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_reports_missing_generator_path_without_crashing(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    del manifest["dataset"]["generator_path"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path" in error for error in errors)
