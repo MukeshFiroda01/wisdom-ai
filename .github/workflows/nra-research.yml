@@ -320,16 +320,16 @@ jobs:
       - run: python -m pip install numpy scipy pytest
       - name: Test pair-lookahead selector
         run: python -m pytest -q tests/research/test_nra_event_g2_pair_lookahead_selector.py
-      - name: Run ten-seed pair-lookahead diagnostic
+      - name: Run ten-seed pair-lookahead lifecycle and break-even audit
         run: |
           mkdir -p artifacts
           python -m research.nra_event.benchmark_g2_pair_lookahead_selector \
             --seeds 20261201 20261202 20261203 20261204 20261205 \
                     20261206 20261207 20261208 20261209 20261210 \
             --shortlist-size 12 \
-            --output artifacts/g2-pair-lookahead-selector.json
+            --output artifacts/g5-selector-lifecycle-break-even.json
       - uses: actions/upload-artifact@v4
         with:
-          name: nra-g2-pair-lookahead-selector
-          path: artifacts/g2-pair-lookahead-selector.json
+          name: nra-g5-selector-lifecycle-break-even
+          path: artifacts/g5-selector-lifecycle-break-even.json
           if-no-files-found: error
