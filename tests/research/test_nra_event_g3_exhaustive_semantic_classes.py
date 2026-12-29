@@ -1,5 +1,3 @@
-from itertools import product
-
 import pytest
 
 from research.nra_event.benchmark_g3_exhaustive_semantic_classes import (
@@ -7,7 +5,6 @@ from research.nra_event.benchmark_g3_exhaustive_semantic_classes import (
     audit,
     finite_input_domain,
 )
-from research.nra_event.program_induction import execute
 
 
 def test_finite_input_domain_is_complete_for_declared_lengths():
