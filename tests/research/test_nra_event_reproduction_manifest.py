@@ -297,3 +297,13 @@ def test_schema_v2_synthetic_manifest_reports_missing_generator_path_without_cra
     errors = validate_manifest(manifest_path)
 
     assert any("generator_path" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_reports_unresolvable_generator_path(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["dataset"]["generator_path"] = "bad\u0000path.py"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path could not be resolved" in error for error in errors)
