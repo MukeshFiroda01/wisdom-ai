@@ -122,5 +122,5 @@ def test_sensitivity_aggregator_reports_paired_seed_bootstrap(tmp_path):
     assert result["modes"]["strict"]["exact"] == 540
     assert result["modes"]["minimum_bic_global_baseline"]["exact"] == 570
     assert result["paired_outcomes"]["diagnostic_only_exact"] == 30
-    assert result["diagnostic_minus_strict_exact_recovery_rate"] == 0.05
+    assert abs(result["diagnostic_minus_strict_exact_recovery_rate"] - 0.05) < 1e-12
     assert result["gate_pass_claimed"] is False
