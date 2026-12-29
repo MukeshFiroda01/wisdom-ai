@@ -80,3 +80,22 @@ def test_wide_null_selection_family_is_actually_64_dimensional():
     )
     assert x.shape == (100, 64)
     assert y.shape == (100,)
+
+
+def test_g1_alternative_null_interval_resamples_independent_seed_clusters():
+    from research.nra_event.benchmark_contextual_alternative_nulls import (
+        _seed_cluster_interval,
+    )
+
+    rows = [
+        {"seed": 1, "accepted": 0},
+        {"seed": 2, "accepted": 1},
+        {"seed": 3, "accepted": 0},
+        {"seed": 4, "accepted": 1},
+    ]
+    estimate, interval = _seed_cluster_interval(
+        rows, tasks_per_seed=10, replicates=2000, seed=12345
+    )
+    assert estimate == pytest.approx(0.05)
+    assert len(interval) == 2
+    assert 0.0 <= interval[0] <= estimate <= interval[1] <= 1.0
