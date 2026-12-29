@@ -1765,3 +1765,9 @@ Interpretation:
 - Added regression tests for abstention-aware requested-task intervals and a seed that abstains on every task.
 - PR #92 latest head: 67fa76918d5d6c0d2bbc8d3ea870ba6fb8235ad3. The pooled-global abstention workflow run 52589818367 is queued. No tests or benchmark outcomes are claimed from that run.
 - This is a reporting/aggregation correction. It does not change G1's frozen thresholds or status; G1 remains failed pending adequately powered calibration and sensitivity evidence.
+
+### G1 shard integrity follow-up (2026-12-30)
+- Tightened PR #92 shard parsing: reject boolean seed IDs, malformed family-result/per-seed objects, verifier counts exceeding proposal denominators, and train-reuse diagnostic counts exceeding proposal denominators.
+- Added a regression test for inconsistent verifier denominators and corrected a stale test name that said 210 shards while asserting the required 240.
+- Latest G1 commits: aggregator 4669010cb4d3fed0cfb576a3c5cdb149b39a40f3; tests f20316028a02f5bec8a3b3e0cbb91be160e54ae4.
+- These are validation/reporting improvements only. No benchmark execution or gate result is inferred from code changes.
