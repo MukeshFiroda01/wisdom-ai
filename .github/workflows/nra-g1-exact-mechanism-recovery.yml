@@ -11,6 +11,7 @@ on:
       - "research/nra_event/contextual_sparse_affine.py"
       - "research/nra_event/noisy_sparse_affine_discovery.py"
       - "tests/research/test_nra_event_contextual_mechanism_recovery.py"
+      - "tests/research/test_nra_event_global_baseline_sensitivity.py"
       - "research/nra_event/aggregate_contextual_mechanism_recovery.py"
       - "tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py"
       - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
@@ -33,7 +34,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install numpy pytest
-      - run: python -m pytest -q tests/research/test_nra_event_contextual_mechanism_recovery.py tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py
+      - run: python -m pytest -q tests/research/test_nra_event_contextual_mechanism_recovery.py tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py tests/research/test_nra_event_global_baseline_sensitivity.py
   mechanism-recovery-shards:
     needs: regression-tests
     runs-on: ubuntu-latest
