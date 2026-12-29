@@ -14,7 +14,7 @@ from pathlib import Path
 
 from research.nra_event.program_induction import OPERATORS, execute
 
-ALPHABET = (-1, 0, 1)
+ALPHABET = (-2, -1, 0, 1, 2)
 
 
 def finite_input_domain(max_length: int = 3):
@@ -59,7 +59,7 @@ def audit(max_depth: int = 5, max_input_length: int = 3):
             "max_input_length_inclusive": max_input_length,
             "input_alphabet": list(ALPHABET),
             "input_count": len(inputs),
-            "input_domain": "all tuples of length 0..max_input_length over {-1,0,1}",
+            "input_domain": "all tuples of length 0..max_input_length over {-2,-1,0,1,2}",
             "equivalence_definition": "two programs share a class iff their complete output tuples match on every declared input",
             "scope": "finite-domain observational equivalence only; not global semantic equivalence over arbitrary integer sequences",
         },
