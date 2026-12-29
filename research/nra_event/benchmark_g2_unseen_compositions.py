@@ -1,6 +1,7 @@
 """G2 held-out program-composition audit with a conventional BFS baseline.
 
-The 432 held-out programs cover every ordered pair of distinct operators,\nwith six unseen third-operator continuations per pair. Each
+The 432 held-out programs cover every ordered pair of distinct operators,
+with six unseen third-operator continuations per pair. Each
 composition family shares a two-operator motif, learned only from separate
 training compositions. The DSL vocabulary is supplied to both methods.
 """
@@ -71,7 +72,12 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         min_task_support=3,
     )
     library = discovery["library"]
-    # Generator-aware diagnostics are computed only after discovery. They do not\n    # influence candidate selection, library learning, or held-out synthesis.\n    learned_bodies = {tuple(body) for body in library.values()}\n    intended_motifs = set(MOTIFS)\n    recovered_motifs = learned_bodies & intended_motifs\n    if len(library) < len(MOTIFS):
+    # Generator-aware diagnostics are computed only after discovery. They do not
+    # influence candidate selection, library learning, or held-out synthesis.
+    learned_bodies = {tuple(body) for body in library.values()}
+    intended_motifs = set(MOTIFS)
+    recovered_motifs = learned_bodies & intended_motifs
+    if len(library) < len(MOTIFS):
         # Keep the result honest; the benchmark still runs, but reports the
         # number of learned motifs rather than assuming complete library recovery.
         pass
@@ -112,7 +118,17 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         "training_examples_per_program": train_examples,
         "heldout_examples_per_program": heldout_examples,
         "learned_library": {name: list(body) for name, body in library.items()},
-        "learned_motif_count": len(library),\n        "generator_audit": {\n            "intended_motif_count": len(intended_motifs),\n            "exact_motifs_recovered": len(recovered_motifs),\n            "motif_recall": len(recovered_motifs) / len(intended_motifs),\n            "library_macro_precision": (len(recovered_motifs) / len(learned_bodies)) if learned_bodies else 0.0,\n            "unintended_macro_bodies": [list(body) for body in sorted(learned_bodies - intended_motifs)],\n            "note": "Post-discovery diagnostic only; generator labels are not used by discovery or selection.",\n        },\n        "candidate_count_mean": mean(discovery["candidate_counts_per_task"]),\n        "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
+        "learned_motif_count": len(library),
+        "generator_audit": {
+            "intended_motif_count": len(intended_motifs),
+            "exact_motifs_recovered": len(recovered_motifs),
+            "motif_recall": len(recovered_motifs) / len(intended_motifs),
+            "library_macro_precision": (len(recovered_motifs) / len(learned_bodies)) if learned_bodies else 0.0,
+            "unintended_macro_bodies": [list(body) for body in sorted(learned_bodies - intended_motifs)],
+            "note": "Post-discovery diagnostic only; generator labels are not used by discovery or selection.",
+        },
+        "candidate_count_mean": mean(discovery["candidate_counts_per_task"]),
+        "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
         "candidate_sets_examined": discovery["candidates_examined_total"],
         "library_discovery_elapsed_ms": discovery["enumeration_elapsed_ms"],
         "baseline": {
@@ -157,7 +173,8 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
         "protocol": {
             "seeds": list(seeds),
             "independent_seed_count": len(seeds),
-            "motif_pair_count": len(MOTIFS),\n            "unique_heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
+            "motif_pair_count": len(MOTIFS),
+            "unique_heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
             "heldout_task_seed_units": len(HELDOUT_PROGRAMS) * len(seeds),
             "unique_heldout_programs_across_protocol": len(HELDOUT_PROGRAMS),
             "training_programs_per_seed": len(TRAIN_PROGRAMS),
@@ -180,12 +197,14 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "shared_library_minus_baseline_mean": float((library-baseline).mean()),
             "paired_seed_bootstrap_delta_95_ci": ci(delta_draws),
             "shared_library_seeds_at_or_above_95_percent": int(np.sum(library >= 0.95)),
-            "median_learned_motif_count": float(np.median([row["learned_motif_count"] for row in rows])),\n            "mean_generator_motif_recall": float(mean(row["generator_audit"]["motif_recall"] for row in rows)),\n            "mean_library_macro_precision": float(mean(row["generator_audit"]["library_macro_precision"] for row in rows)),
+            "median_learned_motif_count": float(np.median([row["learned_motif_count"] for row in rows])),
+            "mean_generator_motif_recall": float(mean(row["generator_audit"]["motif_recall"] for row in rows)),
+            "mean_library_macro_precision": float(mean(row["generator_audit"]["library_macro_precision"] for row in rows)),
         },
         "per_seed": rows,
         "interpretation": (
             "A G2 pass requires the shared-library method to reach at least 95% "
-            "exact generalization across the 204 held-out programs per seed, with "
+            "exact generalization across the 432 held-out programs per seed, with "
             "the seed-level confidence interval and baseline comparison inspected. "
             "Passing this bounded DSL benchmark is not evidence of open-world program synthesis."
         ),
