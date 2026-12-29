@@ -60,3 +60,31 @@ def test_suffix_denoiser_accepts_integral_numpy_symbols():
     examples = [(np.asarray([0, 1], dtype=np.int64), np.asarray([1, 0], dtype=np.int64))]
     cleaned = suffix_majority_denoise(examples, context_length=1)
     assert cleaned == (((0, 1), (1, 0)),)
+
+
+def test_hierarchical_suffix_backoff_shrinks_sparse_context_to_parent():
+    from research.nra_event.stateful_suffix_noise_tolerant import hierarchical_suffix_denoise
+
+    examples = [
+        ((0, 1, 0), (0, 0, 0)),
+        ((0, 1, 0), (0, 1, 0)),
+        ((1, 1, 0), (1, 1, 1)),
+        ((1, 1, 0), (1, 1, 1)),
+        ((1, 1, 0), (1, 1, 1)),
+    ]
+    cleaned = hierarchical_suffix_denoise(
+        examples, context_length=2, prior_strength=20.0
+    )
+    # The rare (0, 1) context is pulled toward the better-supported (1) parent.
+    assert cleaned[0][1][2] == 1
+
+
+def test_hierarchical_suffix_backoff_validates_prior_and_symbols():
+    from research.nra_event.stateful_suffix_noise_tolerant import hierarchical_suffix_denoise
+
+    with pytest.raises(ValueError, match="finite positive"):
+        hierarchical_suffix_denoise([((0,), (1,))], context_length=1, prior_strength=0)
+    with pytest.raises(ValueError, match="finite positive"):
+        hierarchical_suffix_denoise([((0,), (1,))], context_length=1, prior_strength=float("nan"))
+    with pytest.raises(ValueError, match="symbols must be integers"):
+        hierarchical_suffix_denoise([((0.5,), (1,))], context_length=1)
