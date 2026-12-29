@@ -3,18 +3,20 @@ name: NRA G2 200-plus unseen composition audit
 on:
   pull_request:
     paths:
-      - "research/nra_event/benchmark_g2_unseen_compositions.py"\n      - "research/nra_event/benchmark_g2_unseen_motif_families.py"
+      - "research/nra_event/benchmark_g2_unseen_compositions.py"
+      - "research/nra_event/benchmark_g2_unseen_motif_families.py"
       - "research/nra_event/program_candidate_induction.py"
       - "research/nra_event/program_library_synthesis.py"
       - "research/nra_event/program_induction.py"
-      - "tests/research/test_nra_event_g2_unseen_compositions.py"\n      - "tests/research/test_nra_event_g2_unseen_motif_families.py"
+      - "tests/research/test_nra_event_g2_unseen_compositions.py"
+      - "tests/research/test_nra_event_g2_unseen_motif_families.py"
       - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: g2-composition-audit-${{ github.event.pull_request.number || github.ref }}
+  group: g2-composition-audit-\${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -31,6 +33,7 @@ jobs:
         run: |
           python -m pytest -q \
             tests/research/test_nra_event_g2_unseen_compositions.py \
+            tests/research/test_nra_event_g2_unseen_motif_families.py \
             tests/research/test_nra_event_joint_program_library.py \
             tests/research/test_nra_event_program_induction.py \
             tests/research/test_nra_event_program_library.py \
@@ -54,10 +57,18 @@ jobs:
             --seeds 20270101 20270102 20270103 20270104 20270105 \
             --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
             --output artifacts/g2-432-composition-coverage-pilot.json
-      - name: Run stricter 216-task unseen-motif-family audit\n        run: |\n          python -m research.nra_event.benchmark_g2_unseen_motif_families \\\n            --seeds 20270111 20270112 20270113 20270114 20270115 \\\n            --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \\\n            --output artifacts/g2-unseen-motif-families.json\n      - name: Upload raw results
+      - name: Run stricter 216-task unseen-motif-family audit
+        run: |
+          python -m research.nra_event.benchmark_g2_unseen_motif_families \
+            --seeds 20270111 20270112 20270113 20270114 20270115 \
+            --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
+            --output artifacts/g2-unseen-motif-families.json
+      - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nra-g2-432-composition-coverage-pilot
-          path: artifacts/g2-432-composition-coverage-pilot.json\n            artifacts/g2-unseen-motif-families.json
+          path: |
+            artifacts/g2-432-composition-coverage-pilot.json
+            artifacts/g2-unseen-motif-families.json
           if-no-files-found: warn
