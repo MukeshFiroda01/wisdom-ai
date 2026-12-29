@@ -1635,3 +1635,38 @@ Interpretation:
 - Preserved that existing family and added a separately named `wide_null_selection` with 64 predictors (12 core generator variables plus 52 independent nuisance dimensions). The response remains a no-context-switch null; discovery still has a two-feature cap.
 - The sampler and protocol record the family-specific dimension, and tests check 64-dimensional shape plus common-random-number consistency of the core and response across feature widths.
 - No calibration result is available yet. This is an additional stress family, not a replacement for the existing null matrix; false acceptance, proposal coverage, unavailable p-values and abstentions must all be reported. G1 remains failed.
+
+
+## 2026-12-29 parallel work continuation — G1/G2/G6/G7
+
+### G1: wider null and seed-cluster uncertainty
+- Extended draft PR #92: https://github.com/MukeshFiroda01/wisdom-ai/pull/92
+- The new 64-feature null family remains separate from the 12-feature correlated-selection family. It adds 52 independent nuisance dimensions while preserving the same core predictors and response under common random numbers.
+- Added seed-cluster bootstrap intervals for independent-verifier acceptance. All tasks from one seed are resampled together; the previous task-level Wilson interval remains descriptive only.
+- Added a deterministic test for the seed-cluster interval helper.
+- No new calibration results. G1 remains failed; false acceptance and proposal coverage must be evaluated on completed raw artifacts.
+
+### G2: strict motif holdout and fallback accounting
+- Extended draft PR #90: https://github.com/MukeshFiroda01/wisdom-ai/pull/90
+- The held-out split remains 24 entire ordered two-operator motifs (216 three-operator programs) with zero syntactic motif overlap against 48 training motifs (432 programs).
+- Added a separate hybrid metric: try macro-bounded depth-2 synthesis first; only if it returns no training-consistent candidate, fall back to conventional depth-3 BFS. This decision is based on training fit, never held-out labels.
+- Macro-only performance remains separately reported. Hybrid results cannot be mistaken for evidence that learned macros themselves solved unseen motifs; fallback count and measured search-node burden are exposed.
+- Five-seed audit is still queued/not yet completed. No G2 pass is claimed.
+
+### G6: leave-one-out candidate included in paired benchmark
+- Extended draft PR #89: https://github.com/MukeshFiroda01/wisdom-ai/pull/89
+- Integrated the leave-one-out hierarchical suffix denoiser into the same paired compositional-noise benchmark as the conservative hierarchical method.
+- Expanded tuning to both denoisers across six predeclared (context length, prior strength) configurations and ten fixed tuning seeds (disjoint from confirmatory seeds).
+- Candidate selection uses the minimum lower 95% retention bound across all three bit-budget-matched stress levels. Configurations with missing/invalid intervals are ineligible. The selection output is a nomination for later disjoint confirmation, not a gate pass.
+- Added a test that the benchmark dispatches the new denoiser and tests that the worst stress-level lower bound, not a single favorable noise level, controls tuning selection.
+- No benchmark result yet. G6 remains failed.
+
+### G7: fixture repair
+- Extended draft PR #91: https://github.com/MukeshFiroda01/wisdom-ai/pull/91
+- Fixed the schema-v2 synthetic-manifest fixture: it now creates the generator file, declares its exact SHA-256, and includes that file in the artifact inventory. The previous fixture was inconsistent with the new validator contract and would have caused valid-manifest tests to fail.
+- Added tests still cover source mismatch, path escape, missing artifact inventory and missing generator path.
+- No CI completion or independent reproduction is available. G7 remains open.
+
+### CI execution note
+- GitHub Actions runs for the current PR heads have not completed; multiple jobs remain queued. GitHub's contents-API commits did not produce fresh pull-request workflow runs for every subsequent update, so older queued runs do not validate the latest commits.
+- Do not treat these code changes or queued workflows as passing tests. Re-trigger/complete CI on the latest PR heads before merging or making any scientific claim.
