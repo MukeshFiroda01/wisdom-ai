@@ -1,17 +1,6 @@
 name: NRA G2 200-plus unseen composition audit
 
 on:
-  push:
-    branches:
-      - research/nra-g2-200-unseen-task-audit
-      - research/g2-complete-motif-coverage-standalone-20261229
-    paths:
-      - "research/nra_event/benchmark_g2_unseen_compositions.py"
-      - "research/nra_event/program_candidate_induction.py"
-      - "research/nra_event/program_library_synthesis.py"
-      - "research/nra_event/program_induction.py"
-      - "tests/research/test_nra_event_g2_unseen_compositions.py"
-      - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
   pull_request:
     paths:
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
@@ -23,6 +12,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: g2-composition-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   regression:
@@ -44,7 +37,7 @@ jobs:
             tests/research/test_nra_event_program_library_synthesis.py
 
   unseen-composition-audit:
-    if: github.event_name == 'push'
+    if: github.event_name == 'pull_request'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 45
