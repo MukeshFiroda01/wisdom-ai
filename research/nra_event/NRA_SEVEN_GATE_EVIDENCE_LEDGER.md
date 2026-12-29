@@ -1558,3 +1558,30 @@ The later bounded-scope confirmatory records supersede the earlier 1/7 snapshot 
 
 **Interpretation:** This is direct negative evidence for the current compositional stateful learner under even 1% independent output noise. Its clean advantage collapses and reverses under stress. G6 remains failed. The next scientifically useful work is not to tune against this held-out artifact, but to investigate a training-only noise-robust component learner and test it under a new predeclared stress protocol with both episode and supervised-bit budgets reported.
 
+
+
+## 2026-12-29 G6 strict-disjoint unseen-input sweep — PR #64 artifact inspection
+
+Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52472117178. Both the paired-noise benchmark and primitive tests completed successfully. The strict-disjoint artifacts were downloaded and inspected; their SHA-256 values match the GitHub artifact digests.
+
+Protocol shared by all three horizon artifacts:
+- 3 seeds (20261223–20261225), 20 tasks/family/seed, two random-Mealy nominal state tiers (4 and 8), five training episode budgets (4, 8, 16, 32, 64), and 100 held-out sequences/task.
+- Training and held-out input sequences are unique and disjoint by construction. Results aggregate medians and MAD across seed-level task medians; no task pooling.
+- This is synthetic deterministic Mealy-machine unseen-input generalisation, not a distribution-shift/noise stress result and not a full G6 pass.
+
+| Episode horizon | Binary sequence-space capacity | Random Mealy 4-state tier: EDSM median exact rate at budgets 4 / 8 / 16 / 32 / 64 | Random Mealy 8-state tier: same budgets |
+|---|---:|---|---|
+| 8 | 256 | 94% / 100% / 100% / 100% / 100% | 23.5% / 65% / 96% / 100% / 100% |
+| 12 | 4,096 | 77% / 100% / 100% / 100% / 100% | 22.5% / 59.5% / 100% / 100% / 100% |
+| 16 | 65,536 | 100% / 100% / 100% / 100% / 100% | 12.5% / 47% / 100% / 100% / 100% |
+
+- Horizon-8 artifact `stateful-strict-disjoint-sweep`, ID `18125555327`, SHA-256 `790ad3d8bb201fdd6abf1a6b3e4e9cdf70ae92bd2216e2f56e1fa2926b651bce`.
+- Horizon-12 artifact `stateful-strict-disjoint-h12`, ID `18124242934`, SHA-256 `baef5637933237d0d32718f23240d4b1c3beed286b76ea18aa6d2d51da166354`.
+- Horizon-16 artifact `stateful-strict-disjoint-h16`, ID `18125625159`, SHA-256 `1b6b3386350cdb0df104f587ddc6ceaaabafad0e7ce6a9a10eea82fedc90e6f8`.
+
+Interpretation:
+- Strict-disjoint splits remove exact input-sequence leakage from the earlier with-replacement evaluation.
+- EDSM performance improves strongly with additional demonstrations, but the 8-state tier needs 16 episodes to reach 100% median exact rate in these runs; lower budgets show substantial failure.
+- Prefix-tree exact recovery was 0 across the displayed strict-disjoint task families/budgets, as expected when test sequences are unseen and the learner has no generalising state merge.
+- This is a useful corrected generalisation characterization, but it is only three seeds, 20 tasks/seed, synthetic data and median summaries. It does not establish 95% accuracy across 200 unseen tasks with uncertainty meeting G2, nor does it test the full G6 stress matrix. G2 remains failed; G6 remains failed.
+
