@@ -174,10 +174,12 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
                     library = selected["library"]
                     result = synthesize_with_library(examples, library, max_depth=2)
                 solved = result.program is not None
-                exact = solved and all(
-                    (result.apply(x, library) if library else result.apply(x)) == y
-                    for x, y in heldout
-                )
+                if name == "direct_depth3":
+                    exact = solved and all(result.apply(x) == y for x, y in heldout)
+                else:
+                    exact = solved and all(
+                        result.apply(x, library) == y for x, y in heldout
+                    )
                 methods[name]["inference_wall_ms"] += (time.perf_counter() - wall_started) * 1000.0
                 methods[name]["inference_cpu_ms"] += (time.process_time() - cpu_started) * 1000.0
                 methods[name]["search_nodes"] += result.programs_examined
