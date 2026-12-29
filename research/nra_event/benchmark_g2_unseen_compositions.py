@@ -180,7 +180,7 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "shared_library_minus_baseline_mean": float((library-baseline).mean()),
             "paired_seed_bootstrap_delta_95_ci": ci(delta_draws),
             "shared_library_seeds_at_or_above_95_percent": int(np.sum(library >= 0.95)),
-            "median_learned_motif_count": float(np.median([row["learned_motif_count"] for row in rows])),
+            "median_learned_motif_count": float(np.median([row["learned_motif_count"] for row in rows])),\n            "mean_generator_motif_recall": float(mean(row["generator_audit"]["motif_recall"] for row in rows)),\n            "mean_library_macro_precision": float(mean(row["generator_audit"]["library_macro_precision"] for row in rows)),
         },
         "per_seed": rows,
         "interpretation": (
