@@ -1,7 +1,7 @@
 name: NRA G6 compositional reuse noise robustness
 on:
   push:
-    branches: [research/nra-g6-compositional-noise-robustness-20261227]
+    branches: [research/nra-g6-compositional-noise-robustness-20261227, research/g6-hierarchical-suffix-denoising-20261229]
     paths:
       - "research/nra_event/benchmark_g6_compositional_noise.py"
       - "research/nra_event/benchmark_g4_equal_supervision_control.py"
@@ -21,7 +21,11 @@ on:
       - "research/nra_event/stateful_suffix_noise_tolerant.py"
       - "research/nra_event/benchmark_g6_hierarchical_denoising_sweep.py"
       - "tests/research/test_nra_event_g6_compositional_noise.py"
+      - "tests/research/test_nra_event_g6_suffix_context_denoising.py"
       - ".github/workflows/nra-g6-compositional-noise.yml"
+concurrency:
+  group: g6-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
