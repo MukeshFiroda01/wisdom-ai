@@ -3,7 +3,7 @@ name: NRA G2 200-plus unseen composition audit
 on:
   push:
     branches:
-      - research/nra-g2-200-unseen-task-audit
+      - research/nra-g2-200-unseen-task-audit\n      - research/g2-complete-motif-coverage-standalone-20261229
     paths:
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
       - "research/nra_event/program_candidate_induction.py"
@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install numpy
-      - name: Run 204 unique held-out compositions against conventional BFS baseline
+      - name: Run 432 unique held-out compositions against conventional BFS baseline
         run: |
           mkdir -p artifacts
           python -m research.nra_event.benchmark_g2_unseen_compositions \
@@ -64,11 +64,11 @@ jobs:
                     20270121 20270122 20270123 20270124 20270125 \
                     20270126 20270127 20270128 20270129 20270130 \
             --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
-            --output artifacts/g2-204-unique-unseen-compositions.json
+            --output artifacts/g2-432-composition-coverage-pilot.json
       - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nra-g2-204-unique-unseen-compositions
+          name: nra-g2-432-composition-coverage-pilot
           path: artifacts/g2-204-unique-unseen-compositions.json
           if-no-files-found: warn
