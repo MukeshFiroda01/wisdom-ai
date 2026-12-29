@@ -23,26 +23,54 @@ CONFIGURATIONS = (
 )
 
 
+
+def _select_configuration(rows):
+    """Choose the best tuning row without treating missing CIs as zero."""
+    ranked = []
+    for row in rows:
+        lower = [
+            summary["retention_95_ci"][0]
+            for summary in row["matched_budget"].values()
+            if summary.get("retention_95_ci") is not None
+        ]
+        if len(lower) != len(row["matched_budget"]):
+            continue
+        score = min(lower)
+        config = row["configuration"]
+        denoiser_order = 0 if row["denoiser"] == "hierarchical" else 1
+        ranked.append((
+            -score,
+            config["prior_strength"],
+            config["context_length"],
+            denoiser_order,
+            row,
+        ))
+    if not ranked:
+        return None
+    return min(ranked, key=lambda item: item[:4])[4]
+
+
+
 def run_sweep(seeds=TUNING_SEEDS):
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique tuning seeds required")
     rows = []
     for denoiser in ("hierarchical", "hierarchical_leave_one_out"):
-      for config in CONFIGURATIONS:
-        result = run(
-            tuple(seeds),
-            suffix_context_length=config["context_length"],
-            denoiser=denoiser,
-            prior_strength=config["prior_strength"],
-        )
-        rows.append({
-            "denoiser": denoiser,
-            "configuration": config,
-            "gate_acceptance": result["gate_acceptance"],
-            "clean_advantage": result["clean_advantage_seed_summary"],
-            "matched_budget": result["bit_budget_matched_direct_final_only_summaries"],
-            "unmatched_budget": result["summaries"],
-        })
+        for config in CONFIGURATIONS:
+            result = run(
+                    tuple(seeds),
+                    suffix_context_length=config["context_length"],
+                    denoiser=denoiser,
+                    prior_strength=config["prior_strength"],
+                )
+                rows.append({
+                    "denoiser": denoiser,
+                    "configuration": config,
+                    "gate_acceptance": result["gate_acceptance"],
+                    "clean_advantage": result["clean_advantage_seed_summary"],
+                    "matched_budget": result["bit_budget_matched_direct_final_only_summaries"],
+                    "unmatched_budget": result["summaries"],
+                })
     return {
         "protocol": {
             "purpose": "hyperparameter tuning only; no G6 acceptance claim",
@@ -53,6 +81,16 @@ def run_sweep(seeds=TUNING_SEEDS):
             "selection_rule": "nominate the configuration with the highest minimum bit-budget-matched retention lower confidence bound across all stress levels; ties resolved by lower prior strength then shorter context",
             "gate_threshold_unchanged": 0.80,
         },
+        "selected_configuration_for_disjoint_confirmation": (
+            None if _select_configuration(rows) is None else {
+                "denoiser": _select_configuration(rows)["denoiser"],
+                "configuration": _select_configuration(rows)["configuration"],
+                "minimum_bit_matched_retention_lower_95_bound": min(
+                    summary["retention_95_ci"][0]
+                    for summary in _select_configuration(rows)["matched_budget"].values()
+                ),
+            }
+        ),
         "results": rows,
     }
 
