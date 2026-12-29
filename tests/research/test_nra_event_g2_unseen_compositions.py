@@ -39,3 +39,21 @@ def test_g2_one_seed_reports_baseline_and_library_against_same_heldout_programs(
     assert 0.0 <= audit["motif_recall"] <= 1.0
     assert 0.0 <= audit["library_macro_precision"] <= 1.0
     assert result["candidate_count_mean"] >= 1.0
+
+
+def test_g2_generator_audit_expands_nested_macros_and_counts_every_definition():
+    from research.nra_event.benchmark_g2_unseen_compositions import _audit_library
+
+    left, right = MOTIFS[0]
+    library = {
+        "learned_1": (left, right),
+        "learned_2": ("learned_1", OP_NAMES[0]),
+        "learned_3": (left, right),
+    }
+    audit = _audit_library(library)
+    assert audit["exact_motifs_recovered"] == 1
+    assert audit["motif_recall"] == 1.0 / 72
+    assert audit["library_macro_precision"] == 2.0 / 3.0
+    assert audit["unintended_macro_bodies"] == [
+        {"symbol": "learned_2", "expanded_body": [left, right, OP_NAMES[0]]}
+    ]
