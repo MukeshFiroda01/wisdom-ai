@@ -100,14 +100,29 @@ def _wilson(k: int, n: int):
 
 
 def _seed_cluster_interval(per_seed, *, tasks_per_seed: int, replicates: int, seed: int):
-    """Equal-seed-weight bootstrap interval; tasks within a seed stay clustered."""
+    """Bootstrap independent seeds, preserving all within-seed task dependence."""
     accepted = np.asarray([row["accepted"] for row in per_seed], dtype=np.float64)
+    proposed = np.asarray([row["proposed"] for row in per_seed], dtype=np.float64)
     requested = np.full(len(per_seed), float(tasks_per_seed))
     rates = accepted / requested
     rng = np.random.default_rng(seed)
     indices = rng.integers(0, len(per_seed), size=(replicates, len(per_seed)))
-    draws = rates[indices].mean(axis=1)
-    return float(rates.mean()), [float(x) for x in np.quantile(draws, [0.025, 0.975])]
+    all_task_draws = rates[indices].mean(axis=1)
+    proposed_totals = proposed[indices].sum(axis=1)
+    accepted_totals = accepted[indices].sum(axis=1)
+    valid = proposed_totals > 0
+    conditional_draws = accepted_totals[valid] / proposed_totals[valid]
+    conditional_ci = (
+        [float(x) for x in np.quantile(conditional_draws, [0.025, 0.975])]
+        if valid.mean() >= 0.95 else None
+    )
+    return {
+        "all_requested_mean": float(rates.mean()),
+        "all_requested_95_ci": [float(x) for x in np.quantile(all_task_draws, [0.025, 0.975])],
+        "among_proposed_pooled": float(accepted.sum() / proposed.sum()) if proposed.sum() else None,
+        "among_proposed_95_ci": conditional_ci,
+        "among_proposed_valid_bootstrap_fraction": float(valid.mean()),
+    }
 
 
 
@@ -188,7 +203,7 @@ def run(
                     pass
             per_seed.append({"seed": seed, **counts, "abstention_reasons": seed_reasons})
         requested = tasks_per_family * len(seeds)
-        cluster_mean, cluster_ci = _seed_cluster_interval(
+        cluster_interval = _seed_cluster_interval(
             per_seed, tasks_per_seed=tasks_per_family,
             replicates=bootstrap_replicates,
             seed=2026122900 + FAMILIES.index(family),
@@ -207,8 +222,11 @@ def run(
             "independent_acceptance_rate_among_proposed": accepted / proposed if proposed else None,
             "independent_acceptance_wilson95_among_proposed": _wilson(accepted, proposed),
             "independent_false_accept_rate_among_requested": accepted / requested,
-            "independent_acceptance_seed_cluster_mean": cluster_mean,
-            "independent_acceptance_seed_cluster_95_ci": cluster_ci,
+            "independent_acceptance_seed_cluster_mean_all_requested": cluster_interval["all_requested_mean"],
+            "independent_acceptance_seed_cluster_95_ci_all_requested": cluster_interval["all_requested_95_ci"],
+            "independent_acceptance_seed_cluster_acceptance_among_proposed": cluster_interval["among_proposed_pooled"],
+            "independent_acceptance_seed_cluster_95_ci_among_proposed": cluster_interval["among_proposed_95_ci"],
+            "independent_acceptance_seed_cluster_valid_fraction_among_proposed": cluster_interval["among_proposed_valid_bootstrap_fraction"],
             "invalid_train_reuse_accepts": train_reuse_accepted,
             "invalid_train_reuse_tested": train_reuse_tested,
             "invalid_train_reuse_acceptance_rate": (
@@ -236,7 +254,7 @@ def run(
             "Synthetic stress mechanisms; no claim of broad real-world null coverage.",
             "Wilson intervals are task-level descriptive intervals; seed-cluster intervals are the primary uncertainty summary.",
             "The leaked train-reuse comparator is intentionally invalid and is not a performance result.",
-            "The high-dimensional family remains 12-dimensional with max_features=2.",
+            "The legacy high_dimensional_selection family remains 12-dimensional; wide_null_selection is the separate 64-dimensional family.",
             "This is exploratory and does not establish G1 passage.",
         ],
     }
