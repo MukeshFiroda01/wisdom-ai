@@ -10,13 +10,13 @@ from research.nra_event.aggregate_contextual_alternative_null_shards import (
 )
 
 
-def _artifact(seed, family, accepted=1):
+def _artifact(seed, family, accepted=1, *, proposed=10, abstained=10, tested=10, unavailable=0):
     row = {
         "seed": seed,
-        "proposed": 10,
-        "abstained": 10,
-        "tested": 10,
-        "unavailable": 0,
+        "proposed": proposed,
+        "abstained": abstained,
+        "tested": tested,
+        "unavailable": unavailable,
         "accepted": accepted,
         "train_reuse_tested": 10,
         "train_reuse_accepted": 5,
@@ -65,6 +65,32 @@ def test_aggregator_requires_all_210_shards_and_reports_seed_bootstrap(tmp_path)
     assert result["combined_nulls"]["independent_verifier_accepts"] == 210
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci"]) == 2
     assert result["true_switch"]["tasks_requested"] == 600
+
+
+def test_aggregator_reports_false_acceptance_intervals_with_abstentions_in_denominator(tmp_path):
+    paths = _write_all(tmp_path)
+    result = aggregate(paths, bootstrap_replicates=1000)
+    summary = result["combined_nulls"]
+    assert summary["verifier_acceptance_rate_among_requested_pooled"] == pytest.approx(210 / 4200)
+    assert len(summary["seed_cluster_bootstrap_95_ci_among_requested"]) == 2
+    assert len(summary["seed_cluster_bootstrap_95_ci_among_proposed"]) == 2
+    assert len(summary["seed_cluster_bootstrap_95_ci"]) == 2
+    assert summary["seeds_with_tested_proposals"] == 30
+
+
+def test_aggregator_does_not_crash_when_one_seed_abstains_on_every_task(tmp_path):
+    paths = _write_all(tmp_path)
+    first = paths[0]
+    data = json.loads(first.read_text(encoding="utf-8"))
+    row = data["results"][0]["per_seed"][0]
+    row.update({"proposed": 0, "abstained": 20, "tested": 0, "unavailable": 0, "accepted": 0})
+    first.write_text(json.dumps(data), encoding="utf-8")
+    result = aggregate(paths, bootstrap_replicates=1000)
+    summary = result["family_results"][FAMILIES[0]]
+    assert summary["seeds_with_tested_proposals"] == 29
+    assert summary["verifier_acceptance_rate_among_requested_pooled"] == pytest.approx(29 / 600)
+    assert len(summary["seed_cluster_bootstrap_95_ci_among_requested"]) == 2
+    assert summary["seed_cluster_bootstrap_valid_fraction_among_tested"] >= 0.95
 
 
 def test_aggregator_rejects_missing_shards(tmp_path):
