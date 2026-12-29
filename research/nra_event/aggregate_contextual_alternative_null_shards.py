@@ -90,14 +90,42 @@ def _load(path: Path) -> dict:
     return {"seed": seeds[0], "family": families[0], "counts": row}
 
 
-def _bootstrap(values: list[float], replicates: int, seed: int) -> list[float]:
-    if len(values) != len(EXPECTED_SEEDS) or replicates < 1000:
-        raise ValueError("expected 30 seed rates and at least 1000 bootstrap replicates")
+def _cluster_ratio_interval(
+    numerators: list[int],
+    denominators: list[int],
+    replicates: int,
+    seed: int,
+) -> dict:
+    """Bootstrap a pooled rate by resampling independent seeds, never tasks."""
+    if (
+        len(numerators) != len(EXPECTED_SEEDS)
+        or len(denominators) != len(EXPECTED_SEEDS)
+        or replicates < 1000
+        or any(type(value) is not int or value < 0 for value in numerators + denominators)
+        or any(numerator > denominator for numerator, denominator in zip(numerators, denominators))
+    ):
+        raise ValueError("expected 30 valid seed count pairs and at least 1000 bootstrap replicates")
+    numerator = np.asarray(numerators, dtype=np.float64)
+    denominator = np.asarray(denominators, dtype=np.float64)
     rng = np.random.default_rng(seed)
-    data = np.asarray(values, dtype=np.float64)
-    indices = rng.integers(0, data.size, size=(replicates, data.size))
-    low, high = np.quantile(data[indices].mean(axis=1), [0.025, 0.975])
-    return [float(low), float(high)]
+    indices = rng.integers(0, numerator.size, size=(replicates, numerator.size))
+    numerator_draws = numerator[indices].sum(axis=1)
+    denominator_draws = denominator[indices].sum(axis=1)
+    valid = denominator_draws > 0
+    fraction = float(valid.mean())
+    interval = None
+    if fraction >= 0.95:
+        low, high = np.quantile(
+            numerator_draws[valid] / denominator_draws[valid], [0.025, 0.975]
+        )
+        interval = [float(low), float(high)]
+    total_denominator = int(sum(denominators))
+    total_numerator = int(sum(numerators))
+    return {
+        "pooled_rate": total_numerator / total_denominator if total_denominator else None,
+        "seed_cluster_95_ci": interval,
+        "valid_bootstrap_fraction": fraction,
+    }
 
 
 def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
@@ -145,12 +173,28 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                     if sum(row["train_reuse_tested"] for row in selected) else None
                 ),
             })
-        rates = [row["verifier_acceptance_rate_among_tested"] for row in per_seed]
-        if any(rate is None for rate in rates):
-            raise ValueError("at least one seed has no independently tested null proposals")
         pooled_tested = totals["tested"]
         pooled_accepted = totals["accepted"]
         requested = len(EXPECTED_SEEDS) * 20 * len(families)
+        accepted_by_seed = [row["accepted"] for row in per_seed]
+        requested_by_seed = [row["tasks_requested"] for row in per_seed]
+        proposed_by_seed = [row["proposed"] for row in per_seed]
+        tested_by_seed = [row["tested"] for row in per_seed]
+        seed_tag = 20261222 + sum(map(ord, "+".join(families)))
+        requested_interval = _cluster_ratio_interval(
+            accepted_by_seed, requested_by_seed, bootstrap_replicates, seed_tag
+        )
+        proposed_interval = _cluster_ratio_interval(
+            accepted_by_seed, proposed_by_seed, bootstrap_replicates, seed_tag + 1
+        )
+        tested_interval = _cluster_ratio_interval(
+            accepted_by_seed, tested_by_seed, bootstrap_replicates, seed_tag + 2
+        )
+        tested_seed_rates = [
+            row["verifier_acceptance_rate_among_tested"]
+            for row in per_seed
+            if row["verifier_acceptance_rate_among_tested"] is not None
+        ]
         return {
             "families": list(families),
             "tasks_requested": requested,
@@ -159,13 +203,19 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             "p_values_tested": pooled_tested,
             "p_values_unavailable": totals["unavailable"],
             "independent_verifier_accepts": pooled_accepted,
-            "verifier_acceptance_rate_among_tested_pooled": pooled_accepted / pooled_tested,
-            "verifier_acceptance_rate_among_requested_pooled": pooled_accepted / requested,
-            "mean_seed_verifier_acceptance_rate_among_tested": float(np.mean(rates)),
-            "seed_cluster_bootstrap_95_ci": _bootstrap(
-                rates, bootstrap_replicates,
-                20261222 + sum(map(ord, "+".join(families))),
+            "verifier_acceptance_rate_among_tested_pooled": tested_interval["pooled_rate"],
+            "verifier_acceptance_rate_among_proposed_pooled": proposed_interval["pooled_rate"],
+            "verifier_acceptance_rate_among_requested_pooled": requested_interval["pooled_rate"],
+            "mean_seed_verifier_acceptance_rate_among_tested": (
+                float(np.mean(tested_seed_rates)) if tested_seed_rates else None
             ),
+            "seed_cluster_bootstrap_95_ci": tested_interval["seed_cluster_95_ci"],
+            "seed_cluster_bootstrap_valid_fraction_among_tested": tested_interval["valid_bootstrap_fraction"],
+            "seed_cluster_bootstrap_95_ci_among_proposed": proposed_interval["seed_cluster_95_ci"],
+            "seed_cluster_bootstrap_valid_fraction_among_proposed": proposed_interval["valid_bootstrap_fraction"],
+            "seed_cluster_bootstrap_95_ci_among_requested": requested_interval["seed_cluster_95_ci"],
+            "seed_cluster_bootstrap_valid_fraction_among_requested": requested_interval["valid_bootstrap_fraction"],
+            "seeds_with_tested_proposals": len(tested_seed_rates),
             "per_seed": per_seed,
             "invalid_train_reuse_accepts": totals["train_reuse_accepted"],
             "invalid_train_reuse_tested": totals["train_reuse_tested"],
