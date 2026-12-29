@@ -40,6 +40,13 @@ def _load(path: Path) -> dict:
                 raise ValueError(f"{path}: invalid {mode}.{field}")
         if row["exact"] > row["candidate"]:
             raise ValueError(f"{path}: exact count exceeds candidates for {mode}")
+        reasons = row.get("abstentions")
+        if not isinstance(reasons, dict) or any(
+            type(value) is not int or value < 0 for value in reasons.values()
+        ):
+            raise ValueError(f"{path}: invalid abstention reasons for {mode}")
+        if sum(reasons.values()) != 20 - row["candidate"]:
+            raise ValueError(f"{path}: candidate/abstention count mismatch for {mode}")
         clean[mode] = {field: row[field] for field in FIELDS}
     paired = payload.get("paired_outcomes")
     if not isinstance(paired, dict):
