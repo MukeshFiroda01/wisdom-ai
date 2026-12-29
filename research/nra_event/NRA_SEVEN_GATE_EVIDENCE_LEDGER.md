@@ -1509,3 +1509,34 @@ Relevant research context: synthesis quality depends on representative constrain
 A deeper audit found that the G6 experiment matches episode count (128 per route) and input event-symbol count (1,536 per route), but does not match supervised output bits. Component learners receive 1,536 binary output labels in aggregate; the direct learner receives 1,536 paired two-bit output symbols, i.e. 3,072 output bits. The direct comparator therefore has twice the supervised output-bit budget. The benchmark now reports this ratio explicitly and the PR title/body no longer call the design equal-supervision in the information-theoretic sense.
 
 The comparison remains informative: the direct method receives a richer per-event target, but the result must be interpreted as matched episode/input-event budget, not matched label-bit budget. G6 still requires the complete frozen stress suite (distribution shift, noise, missingness/truncation, adversarial collisions, mechanism changes and out-of-family tasks) and independent seed-cluster intervals. The new noise slice alone cannot pass G6.
+
+
+## 2026-12-29 G2 support-ranked selector result — PR #68 artifact inspection
+
+- Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52130251921
+- Artifact: `nra-g2-support-ranked-selector`, ID `17986177682`; ZIP SHA-256 `d11bba7a71b1a68b863526ec2562259275672404b844f16afb48726d6081b1ea`.
+- Inspected the complete 13.7 MB JSON artifact: 30 independent seed clusters, 102 training programs and 204 held-out programs per seed; 20,000 seed-cluster bootstrap replicates. Held-out programs were not used for candidate generation or selection.
+- The protocol selects the top eight two-operator phrases by distinct training-task support (minimum support three), with deterministic lexical tie-break; conventional depth-three BFS and utility-greedy macro reuse are evaluated on the same held-out tasks.
+
+| Method | Mean exact held-out rate | Seed-cluster 95% CI |
+|---|---:|---:|
+| Conventional depth-three BFS | 98.3007% | 98.0229–98.5784% |
+| Support-ranked macro library | 51.9118% | 51.6830–52.1242% |
+| Utility-greedy macro library | 75.1634% | 74.8203–75.5229% |
+
+- Support-ranked minus utility-greedy paired difference: -23.2516 percentage points; 95% CI -23.6275 to -22.8595.
+- Support-ranked minus conventional BFS: -46.3889 percentage points; 95% CI -46.6993 to -46.0621.
+- Zero of 30 seeds reached the 95% exactness floor.
+- Candidate-pool unique held-out motif recall was 96.7647%, while selected-library motif recall was 13.7255% and selected-library program coverage was 24.5098%. This reinforces the diagnosis that candidate availability is not the main bottleneck; the training-only selection objective discards structures needed by held-out programs.
+- Mean reported end-to-end wall-saving fraction for support-ranked reuse was -4.1089 (i.e. substantial negative saving; the method was slower after setup and reuse costs). The artifact labels timing as descriptive single-pass timing only, with no repeated timing or cost-gate inference.
+
+**Interpretation:** This experiment rejects the simple hypothesis that ranking macros by distinct training-task support repairs G2's selection failure. It is a negative result, not a reason to tune on the held-out set. Preserve it and use a new training-only selection hypothesis with a separately predeclared evaluation. G2 remains failed.
+
+## 2026-12-29 official status reconciliation
+
+The later bounded-scope confirmatory records supersede the earlier 1/7 snapshot in this ledger:
+- G3 passed only for composition in the supplied bounded nine-operator DSL.
+- G4 passed only for the three declared synthetic intervention domains using the unchanged shared OLS estimator.
+- G5 passed only for the bounded version-space prefix-cache workload and its predeclared equal-weight depth mix.
+
+**Current official tally: 3/7 passed (G3, G4, G5), each with the explicit scope limitations above.** G1, G2 and G6 remain failed against their frozen thresholds; G7 remains open pending independent external reproduction. No thresholds are changed. Infrastructure/CI success is not a scientific gate pass.
