@@ -1581,3 +1581,16 @@ Interpretation:
 - Consequently the predeclared retention ratio is mathematically undefined: its denominator (clean candidate advantage) is non-positive. All 18 summaries correctly mark `bootstrap_interval_valid=false`, `threshold_pass=false`; valid bootstrap fractions are near zero. Do not reinterpret conditional intervals as the primary retention CI.
 - At 10% training-label noise, no paired candidate/comparator fits were valid in any of the 1,200 task records. At 5%, paired valid fits were extremely sparse (0–11/200 per state/budget cell). This is an abstention/identifiability failure under stress, not evidence of retained accuracy.
 - **Interpretation:** This is strong negative evidence: the current NRA state-merging learner loses to EDSM even before stress, so G6's positive-clean-advantage prerequisite is not met. A noise-retention claim cannot be calculated for this candidate/comparator pair. G6 remains failed. Any successor must first establish positive clean advantage on a separate development protocol, then freeze it before independent stress testing; do not tune on these held-out records.
+
+
+## 2026-12-29 G6 bit-budget-matched direct control — PR #70
+
+- Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52129085200; regression, main tests, and primitive tests completed successfully.
+- Artifact: `nra-g6-compositional-noise`, ID `17985038831`; downloaded ZIP SHA-256 `af3095c09caaed81733acdeb129915d8085b790d082c6ec0d9b4f57f28b41ecf`.
+- Inspected raw JSON for all 30 seeds. The additional direct-final-only EDSM comparator uses the same 128 episodes and 1,536 input-event symbols, and receives 1,536 supervised output bits, matching the aggregate component route.
+- Against this bit-budget-matched comparator, clean compositional advantage is +35.625 pp (positive in 30/30 seeds), but stress retention is:
+  - 1% output-bit flips: mean stress advantage -22.50 pp; retention -63.16%; seed-cluster 95% CI [-86.27%, -44.56%].
+  - 5% flips: mean stress advantage -0.208 pp; retention -0.585%; 95% CI [-2.00%, 0.00%].
+  - 10% flips: mean stress advantage 0 pp; retention 0%; 95% CI [0%, 0%].
+- None meets the frozen lower-95%-CI retention floor of 80%. The bit-budget-matched control therefore removes the 2× label-bit concern as an explanation for the failure, but it does not rescue G6.
+- This is still one synthetic binary Mealy-machine noise slice, not the full stress suite. G6 remains failed. The raw original two-bit comparator and the bit-budget-matched final-only comparator must both remain reported.
