@@ -3,9 +3,9 @@ on:
   push:
     branches:
       - research/nra-g1-exact-mechanism-recovery
+      - research/g1-dimension-common-random-numbers-20261228
     paths:
       - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
-      - "research/nra_event/benchmark_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/benchmark_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
       - "research/nra_event/contextual_sparse_affine.py"
@@ -18,10 +18,13 @@ on:
   pull_request:
     paths:
       - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
+      - "research/nra_event/benchmark_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
       - "research/nra_event/contextual_sparse_affine.py"
       - "research/nra_event/noisy_sparse_affine_discovery.py"
       - "tests/research/test_nra_event_contextual_mechanism_recovery.py"
+      - "research/nra_event/aggregate_contextual_global_baseline_sensitivity.py"
+      - "tests/research/test_nra_event_global_baseline_sensitivity.py"
       - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
 permissions:
   contents: read
