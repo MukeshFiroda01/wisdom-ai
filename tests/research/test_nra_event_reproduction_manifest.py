@@ -307,3 +307,25 @@ def test_schema_v2_synthetic_manifest_reports_unresolvable_generator_path(tmp_pa
     errors = validate_manifest(manifest_path)
 
     assert any("generator_path could not be resolved" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_rejects_generator_symlink_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-generator-symlink.py"
+    outside.write_text("def generate(seed): return seed\n", encoding="utf-8")
+    link = tmp_path / "linked-generator.py"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest["dataset"]["generator_path"] = link.name
+    manifest["dataset"]["generator_sha256"] = digest
+    manifest["artifacts"] = [
+        item for item in manifest["artifacts"] if item["path"] != "generator.py"
+    ] + [{"path": link.name, "sha256": digest}]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path escapes" in error for error in errors)
