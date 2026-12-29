@@ -1,6 +1,17 @@
 from research.nra_event import benchmark_contextual_global_baseline_sensitivity as sensitivity
-from research.nra_event.benchmark_contextual_mechanism_recovery import mechanism_recovery
-from tests.research.test_nra_event_contextual_mechanism_recovery import _candidate
+from types import SimpleNamespace
+
+
+def _candidate():
+    rule = lambda features, coefficients: SimpleNamespace(
+        features=features, coefficients=coefficients
+    )
+    return SimpleNamespace(
+        lower=SimpleNamespace(outputs=(rule((1, 3), (1.2, 2.0, -0.5)),)),
+        upper=SimpleNamespace(outputs=(rule((2, 4), (-0.7, -1.5, 0.8)),)),
+        context_feature=0,
+        threshold=0.0,
+    )
 
 
 def test_sensitivity_compares_identical_examples_without_changing_strict_rule(monkeypatch):
