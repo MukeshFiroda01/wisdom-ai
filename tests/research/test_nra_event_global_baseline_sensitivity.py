@@ -192,3 +192,85 @@ def test_null_sensitivity_counts_unavailable_verifier_results(monkeypatch):
         assert mode["unavailable"] == 1
         assert mode["tested"] == 0
         assert mode["accepted"] == 0
+
+
+def test_null_sensitivity_aggregator_requires_all_seeds_and_families(tmp_path):
+    import json
+    import pytest
+    from research.nra_event.aggregate_contextual_global_baseline_null_sensitivity import (
+        SEEDS, aggregate,
+    )
+    from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES
+
+    payload = {
+        "protocol": {
+            "seed": SEEDS[0], "tasks_per_family": 20,
+            "paired_training_and_validation_samples": True,
+            "independent_validation_only": True,
+            "strict_rule_unchanged": True,
+            "diagnostic_is_not_gate_evidence": True,
+        },
+        "results": [
+            {
+                "family": family, "is_null_control": family != "true_switch",
+                "modes": {
+                    mode: {
+                        "requested": 20, "proposed": 18, "abstained": 2,
+                        "tested": 17, "unavailable": 1, "accepted": 1,
+                    }
+                    for mode in ("strict", "minimum_bic_global_baseline")
+                },
+            }
+            for family in FAMILIES
+        ],
+    }
+    path = tmp_path / "partial.json"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="seed coverage mismatch"):
+        aggregate([path])
+
+
+def test_null_sensitivity_aggregator_computes_seed_clustered_rates(tmp_path):
+    import json
+    from research.nra_event.aggregate_contextual_global_baseline_null_sensitivity import (
+        SEEDS, aggregate,
+    )
+    from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES
+
+    paths = []
+    for seed in SEEDS:
+        payload = {
+            "protocol": {
+                "seed": seed, "tasks_per_family": 20,
+                "paired_training_and_validation_samples": True,
+                "independent_validation_only": True,
+                "strict_rule_unchanged": True,
+                "diagnostic_is_not_gate_evidence": True,
+            },
+            "results": [
+                {
+                    "family": family, "is_null_control": family != "true_switch",
+                    "modes": {
+                        "strict": {
+                            "requested": 20, "proposed": 18, "abstained": 2,
+                            "tested": 18, "unavailable": 0, "accepted": 0,
+                        },
+                        "minimum_bic_global_baseline": {
+                            "requested": 20, "proposed": 20, "abstained": 0,
+                            "tested": 20, "unavailable": 0, "accepted": 1,
+                        },
+                    },
+                }
+                for family in FAMILIES
+            ],
+        }
+        path = tmp_path / f"{seed}.json"
+        path.write_text(json.dumps(payload))
+        paths.append(path)
+    result = aggregate(paths, replicates=1000)
+    family = result["families"]["homoskedastic_correlated"]
+    assert result["seed_count"] == 30
+    assert family["strict"]["counts"]["accepted"] == 0
+    assert family["minimum_bic_global_baseline"]["counts"]["accepted"] == 30
+    assert family["diagnostic_minus_strict_false_accept_rate"] == 0.05
+    assert result["gate_pass_claimed"] is False
