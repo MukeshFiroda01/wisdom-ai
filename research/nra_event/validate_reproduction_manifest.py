@@ -92,7 +92,7 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                     try:
                         root = path.parent.resolve()
                         generator_target = (root / dataset["generator_path"]).resolve()
-                    except (OSError, RuntimeError, ValueError):
+                    except (OSError, RuntimeError, TypeError, ValueError):
                         errors.append("dataset.generator_path could not be resolved")
                     if generator_target is not None:
                         if generator_target != root and root not in generator_target.parents:
