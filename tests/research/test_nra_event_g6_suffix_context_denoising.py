@@ -71,6 +71,7 @@ def test_hierarchical_suffix_backoff_shrinks_sparse_context_to_parent():
         ((1, 1, 0), (1, 1, 1)),
         ((1, 1, 0), (1, 1, 1)),
         ((1, 1, 0), (1, 1, 1)),
+        *[ ((2, 1, 0), (1, 1, 1)) for _ in range(10) ],
     ]
     cleaned = hierarchical_suffix_denoise(
         examples, context_length=2, prior_strength=20.0
