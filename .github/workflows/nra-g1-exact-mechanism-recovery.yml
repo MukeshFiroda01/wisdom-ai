@@ -31,6 +31,9 @@ on:
       - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"
       - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"
       - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
+concurrency:
+  group: g1-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
