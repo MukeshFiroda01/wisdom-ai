@@ -358,3 +358,22 @@ def test_schema_v2_reports_unresolvable_dependency_lock_path_without_crashing(tm
 
     assert any("dependency_lock.path could not be resolved" in error for error in errors)
 
+
+
+
+def test_manifest_directory_resolution_errors_are_reported_without_crashing(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    manifest_path, _, _ = _write_valid_manifest(tmp_path)
+    original_resolve = Path.resolve
+
+    def fail_manifest_parent(self, *args, **kwargs):
+        if self == tmp_path:
+            raise RuntimeError("symlink loop")
+        return original_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", fail_manifest_parent)
+
+    errors = validate_manifest(manifest_path)
+
+    assert errors == ["manifest directory could not be resolved"]
