@@ -196,3 +196,92 @@ def discover_hierarchical_suffix_denoised_edsm(
         examples, context_length=context_length, prior_strength=prior_strength
     )
     return discover_edsm_mealy(cleaned)
+
+
+def hierarchical_suffix_denoise_leave_one_out(
+    examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0
+) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
+    """Always back off through shorter suffixes using leave-one-out counts.
+
+    Unlike the conservative hierarchical denoiser, this variant does not
+    treat a singleton context as perfectly reliable. The current observation
+    is removed from every suffix level before prediction, so an isolated noisy
+    label can be corrected by evidence from its parent context. It can also
+    overwrite a genuine rare exception, so it requires clean/noisy evaluation.
+    """
+    import math
+
+    if type(context_length) is not int or context_length < 0:
+        raise ValueError("context_length must be a non-negative integer")
+    if isinstance(prior_strength, bool) or not isinstance(prior_strength, (int, float)):
+        raise ValueError("prior_strength must be a finite positive number")
+    strength = float(prior_strength)
+    if not math.isfinite(strength) or strength <= 0:
+        raise ValueError("prior_strength must be a finite positive number")
+
+    normalized: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+    counts: dict[tuple[tuple[int, ...], int], Counter[int]] = {}
+    output_symbols: set[int] = set()
+    for raw_events, raw_outputs in examples:
+        raw_event_values, raw_output_values = tuple(raw_events), tuple(raw_outputs)
+        if any(
+            isinstance(value, bool) or not isinstance(value, Integral)
+            for value in (*raw_event_values, *raw_output_values)
+        ):
+            raise ValueError("event and output symbols must be integers, not coerced values")
+        events = tuple(int(x) for x in raw_event_values)
+        outputs = tuple(int(y) for y in raw_output_values)
+        if len(events) != len(outputs):
+            raise ValueError("each event trace must have one output per event")
+        normalized.append((events, outputs))
+        output_symbols.update(outputs)
+        for index, (event, output) in enumerate(zip(events, outputs)):
+            for length in range(min(context_length, index) + 1):
+                suffix = events[index - length:index]
+                counts.setdefault((suffix, event), Counter())[output] += 1
+
+    if not normalized:
+        return ()
+    symbols = tuple(sorted(output_symbols))
+    if not symbols:
+        return tuple((events, outputs) for events, outputs in normalized)
+
+    def posterior(
+        suffix: tuple[int, ...], event: int, target_output: int
+    ) -> dict[int, float]:
+        local = counts.get((suffix, event), Counter()).copy()
+        if local.get(target_output, 0):
+            local[target_output] -= 1
+            if local[target_output] == 0:
+                del local[target_output]
+        if suffix:
+            parent = posterior(suffix[1:], event, target_output)
+        else:
+            parent = {symbol: 1.0 / len(symbols) for symbol in symbols}
+        total = sum(local.values()) + strength
+        return {
+            symbol: (local.get(symbol, 0) + strength * parent[symbol]) / total
+            for symbol in symbols
+        }
+
+    denoised = []
+    for events, outputs in normalized:
+        corrected = []
+        for index, target_output in enumerate(outputs):
+            suffix = events[max(0, index - context_length):index]
+            probabilities = posterior(suffix, events[index], target_output)
+            maximum = max(probabilities.values())
+            corrected.append(min(symbol for symbol in symbols if probabilities[symbol] == maximum))
+        denoised.append((events, tuple(corrected)))
+    return tuple(denoised)
+
+
+def discover_hierarchical_suffix_leave_one_out_edsm(
+    examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0
+) -> EDSMMealy | None:
+    if not examples:
+        return None
+    cleaned = hierarchical_suffix_denoise_leave_one_out(
+        examples, context_length=context_length, prior_strength=prior_strength
+    )
+    return discover_edsm_mealy(cleaned)
