@@ -101,3 +101,20 @@ def test_hierarchical_backoff_leaves_unambiguous_clean_contexts_unchanged():
     assert hierarchical_suffix_denoise(
         clean, context_length=2, prior_strength=16.0
     ) == tuple((tuple(x), tuple(y)) for x, y in clean)
+
+
+def test_hierarchical_conflicting_context_excludes_target_label_from_its_own_vote():
+    from research.nra_event.stateful_suffix_noise_tolerant import hierarchical_suffix_denoise
+
+    examples = [
+        ((0,), (0,)),
+        ((0,), (1,)),
+    ]
+    cleaned = hierarchical_suffix_denoise(
+        examples, context_length=0, prior_strength=1.0
+    )
+    # Each observation is judged using the other observation, not itself.
+    assert cleaned == (
+        ((0,), (1,)),
+        ((0,), (0,)),
+    )
