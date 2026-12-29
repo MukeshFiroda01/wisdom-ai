@@ -1,0 +1,50 @@
+name: NRA G3 exhaustive finite-domain semantic alias audit
+
+on:
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_g3_exhaustive_semantic_classes.py"
+      - "research/nra_event/program_induction.py"
+      - "tests/research/test_nra_event_g3_exhaustive_semantic_classes.py"
+      - ".github/workflows/nra-g3-semantic-alias-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g3-semantic-alias-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/research/test_nra_event_g3_exhaustive_semantic_classes.py
+
+  exhaustive-audit:
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Enumerate all programs through depth five on the declared finite input domain
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g3_exhaustive_semantic_classes \
+            --max-depth 5 --max-input-length 3 \
+            --output artifacts/g3-finite-domain-semantic-classes.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g3-finite-domain-semantic-classes
+          path: artifacts/g3-finite-domain-semantic-classes.json
+          if-no-files-found: warn
