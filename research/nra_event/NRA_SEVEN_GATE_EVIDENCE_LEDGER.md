@@ -455,3 +455,109 @@ The audit found and corrected three issues without changing the learner, BIC thr
 The final commit triggered a fresh workflow set. At the time of this ledger update, those runs were queued/pending; no post-fix CI success is claimed here. Earlier runs cancelled by subsequent commits are not treated as verification.
 
 **Scientific decision unchanged:** this is a measurement/reporting and CI-coverage correction, not a new discovery method or performance improvement. G1 remains not passed; G3 remains passed only within the fixed known-DSL scope.
+
+
+## 2026-12-25 G6 artifact integrity follow-up (PR #64)
+
+- Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/51711226414
+- Artifact `stateful-strict-disjoint-h16` (ID `17820390660`): ZIP SHA-256 `2066eaee25e77ef98d598bbb7de35488f44f444bc98af27beb9c5c2f18e348aa`; contained JSON SHA-256 `7ce1ba803a24fd404ed9840c3ecde26e2ad9bb3398d6ae5c1b850e10a9ea8aa9`. Strict JSON parsing succeeds. Configuration: 20 tasks/configuration/seed, 3 seeds, 4/8 nominal state tiers, budgets 4/8/16/32/64, 100 held-out sequences/task, strict unique-disjoint split. Maximum reported train/test overlap is zero.
+- At nominal 8 states and budget 16, NRA state-merging median exact rate is 0.695 (seed medians 0.78, 0.605, 0.695), versus EDSM 1.0 in all three seeds. At budget 32 and 64 both reach 1.0. At 4 states, both state-merging and EDSM reach 1.0 for budgets 16/32/64. These clean results do not establish a positive clean advantage for the candidate and cannot satisfy G6.
+- Artifact `stateful-structural-robustness` (ID `17819672481`): ZIP SHA-256 `d03105ecbcd9c550297c3297e6bede4658c99e00121ef49d8258c84ac8dbac94`; contained JSON SHA-256 `f602a082b603605604515214447071b33c310276f43d1627f26ed0f448dbc5fc`. JSON parsing fails with trailing literal bytes `\\n` (2 bytes) after the closing object. This artifact is retained as malformed historical evidence and is not used for scientific conclusions.
+- Root cause: PR #64 branch's structural benchmark writer used a doubly escaped newline. Corrected on this branch in commit `6d07b69c3b189f58621f6466364ffc046ce416b1`; added a CLI strict-JSON regression test in commit `c4bf88ddcf8654c9e84037c8c1394c7586d0b279`. The fix is instrumentation/output integrity only. A fresh artifact and CI verification are required; no G6 status change.
+- Artifact `bounded-loop-gcd` (ID `17820595736`): ZIP SHA-256 `60d57d71e089c9895dcd4de154f7914552c38a7f1b40f5bee8d23bc308d660a0`; JSON SHA-256 `785aa9c0e2e3b0e99c006ed3abe1a14f8b50f9d3b4c3321a6ea266f97ec4fb2e`. Positive-only cohort: 10,000/10,000 positive held-out correct but only 2,561/5,060 signed-zero boundary cases correct (50.6126%; Wilson 95% [49.2351%, 51.9892%]). Signed-zero-inclusive cohort: 10,000/10,000 positive and 5,060/5,060 boundary cases correct (100%; Wilson 95% [99.9241%, 100%]). This is one synthetic bounded-loop GCD task, not 200 unseen tasks or PSB2 evidence.
+- Scientific decision: G6 remains failed; G2 remains failed. No threshold or acceptance criterion changed.
+
+
+## 2026-12-25 follow-up: structural JSON regression-test correction
+
+- On the PR #64 branch, inspection found the new CLI regression assertion checked for a literal backslash-plus-n suffix rather than a newline character. The writer correctly emits a newline, so the assertion itself was incorrect and did not validate the intended property.
+- Corrected the assertion to check the actual newline character in commit 2348cc1c22ba183cf9ef5d78f14d5c1eef103e1d. This is a test-quality correction only. The associated push and pull_request CI runs 51775736464, 51775742019, and 51775742204 were queued/in progress at the time of this entry; no passing result is claimed.
+- The previously malformed artifact 17819672481 remains immutable historical evidence. The corrected writer and test require a fresh structural-robustness artifact with strict JSON parsing before the integrity defect can be considered closed.
+- G6 paired-noise artifact 17819243372 was independently downloaded and inspected: ZIP SHA-256 a14f8f7aacc9caae80f53249df4bc7c321cda59bfa5712bf3fd45a04a499d5c6; JSON SHA-256 92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5. It contains 10 seeds, 20 tasks/seed, 2 state tiers, 3 budgets and 3 noise levels (1,200 paired task-budget conditions). Clean candidate-minus-EDSM advantage is negative in all six state/budget cells (-0.02325, -0.00435, -0.00070, -0.09270, -0.01950, -0.00500). Across all 18 noise cells, valid bootstrap fractions range from 0% to 3.72%, far below the predeclared 95% validity requirement. All primary retention intervals are null and all threshold_pass values are false. Candidate fit validity collapses under noise (0/200 at 10% across all cells). This supports a negative G6 decision, not a pass.
+- The 4/8-state strict-disjoint horizon-8/12/16 artifacts show zero reported train/test sequence overlap by construction, but remain synthetic and do not supply the predeclared clean-advantage-retention acceptance test.
+- Scientific decision unchanged: G6 failed; G1, G2 and G5 failed; G3 remains a bounded nine-operator DSL pass; G4 and G7 remain open. No thresholds changed.
+
+
+## 2026-12-27 G6 re-verification — latest PR #64 head
+
+- Current PR #64 head: `b210045cbcb15c584ac4826f6aea85ccf2d34cc3`. Its pull-request workflows completed successfully: run `51885939045` (NRA research primitive tests) and `51885939067` (tests). PR remains open and unmerged.
+- Fresh paired-noise artifact: run `51885939045`, artifact `stateful-paired-noise-robustness` ID `17888175014`; ZIP SHA-256 `5a3cdba2ad040b94dd741c74b9b579dda08fbc28a6bc3f3cb4c7ac19f4215497`; JSON SHA-256 `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5`. It contains 10 seeds, 20 tasks/seed, state tiers 4/8, budgets 16/32/64 and training-output flip rates 1%, 5%, 10%. The 18 clean candidate-minus-EDSM comparison cells all have non-positive clean advantage (six distinct clean means: -0.02325, -0.00435, -0.00070, -0.09270, -0.01950, -0.00500). Consequently the retention ratio and primary 95% intervals are undefined/null in all 18 stress cells; valid bootstrap fractions range from 0% to 3.72%, not the required 95%. All `threshold_pass` fields are false. This is a valid negative result for the current learner/comparator pairing; it does not establish that every possible NRA mechanism must fail.
+- Fresh strict-disjoint horizon-12 artifact: ID `17887229579`; ZIP SHA-256 `af0434915d68eb052408764790d58074964e8d2e2f07ad0037317d43a00437a1`; JSON SHA-256 `29b55ba2f76c62f59ddd21c0545e6aeec763392e1ffd872b7db6c2a3a00c0a42`. Three seeds, 20 tasks/family/seed, state tiers 4/8, budgets 4/8/16/32/64, 100 held-out sequences/task, binary sequence-space capacity 4,096; maximum mean train/test overlap is zero. At 8 states/budget 16, state-merging median exact rate is 0.775 (seed medians 0.615, 0.775, 0.865), versus EDSM 1.00 (0.885, 1.00, 1.00); both are 1.00 at budgets 32 and 64.
+- Fresh strict-disjoint horizon-16 artifact: ID `17887967420`; ZIP SHA-256 `fa7124f5e72e10416016bf710699ba2649967a5085ab27f718673180c585fa92`; JSON SHA-256 `747df7181c74104354864cf356652c0dc9410e0ae58fd1b2f51af94a138b46b4`. Three seeds, same task/state/budget structure, 100 held-out sequences/task, binary sequence-space capacity 65,536; maximum mean train/test overlap is zero. At 8 states/budget 16, state-merging median exact rate is 0.695 (seed medians 0.780, 0.605, 0.695), versus EDSM 1.00 in all seeds; both are 1.00 at budgets 32 and 64.
+- These strict-disjoint sweeps establish input-sequence separation for the synthetic binary Mealy-machine protocol. They do not measure clean-versus-stress advantage retention and do not replace the paired-noise retention test.
+- **Decision:** G6 remains not passed. The paired-noise benchmark cannot define a positive clean advantage to retain; the disjoint sweeps show useful diagnostics but do not satisfy the frozen ≥80% retention criterion. No thresholds changed.
+
+
+## 2026-12-29 G6 structural artifact re-verification — PR #64
+
+- PR #64 head audited: `b210045cbcb15c584ac4826f6aea85ccf2d34cc3`. Push run `51885935157`, PR research run `51885939045`, and PR tests run `51885939067` completed successfully. This is execution evidence only.
+- Fresh artifact from run `51885939045`: `stateful-structural-robustness`, ID `17888316332`. ZIP SHA-256 `5287eb51fd82dc689c204793e08756ee3e36907f5e07a9edf3ee624d8415f214`; JSON SHA-256 `0219b1e90ca80e3f03d1033f1c8fc13f5a3523b17f1de68442c4ccf2e4741ad0`. Strict JSON parsing succeeds. Configuration: 3 seeds, 8 tasks/configuration/seed, 12 alphabet/state configurations, budgets 4/16/32, 100 held-out sequences/task. All 2,592 learner rows are valid; maximum reported train/test input-sequence overlap is zero. Scope is synthetic deterministic Mealy machines.
+- Across alphabet configurations, mean of per-configuration seed-median exact rates at 8 nominal states: budget 16 state-merging 0.3983 vs EDSM 0.5542; budget 32 state-merging 0.6117 vs EDSM 0.8200. At 4 nominal states: budget 16 0.7533 vs 0.8725; budget 32 0.9317 vs 0.9975. The candidate does not beat the comparator on clean exact accuracy in these aggregates. These descriptive averages are not independent-domain results or a G6 retention estimate.
+- Paired-noise artifact from the same run remains negative: ID `17888175014`, ZIP SHA-256 `5a3cdba2ad040b94dd741c74b9b579dda08fbc28a6bc3f3cb4c7ac19f4215497`, JSON SHA-256 `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5`. All 18 stress cells have non-positive clean advantage; retention and primary intervals are undefined, and all threshold flags are false.
+- **Decision unchanged:** G6 is not passed. Strict-disjoint split integrity and successful CI do not compensate for absent positive clean advantage or undefined retention. No threshold or comparator was changed.
+
+
+## 2026-12-29 follow-up: refreshed G1/G2/G6 artifacts and CI failure diagnosis
+
+### G1 calibration artifact re-check
+- PR #56 calibration run `51703989228`, artifact `17817226260` (`nra-g1-null-calibration`). ZIP SHA-256: `aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a`; inner JSON SHA-256: `a92ebc01d238640a3cf8b37790e043eb910bfd164e761e37d9f234e48ba1e90b`.
+- Strict JSON parse succeeds, but metadata explicitly says `tasks_per_family=20`, `train_size=200`, `independent_validation_size=1000`. This is still smoke evidence, not the required 10,000 tasks per family or seven-family confirmation. The 0/20 false-accept count in some null families has a Wilson upper bound of 16.11%; it cannot support the <=1% requirement.
+
+### G2 library-capacity sweep
+- PR #74 research run `52151740522`, artifact `17998860687`. ZIP SHA-256: `c3f2b739f40527094ceafd7e3e98b72d14acdba8222187345b3148f82d2cd0e4`; JSON SHA-256: `a042232fb2d0f42993a5aacdbd14a25eb6c3bc1583b9e6efa9342c506edd75d1`.
+- 30 seeds, 102 training programs/seed, 204 held-out programs/seed, supplied nine-operator DSL only. Direct depth-3 baseline mean exact rate 98.3007% (seed-cluster 95% CI [98.0229%, 98.5784%]). Library capacity 4/8/12/16 achieved 58.0719%/75.1634%/80.8824%/86.9935%, respectively. At capacity 16, paired delta vs direct depth-3 was -11.3072 percentage points (seed-cluster 95% CI [-11.7484, -10.8496]); selector chose mean 14.93 macros. The artifact reports negative lifecycle savings; its very large percentage magnitudes require denominator-aware interpretation and must not be mistaken for a positive efficiency result. This is a diagnostic on bounded known DSL tasks, not 200 genuinely unseen tasks.
+
+### G6 paired-noise refreshed artifact
+- PR #64 research run `52469773966`, artifact `18122273425`, 1,130,084-byte JSON. ZIP SHA-256: `f4fb7ce926c3ae79fb81c4887814f16b25f8f1ce87b602d4391ca3c6a48c6179`; JSON SHA-256: `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5`.
+- Strict JSON parsing succeeds. Protocol: 10 seeds, 20 tasks/seed, nominal states 4/8, budgets 16/32/64, 1/5/10% training-output flips, clean held-out labels, unique disjoint input sequences, hierarchical seed-then-task bootstrap (10,000 repetitions). All 18 condition summaries have non-positive clean advantage; retention remains undefined and threshold_pass=false. This remains a G6 failure. PR #64 research job completed successfully, but its separate PR pytest job was still in progress at audit time.
+
+### CI failure root cause and corrective workflow commits
+- Several new research-specific jobs failed before running their test modules because they installed NumPy/SciPy but omitted pytest. Raw job logs explicitly end with `No module named pytest`; these are CI dependency-setup failures, not failed scientific assertions.
+- Corrected the existing research workflows by adding pytest to the relevant install commands, without changing benchmark code or acceptance criteria:
+  - PR #78 branch: `8b26be6b2bf296103cc77eaac3b9c701984ae017`.
+  - PR #82 branch: `e174e52834df958e7fc83dc915820fbd7cea3aab`.
+  - PR #84 branch: `23b936da6d9550d223456c6b1de2323a23841239`.
+  - PR #85 branch: `bb524236827c0a193d80dac2b112dba3b0000cb5`.
+- New CI reruns are required to verify these dependency fixes. PR #76 also has a dedicated test job that failed with the same missing-pytest pattern; its workflow file needs separate inspection because it did not expose the same install command in the inspected workflow file.
+- Other observed dedicated-job failures: PR #78 pair-lookahead, PR #82 pair-lookahead, PR #84 suffix denoising, and PR #85 high-dimensional null sweep. Each failed at test invocation due to missing pytest. PR #76 episode-budget test job failed for the same reason. PR #75's global-abstention and research-test jobs were cancelled; its mechanism-recovery and alternative-null shards were skipped, so those results are incomplete.
+
+No gate status is promoted by these workflow fixes or artifacts. Frozen thresholds remain unchanged.
+
+
+## 2026-12-29 continued audit — refreshed G2/G6 artifacts and CI
+
+### G6: suffix-context and compositional-noise results
+
+- PR #84 head `23b936da6d9550d223456c6b1de2323a23841239`; workflow run `52470286692` completed successfully. Its regression and confirmatory jobs both passed.
+- Suffix-context sweep artifact `18122767667`: ZIP SHA-256 `9cfdb179f60361b2a80178e8dff0ebe11734f240c2b69d476ad2116916e805cb`; JSON SHA-256 `02c62911314373b9a7a09a1d932353bd05c7a080f578290c026cedfb73fd2c71`.
+- Ten-seed suffix sweep tested context lengths 0, 1, 2, 4 and noise rates 0%, 1%, 5%, 10%. For every context length, clean compositional-reuse advantage over direct EDSM was negative: -43.75, -35.625, -35.625, and -34.375 percentage points respectively. Positive stress-only differences do not establish robustness because the required clean advantage is absent. Retention remains undefined; no G6 pass.
+- Refreshed 30-seed compositional-noise artifact `18124115473`: ZIP SHA-256 `b7cf013283033c20985e062d2550657c6bf2eaf45a06366d9fc4f5064231c1bd`; JSON SHA-256 `7081ee74cdca3f18ef1ab086116149b2c5782363d91f709cbc71107203ee413c`.
+- This run reports positive clean advantage (mean 0.3667; 30/30 positive seeds) against the two-output-bit direct comparator. However, the direct comparator receives twice the aggregate supervised output-bit budget. The explicitly bit-budget-matched final-output-only comparator has mean clean advantage 0.4271, but retention lower 95% bounds are -0.3696, 0.0000, and 0.0000 at 1%, 5%, and 10% noise. Retention means are -0.1707, 0.0098, and 0.0000. All conditions fail the required lower bound >=0.80; the artifact's overall gate acceptance is false.
+- The 10-seed suffix sweep and 30-seed refreshed run produce different clean advantages despite overlapping seed IDs and related protocols. Treat them as distinct experiment configurations, not pooled evidence; investigate code/config/data-generation differences before drawing a consolidated conclusion.
+- The newer 30-seed run is synthetic binary Mealy-machine composition only and is not independent real-world domain transfer or external reproduction.
+
+### G2: refreshed selector diagnostics
+
+- PR #78 pair-lookahead artifact `18123760885`: ZIP SHA-256 `dc714c325f6d1eb095acfc91af77cc8eebdb652aa38fb30e9b3b8a5a4ffad451`; JSON SHA-256 `e80cde1e3eaaa4f112ca1d0d4d69a542986dc97ccdcb102a1c3af860d68bc1db`.
+- Ten seeds, 12 training tasks and six held-out compositions per seed. Direct depth-3 exact rate 90.0% (seed-cluster 95% CI 83.33–96.67%); greedy utility 91.67% (85.0–98.33%); pair lookahead 75.0% (68.33–81.67%). Pair lookahead did not outperform the direct baseline or greedy utility. This is a small bounded diagnostic, not the 200 genuinely unseen-task G2 criterion.
+- PR #82 independently emitted the same pair-lookahead JSON content (JSON SHA-256 `cf7f4ddd2077b982d261a1851d9d568ef6a239a2886d6132473df66c4adfa632`, ZIP SHA-256 `caed845ea0a90bb6a816ced16640302255209bd332ba5d70493546583c395722`); its timing instrumentation differs, so retain it as a separate artifact rather than silently deduplicating.
+
+### G2: task-coverage and support-ranked selectors
+
+- Task-coverage artifact `18123413977`: ZIP SHA-256 `2be41e7f01b36858ff8d0a78fa176f77cb38e3bfe6828afa561137cc8c7dae54`; JSON SHA-256 `c7e716a1c24469c19142c9baaf541e0fc6a37863b15a464ad54ed3da7280b46c`. Direct baseline 98.30% (seed-cluster 95% CI 98.02–98.58%); task-coverage selector 71.31% (70.77–71.76%); utility-greedy 75.16% (74.82–75.51%). Task-coverage paired delta vs direct baseline -26.99 pp (95% CI -27.60 to -26.49 pp).
+- Support-ranked artifact `18122894542`: ZIP SHA-256 `efce7223ad9ce976f9fac3bba55b793e418b7bc9bedbd3b921772210daff20e8`; JSON SHA-256 `1c07d704df00884e1dfdcd08e801dc54f9599c23e33042faa6de24359aabf2c2`. Direct baseline 98.30%; support-ranked 51.91%; utility-greedy 75.16%. Support-ranked paired delta vs direct baseline -46.39 pp (95% CI -46.70 to -46.06 pp). Mean end-to-end wall-saving fraction is -4.10 (negative savings, i.e. overhead), and utility-greedy -338.68; these are diagnostic single-pass timings, not repeated cost-gate estimates.
+- These diagnostics use 30 seeds but only the supplied bounded nine-operator DSL and 102 training / 204 held-out programs per seed. They do not satisfy the 200 genuinely unseen-task generalisation criterion.
+
+### CI status and gate interpretation
+
+- PR #76 base-branch dependency correction commit `2d9a8cdb37186fd106cc10934df1b89f9f8115d7` has a successful push test run `52470978444`. PR #76's head has not yet been verified against the updated base branch.
+- PR #64 new-head primitive tests and paired-noise experiment were still running at this audit snapshot; the separate test workflow run `52470329589` passed. The paired-noise scientific result above is from PR #84's completed confirmatory workflow, not PR #64.
+- No gate status is promoted by CI success. G2 and G6 remain failed under the frozen thresholds; no thresholds or acceptance rules were changed.
+
+
+### G2: active version-space bounded diagnostic
+
+- Artifact `18124305044` from PR #78 workflow run `52470271023`: ZIP SHA-256 `2a31eb2a99eb6bf486a58aa07914e504fddcd1c760f73f966440745254de52c6`; JSON SHA-256 `746c72830f6973dc1f6b8fba064aa5bb1807aa68eb0d5aaee542b5513cd19e93`.
+- One seed, 100 synthetic tasks, two training examples/task, 40-query finite pool, 16 independent signature probes, 100 held-out examples/task, known nine-operator DSL, maximum depth 2. Active, fixed-order, behavior-uniform, and MDL-behavior policies each resolve all 100 tasks on the finite query pool and achieve 100/100 held-out exact tasks.
+- Active policy averages 0.20 oracle queries versus 0.26 for fixed order (23.08% fewer), but active end-to-end wall time is 30.47 ms versus 28.26 ms for fixed order (about 7.84% slower); query reduction is not a computational-cost saving here.
+- Single seed and depth-2 bounded DSL are not the frozen G2 requirement of at least 95% on 200 genuinely unseen tasks. Finite signature probes establish only observational equivalence on those probes, not global semantic equivalence. Treat as a promising bounded diagnostic, not a gate pass.
