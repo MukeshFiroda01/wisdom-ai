@@ -12,7 +12,7 @@ from research.nra_event.validate_reproduction_manifest import validate_manifest
 def _write_valid_manifest(tmp_path):
     artifact = tmp_path / "raw-results.json"
     artifact.write_text('{"tasks": 10}\n', encoding="utf-8")
-    lock = tmp_path / "requirements.lock"
+    generator = tmp_path / "generator.py"\n    generator.write_text("def generate(seed): return seed + 1\\n", encoding="utf-8")\n    lock = tmp_path / "requirements.lock"
     lock.write_text("numpy==2.4.6\nscipy==1.17.1\n", encoding="utf-8")
     manifest = {
         "schema_version": 2,
