@@ -1604,3 +1604,25 @@ Interpretation:
 - Added paired deterministic tests: the candidate corrects a synthetic isolated noisy singleton, while also overwriting the same-shaped genuine rare exception. This explicitly records the tradeoff and prevents presenting the correction as universally beneficial.
 - PR #89 is stacked on PR #86 and currently has two changed files. Its three CI workflows are queued; no test result is claimed yet.
 - This is a hypothesis-generating algorithmic branch only. It has not been included in the G6 benchmark or compared on clean/noisy held-out machine tasks. G6 remains failed. Next step is a predeclared tuning-seed comparison including clean false-correction rate, noisy correction rate, exact machine recovery, and bit-budget-matched EDSM; only then may a disjoint confirmatory configuration be frozen.
+
+
+## 2026-12-29 parallel extensions: strict G2 motif holdout and G7 generator provenance
+
+### G2: entire motif-family holdout
+- New draft PR #90: https://github.com/MukeshFiroda01/wisdom-ai/pull/90
+- Audit found a limitation in the existing PR #88 design: its 432 held-out programs use third-operator continuations, but every ordered two-operator motif is represented in training. This tests unseen continuations of known motifs, not transfer to unseen motifs.
+- Added a stricter split: 48 of 72 ordered distinct-operator motifs for training (432 three-operator programs) and 24 wholly held-out motifs (216 programs). The held-out motif set has zero overlap with training.
+- Both methods receive the same supplied nine-operator DSL. Joint macro discovery sees training programs only; comparison is against conventional breadth-first depth-3 synthesis.
+- Five independent seeds and seed-cluster bootstrap intervals are predeclared. The CI workflow now runs both the 432-continuation audit and this 216-program unseen-motif audit.
+- No benchmark result is available yet; CI is queued. This is still bounded synthetic DSL generalisation, not open-world primitive invention. Do not infer a G2 pass.
+
+### G7: synthetic generator source integrity
+- New draft PR #91: https://github.com/MukeshFiroda01/wisdom-ai/pull/91
+- Schema-v2 synthetic manifests now require the exact generator source SHA-256, verify the file exists within the manifest directory, reject path/symlink escapes, verify the checksum, and require the generator source in the artifact inventory.
+- Added tests for source mismatch, path escape, missing artifact inventory and missing generator path. Schema-v1 compatibility is retained.
+- This strengthens provenance checks only. It does not demonstrate an independent reproduction; G7 remains open. CI status has not yet been confirmed.
+
+### G6: singleton-context algorithm candidate
+- Draft PR #89: https://github.com/MukeshFiroda01/wisdom-ai/pull/89
+- The leave-one-out parent-backoff candidate and its tests remain unbenchmarked. The conservative method's rare-exception protection versus the candidate's singleton-noise correction is an explicit bias/variance tradeoff.
+- G6 remains failed pending clean/noisy paired evaluation against both denoisers and the bit-budget-matched EDSM comparator.
