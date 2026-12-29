@@ -241,14 +241,22 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
             if not isinstance(expected, str) or not _SHA256.fullmatch(expected):
                 errors.append(f"{prefix}.sha256 must be a 64-character lowercase SHA-256")
                 continue
-            target = (root / relative).resolve()
+            try:
+                target = (root / relative).resolve()
+            except (OSError, RuntimeError, TypeError, ValueError):
+                errors.append(f"{prefix}.path could not be resolved")
+                continue
             if target != root and root not in target.parents:
                 errors.append(f"{prefix}.path escapes the manifest directory")
                 continue
             if not target.is_file():
                 errors.append(f"{prefix}.path does not exist: {relative}")
                 continue
-            actual = _sha256(target)
+            try:
+                actual = _sha256(target)
+            except OSError:
+                errors.append(f"{prefix}.path could not be read: {relative}")
+                continue
             if actual != expected:
                 errors.append(f"{prefix}.sha256 mismatch for {relative}")
 
@@ -257,13 +265,24 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
         lock = execution.get("dependency_lock") if isinstance(execution, dict) else None
         if isinstance(lock, dict) and _is_nonempty_string(lock.get("path")) and isinstance(lock.get("sha256"), str) and _SHA256.fullmatch(lock["sha256"]):
             root = path.parent.resolve()
-            lock_target = (root / lock["path"]).resolve()
-            if lock_target != root and root not in lock_target.parents:
-                errors.append("execution.dependency_lock.path escapes the manifest directory")
-            elif not lock_target.is_file():
-                errors.append("execution.dependency_lock.path does not exist")
-            elif _sha256(lock_target) != lock["sha256"]:
-                errors.append("execution.dependency_lock.sha256 mismatch")
+            try:
+                lock_target = (root / lock["path"]).resolve()
+            except (OSError, RuntimeError, TypeError, ValueError):
+                lock_target = None
+                errors.append("execution.dependency_lock.path could not be resolved")
+            if lock_target is not None:
+                if lock_target != root and root not in lock_target.parents:
+                    errors.append("execution.dependency_lock.path escapes the manifest directory")
+                elif not lock_target.is_file():
+                    errors.append("execution.dependency_lock.path does not exist")
+                else:
+                    try:
+                        lock_actual = _sha256(lock_target)
+                    except OSError:
+                        errors.append("execution.dependency_lock.path could not be read")
+                    else:
+                        if lock_actual != lock["sha256"]:
+                            errors.append("execution.dependency_lock.sha256 mismatch")
             listed = any(
                 isinstance(item, dict)
                 and item.get("path") == lock.get("path")
