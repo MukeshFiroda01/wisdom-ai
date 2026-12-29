@@ -1744,3 +1744,10 @@ Interpretation:
 ### G2 split interpretation clarification
 - The corrected split groups motifs that match on the complete 156-input probe domain and holds out entire groups. Since globally equivalent functions must agree on every probe, distinct signatures guarantee that no held-out two-operator motif is globally equivalent to a training motif.
 - Finite probes can still group globally distinct functions together; holding those entire groups out is conservative and may reduce the training set, but cannot create a cross-split global-equivalence leak.
+
+### G7 validator follow-up — malformed generator path type (2026-12-30)
+- A further adversarial code review found that schema-v2 validation reported missing generator paths safely, but a non-string generator_path (for example an integer) could still reach the path-join operation and raise TypeError instead of returning a validation error.
+- PR #91 now catches TypeError during generator-path resolution and adds a regression test using a non-string path.
+- Fix commits: dc878a7e82db600a8d13b3be34119122d00ba0a7 (validator) and 7cb1274e88be539eb0c006ad6439866cd0f52775 (test).
+- Current-head CI: pull-request runs 52588899683 (research primitive tests) and 52588899614 (tests), plus push run 52588889417, are queued/pending. No test result is claimed.
+- This closes one malformed-input crash path only. It does not change G7 status: an independent external reproduction is still required.
