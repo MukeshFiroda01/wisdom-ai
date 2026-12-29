@@ -98,6 +98,19 @@ def _wilson(k: int, n: int):
     return [max(0.0, c-r), min(1.0, c+r)]
 
 
+
+def _seed_cluster_interval(per_seed, *, tasks_per_seed: int, replicates: int, seed: int):
+    """Equal-seed-weight bootstrap interval; tasks within a seed stay clustered."""
+    accepted = np.asarray([row["accepted"] for row in per_seed], dtype=np.float64)
+    requested = np.full(len(per_seed), float(tasks_per_seed))
+    rates = accepted / requested
+    rng = np.random.default_rng(seed)
+    indices = rng.integers(0, len(per_seed), size=(replicates, len(per_seed)))
+    draws = rates[indices].mean(axis=1)
+    return float(rates.mean()), [float(x) for x in np.quantile(draws, [0.025, 0.975])]
+
+
+
 def run(
     tasks_per_family: int = 20,
     seeds: tuple[int, ...] = tuple(range(20261231, 20261261)),
@@ -106,11 +119,14 @@ def run(
     noise: float = 0.04,
     alpha: float = 0.05,
     families: tuple[str, ...] = FAMILIES,
+    bootstrap_replicates: int = 10_000,
 ):
     if tasks_per_family < 1 or not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("positive task count and unique seeds required")
     if train_size < 60 or validation_size < 40 or noise <= 0 or not 0 < alpha < 1:
         raise ValueError("invalid sample sizes, noise, or alpha")
+    if type(bootstrap_replicates) is not int or bootstrap_replicates < 1000:
+        raise ValueError("bootstrap_replicates must be an integer >= 1000")
     if not families or len(set(families)) != len(families) or any(name not in FAMILIES for name in families):
         raise ValueError("families must be a non-empty unique subset of the predeclared families")
     results = []
@@ -172,6 +188,11 @@ def run(
                     pass
             per_seed.append({"seed": seed, **counts, "abstention_reasons": seed_reasons})
         requested = tasks_per_family * len(seeds)
+        cluster_mean, cluster_ci = _seed_cluster_interval(
+            per_seed, tasks_per_seed=tasks_per_family,
+            replicates=bootstrap_replicates,
+            seed=2026122900 + FAMILIES.index(family),
+        )
         results.append({
             "family": family,
             "is_null_control": family != "true_switch",
@@ -186,6 +207,8 @@ def run(
             "independent_acceptance_rate_among_proposed": accepted / proposed if proposed else None,
             "independent_acceptance_wilson95_among_proposed": _wilson(accepted, proposed),
             "independent_false_accept_rate_among_requested": accepted / requested,
+            "independent_acceptance_seed_cluster_mean": cluster_mean,
+            "independent_acceptance_seed_cluster_95_ci": cluster_ci,
             "invalid_train_reuse_accepts": train_reuse_accepted,
             "invalid_train_reuse_tested": train_reuse_tested,
             "invalid_train_reuse_acceptance_rate": (
@@ -204,12 +227,14 @@ def run(
             "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
             "correlation_x0_x5": 0.95, "correlation_x1_x6": 0.90,
             "feature_count_by_family": {name: (64 if name == "wide_null_selection" else 12) for name in families},
+            "seed_cluster_bootstrap_unit": "independent seed; all tasks from a seed resampled together",
+            "seed_cluster_bootstrap_replicates": bootstrap_replicates,
             "no_frozen_threshold_or_gate_floor_changed": True,
         },
         "results": results,
         "limitations": [
             "Synthetic stress mechanisms; no claim of broad real-world null coverage.",
-            "Task-level Wilson intervals do not account for seed clustering.",
+            "Wilson intervals are task-level descriptive intervals; seed-cluster intervals are the primary uncertainty summary.",
             "The leaked train-reuse comparator is intentionally invalid and is not a performance result.",
             "The high-dimensional family remains 12-dimensional with max_features=2.",
             "This is exploratory and does not establish G1 passage.",
@@ -226,7 +251,8 @@ if __name__ == "__main__":
     parser.add_argument("--noise", type=float, default=0.04)
     parser.add_argument("--alpha", type=float, default=0.05)
     parser.add_argument("--families", nargs="+", choices=FAMILIES, default=list(FAMILIES))
+    parser.add_argument("--bootstrap-replicates", type=int, default=10_000)
     args = parser.parse_args()
     print(json.dumps(run(args.tasks_per_family, tuple(args.seeds), args.train_size,
                          args.validation_size, args.noise, args.alpha,
-                         tuple(args.families)), indent=2))
+                         tuple(args.families), args.bootstrap_replicates), indent=2))
