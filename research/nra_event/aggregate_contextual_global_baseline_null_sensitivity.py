@@ -71,7 +71,7 @@ def aggregate(paths: list[Path], replicates: int = 20000) -> dict:
     draws = rng.integers(0, len(SEEDS), size=(replicates, len(SEEDS)))
     summary = {}
     for family in FAMILIES:
-        summary[family] = {}
+        summary[family] = {"is_null_control": family != "true_switch"}
         for mode in MODES:
             by_seed = [keyed[seed][family][mode] for seed in SEEDS]
             requested = np.asarray([x["accepted"] / x["requested"] for x in by_seed])
@@ -86,8 +86,8 @@ def aggregate(paths: list[Path], replicates: int = 20000) -> dict:
                     key: int(sum(x[key] for x in by_seed))
                     for key in REQUIRED_COUNTS
                 },
-                "false_accept_rate_among_requested_mean": float(requested.mean()),
-                "false_accept_rate_seed_bootstrap_95_ci": [float(low), float(high)],
+                "verifier_acceptance_rate_among_requested_mean": float(requested.mean()),
+                "verifier_acceptance_rate_seed_bootstrap_95_ci": [float(low), float(high)],
                 "proposal_rate_mean": float(proposal.mean()),
                 "acceptance_rate_among_tested_pooled": (
                     sum(x["accepted"] for x in by_seed) / sum(x["tested"] for x in by_seed)
@@ -97,9 +97,9 @@ def aggregate(paths: list[Path], replicates: int = 20000) -> dict:
                     None if np.isnan(v) else float(v) for v in tested
                 ],
             }
-        strict = summary[family]["strict"]["false_accept_rate_among_requested_mean"]
-        diagnostic = summary[family]["minimum_bic_global_baseline"]["false_accept_rate_among_requested_mean"]
-        summary[family]["diagnostic_minus_strict_false_accept_rate"] = diagnostic - strict
+        strict = summary[family]["strict"]["verifier_acceptance_rate_among_requested_mean"]
+        diagnostic = summary[family]["minimum_bic_global_baseline"]["verifier_acceptance_rate_among_requested_mean"]
+        summary[family]["diagnostic_minus_strict_verifier_acceptance_rate"] = diagnostic - strict
     return {
         "seed_count": len(SEEDS), "tasks_per_family": 20,
         "bootstrap_replicates": replicates, "bootstrap_unit": "seed",
