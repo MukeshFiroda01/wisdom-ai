@@ -1709,3 +1709,9 @@ Interpretation:
 - Latest PR #94 workflow run 52585494985 includes `g2-pair-lookahead-selector` job 162713177390, queued at last inspection. General pytest run 52585495301 is also queued.
 - PR #93 latest head `ee0ed15195d959ff00d91721eaaa63ffe7172266`: exhaustive G3 audit run 52585225598 and pytest run 52585225586 were pending; primitive tests run 52585225600 queued.
 - All earlier PR #89–#92 jobs likewise remain queued/pending in the latest available checks. This is an execution-capacity bottleneck, not evidence of success or failure in the scientific experiments. Do not merge or claim passes until current-head CI and raw artifacts are completed and inspected.
+
+
+### G7 malformed-path hardening (2026-12-29)
+- Extended PR #91 to catch OS/runtime/value errors while resolving the synthetic generator path and to report a validation error instead of crashing.
+- Added explicit tests for embedded-NUL malformed paths and generator symlinks escaping the manifest directory, in addition to traversal, missing path, missing inventory and checksum mismatch.
+- This is provenance-validator hardening only; no independent reproduction has occurred and G7 remains open.
