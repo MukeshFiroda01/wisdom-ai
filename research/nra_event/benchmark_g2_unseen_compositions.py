@@ -17,10 +17,13 @@ import numpy as np
 
 from research.nra_event.program_candidate_induction import discover_joint_library
 from research.nra_event.program_induction import OPERATORS, execute, synthesize
+from research.nra_event.program_library import expand_program
 from research.nra_event.program_library_synthesis import synthesize_with_library
 
 OP_NAMES = tuple(OPERATORS)
 MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)
+
+
 def _training_tails(motif_index: int):
     start = motif_index % len(OP_NAMES)
     return tuple(OP_NAMES[(start + offset) % len(OP_NAMES)] for offset in range(3))
@@ -38,6 +41,27 @@ HELDOUT_PROGRAMS = tuple(
     if tail not in _training_tails(index)
 )
 
+
+def _audit_library(library):
+    """Score fully expanded macro definitions against known generator motifs."""
+    intended = set(MOTIFS)
+    expanded = {symbol: expand_program((symbol,), library) for symbol in library}
+    recovered = {body for body in expanded.values() if len(body) == 2 and body in intended}
+    unintended = [
+        {"symbol": symbol, "expanded_body": list(body)}
+        for symbol, body in expanded.items()
+        if body not in intended
+    ]
+    return {
+        "intended_motif_count": len(intended),
+        "exact_motifs_recovered": len(recovered),
+        "motif_recall": len(recovered) / len(intended),
+        "library_macro_precision": (
+            sum(body in intended for body in expanded.values()) / len(expanded) if expanded else 0.0
+        ),
+        "unintended_macro_bodies": unintended,
+        "note": "Post-discovery diagnostic over fully expanded macro definitions; generator labels do not affect discovery or selection.",
+    }
 
 def _examples(program, seed: int, train_count: int = 6, heldout_count: int = 8):
     rng = random.Random(seed)
@@ -72,15 +96,8 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         min_task_support=3,
     )
     library = discovery["library"]
-    # Generator-aware diagnostics are computed only after discovery. They do not
-    # influence candidate selection, library learning, or held-out synthesis.
-    learned_bodies = {tuple(body) for body in library.values()}
-    intended_motifs = set(MOTIFS)
-    recovered_motifs = learned_bodies & intended_motifs
-    if len(library) < len(MOTIFS):
-        # Keep the result honest; the benchmark still runs, but reports the
-        # number of learned motifs rather than assuming complete library recovery.
-        pass
+    # Generator labels are used only after discovery for diagnostics.
+    generator_audit = _audit_library(library)
 
     baseline_solved = baseline_exact = library_solved = library_exact = 0
     baseline_nodes = []
@@ -119,14 +136,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         "heldout_examples_per_program": heldout_examples,
         "learned_library": {name: list(body) for name, body in library.items()},
         "learned_motif_count": len(library),
-        "generator_audit": {
-            "intended_motif_count": len(intended_motifs),
-            "exact_motifs_recovered": len(recovered_motifs),
-            "motif_recall": len(recovered_motifs) / len(intended_motifs),
-            "library_macro_precision": (len(recovered_motifs) / len(learned_bodies)) if learned_bodies else 0.0,
-            "unintended_macro_bodies": [list(body) for body in sorted(learned_bodies - intended_motifs)],
-            "note": "Post-discovery diagnostic only; generator labels are not used by discovery or selection.",
-        },
+        "generator_audit": generator_audit,
         "candidate_count_mean": mean(discovery["candidate_counts_per_task"]),
         "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
         "candidate_sets_examined": discovery["candidates_examined_total"],
