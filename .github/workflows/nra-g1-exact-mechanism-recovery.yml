@@ -15,10 +15,8 @@ on:
       - "research/nra_event/aggregate_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/aggregate_contextual_mechanism_recovery.py"
       - "tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py"
-      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
-  pull_request:
-    paths:
-      - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
+      - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"\n      - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"\n      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
+  pull_request:\n    paths:\n      - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
       - "research/nra_event/benchmark_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
       - "research/nra_event/contextual_sparse_affine.py"
@@ -26,7 +24,7 @@ on:
       - "tests/research/test_nra_event_contextual_mechanism_recovery.py"
       - "research/nra_event/aggregate_contextual_global_baseline_sensitivity.py"
       - "tests/research/test_nra_event_global_baseline_sensitivity.py"
-      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
+      - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"\n      - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"\n      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
 permissions:
   contents: read
 jobs:
@@ -91,7 +89,57 @@ jobs:
           path: artifacts/g1-global-baseline-sensitivity-${{ matrix.seed }}.json
           if-no-files-found: warn
 
-  aggregate-global-baseline-sensitivity:
+
+  global-baseline-null-sensitivity-shards:
+    needs: regression-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        seed: [20261231, 20270101, 20270102, 20270103, 20270104, 20270105, 20270106, 20270107, 20270108, 20270109, 20270110, 20270111, 20270112, 20270113, 20270114, 20270115, 20270116, 20270117, 20270118, 20270119, 20270120, 20270121, 20270122, 20270123, 20270124, 20270125, 20270126, 20270127, 20270128, 20270129]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Compare strict and diagnostic discovery on paired null controls
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_contextual_global_baseline_null_sensitivity --seed ${{ matrix.seed }} --tasks-per-family 20 --train-size 500 --validation-size 2000 --output artifacts/g1-global-baseline-null-sensitivity-${{ matrix.seed }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g1-global-baseline-null-sensitivity-${{ matrix.seed }}
+          path: artifacts/g1-global-baseline-null-sensitivity-${{ matrix.seed }}.json
+          if-no-files-found: warn
+
+  aggregate-global-baseline-null-sensitivity:
+    needs: global-baseline-null-sensitivity-shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nra-g1-global-baseline-null-sensitivity-*
+          path: artifacts/g1-global-baseline-null-sensitivity
+          merge-multiple: true
+      - name: Validate 30-seed coverage and calculate seed-cluster intervals
+        run: |
+          mkdir -p artifacts/summary
+          python -m research.nra_event.aggregate_contextual_global_baseline_null_sensitivity artifacts/g1-global-baseline-null-sensitivity/*.json --output artifacts/summary/g1-global-baseline-null-sensitivity-aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g1-global-baseline-null-sensitivity-aggregate
+          path: artifacts/summary/g1-global-baseline-null-sensitivity-aggregate.json
+\n  aggregate-global-baseline-sensitivity:
     needs: global-baseline-sensitivity-shards
     runs-on: ubuntu-latest
     timeout-minutes: 10
