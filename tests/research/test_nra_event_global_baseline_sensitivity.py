@@ -84,7 +84,7 @@ def _aggregate_payload(seed):
             "diagnostic_is_not_gate_evidence": True,
         },
         "modes": {
-            "strict": {"exact": 18, "candidate": 19, "abstentions": {}},
+            "strict": {"exact": 18, "candidate": 19, "abstentions": {"ambiguous": 1}},
             "minimum_bic_global_baseline": {"exact": 19, "candidate": 20, "abstentions": {}},
         },
         "paired_outcomes": {
