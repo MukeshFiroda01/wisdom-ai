@@ -73,7 +73,7 @@ def _sample(
         contaminated = rng.random(n) < 0.03
         eps[contaminated] *= 25.0
         y = base + noise * eps
-    elif family == "high_dimensional_selection":
+    elif family in {"high_dimensional_selection", "wide_null_selection"}:
         # Null response has no context switch; many correlated split candidates
         # create a deliberate feature/threshold selection challenge.
         y = 0.2 + 0.15 * x_core[:, 1] + noise * rng.standard_t(3, n) / sqrt(3.0)
@@ -126,8 +126,9 @@ def run(
                       "train_reuse_tested": 0, "train_reuse_accepted": 0}
             seed_reasons = {}
             for _ in range(tasks_per_family):
-                xt, yt = _sample(rng, family, train_size, noise)
-                xv, yv = _sample(rng, family, validation_size, noise)
+                feature_count = 64 if family == "wide_null_selection" else 12
+                xt, yt = _sample(rng, family, train_size, noise, feature_count=feature_count)
+                xv, yv = _sample(rng, family, validation_size, noise, feature_count=feature_count)
                 examples = [(row, (float(target),)) for row, target in zip(xt, yt)]
                 candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
                     examples, max_features=2, minimum_improvement_bic=6.0
