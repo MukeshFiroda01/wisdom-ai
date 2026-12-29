@@ -124,3 +124,71 @@ def test_sensitivity_aggregator_reports_paired_seed_bootstrap(tmp_path):
     assert result["paired_outcomes"]["diagnostic_only_exact"] == 30
     assert abs(result["diagnostic_minus_strict_exact_recovery_rate"] - 0.05) < 1e-12
     assert result["gate_pass_claimed"] is False
+
+
+def test_null_sensitivity_pairs_validation_and_exposes_diagnostic_false_accept(monkeypatch):
+    from research.nra_event import benchmark_contextual_global_baseline_null_sensitivity as audit
+
+    seen_examples = []
+    seen_validation = []
+    x = [[float(i), 0.0] for i in range(80)]
+    y = [float(i % 3) for i in range(80)]
+    xv = [[float(i), 1.0] for i in range(80)]
+    yv = [float(i % 2) for i in range(80)]
+
+    def fake_sample(rng, family, n, noise):
+        assert family == "homoskedastic_correlated"
+        return (x, y) if n == 80 else (xv, yv)
+
+    def fake_discover(examples, **kwargs):
+        seen_examples.append((examples, kwargs["allow_ambiguous_global_baseline"]))
+        if kwargs["allow_ambiguous_global_baseline"]:
+            return object(), "accepted", object()
+        return None, "global_fit_failed", None
+
+    def fake_verify(global_model, candidate, vx, vy, **kwargs):
+        seen_validation.append((vx, vy))
+        return {"p_value": 0.001}
+
+    monkeypatch.setattr(audit, "_sample", fake_sample)
+    monkeypatch.setattr(audit, "_discover_contextual_sparse_affine_map_with_global_model", fake_discover)
+    monkeypatch.setattr(audit, "verify_contextual_mean_change", fake_verify)
+
+    result = audit.run(
+        seed=20261231, tasks_per_family=1, train_size=80, validation_size=80,
+        families=("homoskedastic_correlated",),
+    )
+    modes = result["results"][0]["modes"]
+    assert seen_examples[0][0] == seen_examples[1][0]
+    assert seen_examples[0][1] is False and seen_examples[1][1] is True
+    assert seen_validation == [(xv, yv)]
+    assert modes["strict"]["abstained"] == 1
+    assert modes["strict"]["accepted"] == 0
+    assert modes["minimum_bic_global_baseline"]["accepted"] == 1
+    assert result["results"][0]["is_null_control"] is True
+
+
+def test_null_sensitivity_counts_unavailable_verifier_results(monkeypatch):
+    from research.nra_event import benchmark_contextual_global_baseline_null_sensitivity as audit
+
+    monkeypatch.setattr(
+        audit, "_sample",
+        lambda rng, family, n, noise: ([[float(i), 0.0] for i in range(n)], [float(i % 2) for i in range(n)]),
+    )
+    monkeypatch.setattr(
+        audit, "_discover_contextual_sparse_affine_map_with_global_model",
+        lambda examples, **kwargs: (object(), "accepted", object()),
+    )
+    monkeypatch.setattr(
+        audit, "verify_contextual_mean_change",
+        lambda *args, **kwargs: {"p_value": None},
+    )
+    result = audit.run(
+        seed=20261231, tasks_per_family=1, train_size=80, validation_size=80,
+        families=("homoskedastic_correlated",),
+    )
+    for mode in result["results"][0]["modes"].values():
+        assert mode["proposed"] == 1
+        assert mode["unavailable"] == 1
+        assert mode["tested"] == 0
+        assert mode["accepted"] == 0
