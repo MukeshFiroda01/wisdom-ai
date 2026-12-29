@@ -33,4 +33,4 @@ def test_g2_one_seed_reports_baseline_and_library_against_same_heldout_programs(
     assert result["baseline"]["exact_heldout"] <= 432
     assert result["shared_library"]["exact_heldout"] <= 432
     assert len(result["baseline"]["per_task_exact"]) == 432
-    assert len(result["shared_library"]["per_task_exact"]) == 432
+    assert len(result["shared_library"]["per_task_exact"]) == 432\n    audit = result["generator_audit"]\n    assert audit["intended_motif_count"] == 72\n    assert 0.0 <= audit["motif_recall"] <= 1.0\n    assert 0.0 <= audit["library_macro_precision"] <= 1.0\n    assert result["candidate_count_mean"] >= 1.0\n
