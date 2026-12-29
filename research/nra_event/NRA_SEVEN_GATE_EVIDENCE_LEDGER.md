@@ -1540,3 +1540,21 @@ The later bounded-scope confirmatory records supersede the earlier 1/7 snapshot 
 - G5 passed only for the bounded version-space prefix-cache workload and its predeclared equal-weight depth mix.
 
 **Current official tally: 3/7 passed (G3, G4, G5), each with the explicit scope limitations above.** G1, G2 and G6 remain failed against their frozen thresholds; G7 remains open pending independent external reproduction. No thresholds are changed. Infrastructure/CI success is not a scientific gate pass.
+
+
+## 2026-12-29 G6 compositional noise robustness result — PR #67 artifact inspection
+
+- Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52126555825
+- Artifact: `nra-g6-compositional-noise`, ID `17988785130`; ZIP SHA-256 `a23d77efe314de30b4650c553194fbc44d620376fe286bc7eea2054b49f8bbcc`.
+- Inspected the raw JSON: 30 independent seeds, 16 composed tasks per seed, 100 held-out sequences per composed task, sequence length 12, and explicit zero train/held-out sequence overlap.
+- Clean compositional advantage over direct EDSM: mean +29.5833 percentage points; positive in 29/30 seeds.
+- Stress advantage retention:
+  - 1% output-bit flips: mean stress advantage -7.7083 pp; retention -26.06%; seed-cluster 95% CI [-41.96%, -10.79%].
+  - 5% output-bit flips: mean stress advantage 0 pp; retention 0%; 95% CI [0%, 0%].
+  - 10% output-bit flips: mean stress advantage 0 pp; retention 0%; 95% CI [0%, 0%].
+- No declared stress level met the frozen lower-95%-CI retention floor of 80%.
+- Protocol qualification: episode counts and input-event-symbol counts are matched, but the direct learner receives 3,072 supervised output bits versus 1,536 aggregate bits for the component learners (2×). This is not an equal-label-bit comparison and must remain explicitly qualified.
+- The zero-overlap audit supports split integrity only; it does not offset the negative stress-retention result.
+
+**Interpretation:** This is direct negative evidence for the current compositional stateful learner under even 1% independent output noise. Its clean advantage collapses and reverses under stress. G6 remains failed. The next scientifically useful work is not to tune against this held-out artifact, but to investigate a training-only noise-robust component learner and test it under a new predeclared stress protocol with both episode and supervised-bit budgets reported.
+
