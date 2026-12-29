@@ -110,35 +110,62 @@ def hierarchical_suffix_denoise(
     if not symbols:
         return tuple((events, outputs) for events, outputs in normalized)
 
-    posterior_cache: dict[tuple[tuple[int, ...], int], dict[int, float]] = {}
-
-    def distribution(key: tuple[tuple[int, ...], int]) -> dict[int, float]:
-        cached = posterior_cache.get(key)
-        if cached is not None:
-            return cached
+    def distribution(
+        key: tuple[tuple[int, ...], int],
+        *,
+        excluded_output: int,
+        excluded_keys: frozenset[tuple[tuple[int, ...], int]],
+    ) -> dict[int, float]:
+        """Estimate a context posterior without allowing its target label to vote for itself."""
         suffix, event = key
-        local = counts.get(key, Counter())
-        if len(local) <= 1:
-            observed = next(iter(local)) if local else None
-            result = {
-                symbol: float(symbol == observed) for symbol in symbols
-            }
-        elif not suffix:
-            total = sum(local.values()) + strength * len(symbols)
-            result = {
-                symbol: (local.get(symbol, 0) + strength) / total
-                for symbol in symbols
-            }
-        else:
-            parent_key = (suffix[1:], event)
-            parent = distribution(parent_key)
+        observed = counts.get(key, Counter())
+        if len(observed) <= 1:
+            if observed:
+                only = next(iter(observed))
+                return {symbol: float(symbol == only) for symbol in symbols}
+            if suffix:
+                return distribution(
+                    (suffix[1:], event),
+                    excluded_output=excluded_output,
+                    excluded_keys=excluded_keys,
+                )
+            return {symbol: 1.0 / len(symbols) for symbol in symbols}
+
+        local = observed.copy()
+        if key in excluded_keys and local.get(excluded_output, 0) > 0:
+            local[excluded_output] -= 1
+            if local[excluded_output] == 0:
+                del local[excluded_output]
+
+        if not local:
+            if suffix:
+                return distribution(
+                    (suffix[1:], event),
+                    excluded_output=excluded_output,
+                    excluded_keys=excluded_keys,
+                )
+            return {symbol: 1.0 / len(symbols) for symbol in symbols}
+        if len(local) == 1:
+            only = next(iter(local))
+            return {symbol: float(symbol == only) for symbol in symbols}
+
+        if suffix:
+            parent = distribution(
+                (suffix[1:], event),
+                excluded_output=excluded_output,
+                excluded_keys=excluded_keys,
+            )
             total = sum(local.values()) + strength
-            result = {
+            return {
                 symbol: (local.get(symbol, 0) + strength * parent[symbol]) / total
                 for symbol in symbols
             }
-        posterior_cache[key] = result
-        return result
+
+        total = sum(local.values()) + strength * len(symbols)
+        return {
+            symbol: (local.get(symbol, 0) + strength) / total
+            for symbol in symbols
+        }
 
     denoised = []
     for events, outputs in normalized:
