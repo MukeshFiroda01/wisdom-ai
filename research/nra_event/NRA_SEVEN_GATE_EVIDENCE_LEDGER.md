@@ -522,3 +522,34 @@ The final commit triggered a fresh workflow set. At the time of this ledger upda
 - Other observed dedicated-job failures: PR #78 pair-lookahead, PR #82 pair-lookahead, PR #84 suffix denoising, and PR #85 high-dimensional null sweep. Each failed at test invocation due to missing pytest. PR #76 episode-budget test job failed for the same reason. PR #75's global-abstention and research-test jobs were cancelled; its mechanism-recovery and alternative-null shards were skipped, so those results are incomplete.
 
 No gate status is promoted by these workflow fixes or artifacts. Frozen thresholds remain unchanged.
+
+
+## 2026-12-29 continued audit — refreshed G2/G6 artifacts and CI
+
+### G6: suffix-context and compositional-noise results
+
+- PR #84 head `23b936da6d9550d223456c6b1de2323a23841239`; workflow run `52470286692` completed successfully. Its regression and confirmatory jobs both passed.
+- Suffix-context sweep artifact `18122767667`: ZIP SHA-256 `9cfdb179f60361b2a80178e8dff0ebe11734f240c2b69d476ad2116916e805cb`; JSON SHA-256 `02c62911314373b9a7a09a1d932353bd05c7a080f578290c026cedfb73fd2c71`.
+- Ten-seed suffix sweep tested context lengths 0, 1, 2, 4 and noise rates 0%, 1%, 5%, 10%. For every context length, clean compositional-reuse advantage over direct EDSM was negative: -43.75, -35.625, -35.625, and -34.375 percentage points respectively. Positive stress-only differences do not establish robustness because the required clean advantage is absent. Retention remains undefined; no G6 pass.
+- Refreshed 30-seed compositional-noise artifact `18124115473`: ZIP SHA-256 `b7cf013283033c20985e062d2550657c6bf2eaf45a06366d9fc4f5064231c1bd`; JSON SHA-256 `7081ee74cdca3f18ef1ab086116149b2c5782363d91f709cbc71107203ee413c`.
+- This run reports positive clean advantage (mean 0.3667; 30/30 positive seeds) against the two-output-bit direct comparator. However, the direct comparator receives twice the aggregate supervised output-bit budget. The explicitly bit-budget-matched final-output-only comparator has mean clean advantage 0.4271, but retention lower 95% bounds are -0.3696, 0.0000, and 0.0000 at 1%, 5%, and 10% noise. Retention means are -0.1707, 0.0098, and 0.0000. All conditions fail the required lower bound >=0.80; the artifact's overall gate acceptance is false.
+- The 10-seed suffix sweep and 30-seed refreshed run produce different clean advantages despite overlapping seed IDs and related protocols. Treat them as distinct experiment configurations, not pooled evidence; investigate code/config/data-generation differences before drawing a consolidated conclusion.
+- The newer 30-seed run is synthetic binary Mealy-machine composition only and is not independent real-world domain transfer or external reproduction.
+
+### G2: refreshed selector diagnostics
+
+- PR #78 pair-lookahead artifact `18123760885`: ZIP SHA-256 `dc714c325f6d1eb095acfc91af77cc8eebdb652aa38fb30e9b3b8a5a4ffad451`; JSON SHA-256 `e80cde1e3eaaa4f112ca1d0d4d69a542986dc97ccdcb102a1c3af860d68bc1db`.
+- Ten seeds, 12 training tasks and six held-out compositions per seed. Direct depth-3 exact rate 90.0% (seed-cluster 95% CI 83.33–96.67%); greedy utility 91.67% (85.0–98.33%); pair lookahead 75.0% (68.33–81.67%). Pair lookahead did not outperform the direct baseline or greedy utility. This is a small bounded diagnostic, not the 200 genuinely unseen-task G2 criterion.
+- PR #82 independently emitted the same pair-lookahead JSON content (JSON SHA-256 `cf7f4ddd2077b982d261a1851d9d568ef6a239a2886d6132473df66c4adfa632`, ZIP SHA-256 `caed845ea0a90bb6a816ced16640302255209bd332ba5d70493546583c395722`); its timing instrumentation differs, so retain it as a separate artifact rather than silently deduplicating.
+
+### G2: task-coverage and support-ranked selectors
+
+- Task-coverage artifact `18123413977`: ZIP SHA-256 `2be41e7f01b36858ff8d0a78fa176f77cb38e3bfe6828afa561137cc8c7dae54`; JSON SHA-256 `c7e716a1c24469c19142c9baaf541e0fc6a37863b15a464ad54ed3da7280b46c`. Direct baseline 98.30% (seed-cluster 95% CI 98.02–98.58%); task-coverage selector 71.31% (70.77–71.76%); utility-greedy 75.16% (74.82–75.51%). Task-coverage paired delta vs direct baseline -26.99 pp (95% CI -27.60 to -26.49 pp).
+- Support-ranked artifact `18122894542`: ZIP SHA-256 `efce7223ad9ce976f9fac3bba55b793e418b7bc9bedbd3b921772210daff20e8`; JSON SHA-256 `1c07d704df00884e1dfdcd08e801dc54f9599c23e33042faa6de24359aabf2c2`. Direct baseline 98.30%; support-ranked 51.91%; utility-greedy 75.16%. Support-ranked paired delta vs direct baseline -46.39 pp (95% CI -46.70 to -46.06 pp). Mean end-to-end wall-saving fraction is -4.10 (negative savings, i.e. overhead), and utility-greedy -338.68; these are diagnostic single-pass timings, not repeated cost-gate estimates.
+- These diagnostics use 30 seeds but only the supplied bounded nine-operator DSL and 102 training / 204 held-out programs per seed. They do not satisfy the 200 genuinely unseen-task generalisation criterion.
+
+### CI status and gate interpretation
+
+- PR #76 base-branch dependency correction commit `2d9a8cdb37186fd106cc10934df1b89f9f8115d7` has a successful push test run `52470978444`. PR #76's head has not yet been verified against the updated base branch.
+- PR #64 new-head primitive tests and paired-noise experiment were still running at this audit snapshot; the separate test workflow run `52470329589` passed. The paired-noise scientific result above is from PR #84's completed confirmatory workflow, not PR #64.
+- No gate status is promoted by CI success. G2 and G6 remain failed under the frozen thresholds; no thresholds or acceptance rules were changed.
