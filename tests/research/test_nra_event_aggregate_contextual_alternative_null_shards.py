@@ -37,6 +37,7 @@ def _artifact(seed, family, accepted=1):
             "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
             "correlation_x0_x5": 0.95,
             "correlation_x1_x6": 0.90,
+            "feature_count_by_family": {family: (64 if family == "wide_null_selection" else 12)},
             "no_frozen_threshold_or_gate_floor_changed": True,
         },
         "results": [{
@@ -59,9 +60,9 @@ def _write_all(tmp_path):
 
 def test_aggregator_requires_all_210_shards_and_reports_seed_bootstrap(tmp_path):
     result = aggregate(_write_all(tmp_path), bootstrap_replicates=1000)
-    assert result["shard_count"] == 210
-    assert result["combined_nulls"]["tasks_requested"] == 3600
-    assert result["combined_nulls"]["independent_verifier_accepts"] == 180
+    assert result["shard_count"] == 240
+    assert result["combined_nulls"]["tasks_requested"] == 4200
+    assert result["combined_nulls"]["independent_verifier_accepts"] == 210
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci"]) == 2
     assert result["true_switch"]["tasks_requested"] == 600
 
