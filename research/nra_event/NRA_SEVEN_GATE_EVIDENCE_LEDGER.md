@@ -1739,3 +1739,8 @@ Interpretation:
 - Extended PR #92 so the true-switch family reports acceptance/sensitivity, while null families alone receive fields explicitly labeled false-acceptance rates.
 - Both all-requested and tested-proposal denominators remain separately reported; seed-cluster intervals are available for all-requested, proposed, and tested denominators.
 - This is reporting correctness only; no G1 calibration result is available and the gate remains failed.
+
+
+### G2 split interpretation clarification
+- The corrected split groups motifs that match on the complete 156-input probe domain and holds out entire groups. Since globally equivalent functions must agree on every probe, distinct signatures guarantee that no held-out two-operator motif is globally equivalent to a training motif.
+- Finite probes can still group globally distinct functions together; holding those entire groups out is conservative and may reduce the training set, but cannot create a cross-split global-equivalence leak.
