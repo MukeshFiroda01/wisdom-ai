@@ -59,7 +59,7 @@ def _load(path: Path) -> dict:
             raise ValueError(f"{path}: protocol mismatch for {key}")
     seeds = protocol.get("seeds")
     families = protocol.get("families")
-    if not isinstance(seeds, list) or len(seeds) != 1 or not isinstance(seeds[0], int):
+    if not isinstance(seeds, list) or len(seeds) != 1 or type(seeds[0]) is not int:
         raise ValueError(f"{path}: expected exactly one seed")
     if not isinstance(families, list) or len(families) != 1 or families[0] not in FAMILIES:
         raise ValueError(f"{path}: expected exactly one predeclared family")
@@ -71,10 +71,12 @@ def _load(path: Path) -> dict:
     if not isinstance(results, list) or len(results) != 1:
         raise ValueError(f"{path}: expected exactly one family result")
     result = results[0]
+    if not isinstance(result, dict):
+        raise ValueError(f"{path}: family result must be an object")
     if result.get("family") != families[0] or result.get("tasks_requested") != 20:
         raise ValueError(f"{path}: family/task count mismatch")
     per_seed = result.get("per_seed")
-    if not isinstance(per_seed, list) or len(per_seed) != 1 or per_seed[0].get("seed") != seeds[0]:
+    if not isinstance(per_seed, list) or len(per_seed) != 1 or not isinstance(per_seed[0], dict) or per_seed[0].get("seed") != seeds[0]:
         raise ValueError(f"{path}: per-seed row mismatch")
     row = per_seed[0]
     for field in COUNT_FIELDS:
@@ -85,8 +87,10 @@ def _load(path: Path) -> dict:
         raise ValueError(f"{path}: proposal/abstention counts do not sum to 20")
     if row["tested"] + row["unavailable"] != row["proposed"]:
         raise ValueError(f"{path}: verifier counts do not sum to proposals")
-    if row["accepted"] > row["tested"] or row["train_reuse_accepted"] > row["train_reuse_tested"]:
-        raise ValueError(f"{path}: accepted count exceeds tested count")
+    if row["tested"] > row["proposed"] or row["accepted"] > row["tested"]:
+        raise ValueError(f"{path}: verifier counts exceed proposal/test denominators")
+    if row["train_reuse_tested"] > row["proposed"] or row["train_reuse_accepted"] > row["train_reuse_tested"]:
+        raise ValueError(f"{path}: train-reuse diagnostic counts exceed proposal/test denominators")
     return {"seed": seeds[0], "family": families[0], "counts": row}
 
 
