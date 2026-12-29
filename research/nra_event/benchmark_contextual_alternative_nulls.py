@@ -103,25 +103,36 @@ def _seed_cluster_interval(per_seed, *, tasks_per_seed: int, replicates: int, se
     """Bootstrap independent seeds, preserving all within-seed task dependence."""
     accepted = np.asarray([row["accepted"] for row in per_seed], dtype=np.float64)
     proposed = np.asarray([row["proposed"] for row in per_seed], dtype=np.float64)
+    tested = np.asarray([row["tested"] for row in per_seed], dtype=np.float64)
     requested = np.full(len(per_seed), float(tasks_per_seed))
     rates = accepted / requested
     rng = np.random.default_rng(seed)
     indices = rng.integers(0, len(per_seed), size=(replicates, len(per_seed)))
     all_task_draws = rates[indices].mean(axis=1)
     proposed_totals = proposed[indices].sum(axis=1)
+    tested_totals = tested[indices].sum(axis=1)
     accepted_totals = accepted[indices].sum(axis=1)
-    valid = proposed_totals > 0
-    conditional_draws = accepted_totals[valid] / proposed_totals[valid]
-    conditional_ci = (
-        [float(x) for x in np.quantile(conditional_draws, [0.025, 0.975])]
-        if valid.mean() >= 0.95 else None
+    valid_proposed = proposed_totals > 0
+    valid_tested = tested_totals > 0
+    proposed_draws = accepted_totals[valid_proposed] / proposed_totals[valid_proposed]
+    tested_draws = accepted_totals[valid_tested] / tested_totals[valid_tested]
+    proposed_ci = (
+        [float(x) for x in np.quantile(proposed_draws, [0.025, 0.975])]
+        if valid_proposed.mean() >= 0.95 else None
+    )
+    tested_ci = (
+        [float(x) for x in np.quantile(tested_draws, [0.025, 0.975])]
+        if valid_tested.mean() >= 0.95 else None
     )
     return {
         "all_requested_mean": float(rates.mean()),
         "all_requested_95_ci": [float(x) for x in np.quantile(all_task_draws, [0.025, 0.975])],
         "among_proposed_pooled": float(accepted.sum() / proposed.sum()) if proposed.sum() else None,
-        "among_proposed_95_ci": conditional_ci,
-        "among_proposed_valid_bootstrap_fraction": float(valid.mean()),
+        "among_proposed_95_ci": proposed_ci,
+        "among_proposed_valid_bootstrap_fraction": float(valid_proposed.mean()),
+        "among_tested_pooled": float(accepted.sum() / tested.sum()) if tested.sum() else None,
+        "among_tested_95_ci": tested_ci,
+        "among_tested_valid_bootstrap_fraction": float(valid_tested.mean()),
     }
 
 
@@ -220,6 +231,8 @@ def run(
             "p_values_unavailable": unavailable,
             "independent_verifier_accepts": accepted,
             "independent_acceptance_rate_among_proposed": accepted / proposed if proposed else None,
+            "independent_acceptance_rate_among_tested": accepted / tested if tested else None,
+            "independent_acceptance_wilson95_among_tested": _wilson(accepted, tested),
             "independent_acceptance_wilson95_among_proposed": _wilson(accepted, proposed),
             "independent_false_accept_rate_among_requested": accepted / requested,
             "independent_acceptance_seed_cluster_mean_all_requested": cluster_interval["all_requested_mean"],
@@ -227,6 +240,9 @@ def run(
             "independent_acceptance_seed_cluster_acceptance_among_proposed": cluster_interval["among_proposed_pooled"],
             "independent_acceptance_seed_cluster_95_ci_among_proposed": cluster_interval["among_proposed_95_ci"],
             "independent_acceptance_seed_cluster_valid_fraction_among_proposed": cluster_interval["among_proposed_valid_bootstrap_fraction"],
+            "independent_acceptance_seed_cluster_acceptance_among_tested": cluster_interval["among_tested_pooled"],
+            "independent_acceptance_seed_cluster_95_ci_among_tested": cluster_interval["among_tested_95_ci"],
+            "independent_acceptance_seed_cluster_valid_fraction_among_tested": cluster_interval["among_tested_valid_bootstrap_fraction"],
             "invalid_train_reuse_accepts": train_reuse_accepted,
             "invalid_train_reuse_tested": train_reuse_tested,
             "invalid_train_reuse_acceptance_rate": (
