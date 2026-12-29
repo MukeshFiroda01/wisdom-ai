@@ -57,7 +57,7 @@ jobs:
             --seeds 20270101 20270102 20270103 20270104 20270105 \
             --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
             --output artifacts/g2-432-composition-coverage-pilot.json
-      - name: Run stricter 216-task unseen-motif-family audit
+      - name: Run stricter 216-task unseen-motif-family audit across 30 independent seed clusters
         run: |
           python -m research.nra_event.benchmark_g2_unseen_motif_families \
             --seeds 20270111 20270112 20270113 20270114 20270115 \
