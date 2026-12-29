@@ -119,18 +119,6 @@ def hierarchical_suffix_denoise(
         """Estimate a context posterior without allowing its target label to vote for itself."""
         suffix, event = key
         observed = counts.get(key, Counter())
-        if len(observed) <= 1:
-            if observed:
-                only = next(iter(observed))
-                return {symbol: float(symbol == only) for symbol in symbols}
-            if suffix:
-                return distribution(
-                    (suffix[1:], event),
-                    excluded_output=excluded_output,
-                    excluded_keys=excluded_keys,
-                )
-            return {symbol: 1.0 / len(symbols) for symbol in symbols}
-
         local = observed.copy()
         if key in excluded_keys and local.get(excluded_output, 0) > 0:
             local[excluded_output] -= 1
