@@ -25,6 +25,7 @@ FAMILIES = (
     "smooth_nonlinear",
     "heavy_tail_contamination",
     "high_dimensional_selection",
+    "wide_null_selection",
 )
 
 
