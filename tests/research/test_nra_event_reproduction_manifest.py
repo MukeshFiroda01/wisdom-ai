@@ -244,3 +244,39 @@ def test_manifest_rejects_duplicate_json_keys(tmp_path):
 
     assert len(errors) == 1
     assert "duplicate JSON object key" in errors[0]
+
+
+def test_schema_v2_synthetic_manifest_verifies_generator_source_checksum(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    generator = tmp_path / "generator.py"
+    generator.write_text("def generate(seed): return seed + 2\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_sha256 mismatch" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_rejects_generator_path_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-generator.py"
+    outside.write_text("def generate(seed): return seed\\n", encoding="utf-8")
+    manifest["dataset"]["generator_path"] = "../outside-generator.py"
+    manifest["dataset"]["generator_sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("dataset.generator_path escapes" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_requires_generator_in_artifacts(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["artifacts"] = [
+        item for item in manifest["artifacts"] if item["path"] != "generator.py"
+    ]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator source must be listed" in error for error in errors)
