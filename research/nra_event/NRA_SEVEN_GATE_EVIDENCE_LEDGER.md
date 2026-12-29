@@ -1733,3 +1733,9 @@ Interpretation:
 - PR #93 G3 semantic-alias head: `ee0ed15195d959ff00d91721eaaa63ffe7172266`; run 52585225598 exhaustive audit pending, run 52585225586 pytest pending, primitive tests queued.
 - PR #94 G5 lifecycle/break-even head: `1b158520747812b66f5b226490fcb7ee1d0a033d`; run 52586628152 includes G2 pair-lookahead lifecycle job 162717074201 queued; run 52586628165 pytest queued.
 - These are all drafts, none merged. No current-head benchmark artifact or completed CI result is available at this checkpoint.
+
+
+### G1 true-switch/null metric labeling (2026-12-29)
+- Extended PR #92 so the true-switch family reports acceptance/sensitivity, while null families alone receive fields explicitly labeled false-acceptance rates.
+- Both all-requested and tested-proposal denominators remain separately reported; seed-cluster intervals are available for all-requested, proposed, and tested denominators.
+- This is reporting correctness only; no G1 calibration result is available and the gate remains failed.
