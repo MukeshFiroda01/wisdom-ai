@@ -14,6 +14,7 @@ from research.nra_event.stateful_noise_tolerant_edsm import discover_noise_toler
 from research.nra_event.stateful_suffix_noise_tolerant import (
     discover_suffix_denoised_edsm,
     discover_hierarchical_suffix_denoised_edsm,
+    discover_hierarchical_suffix_leave_one_out_edsm,
 )
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
@@ -121,14 +122,19 @@ def _safe_discover(
             return discover_suffix_denoised_edsm(
                 traces, context_length=suffix_context_length
             )
-        if denoiser == "hierarchical":
+        if denoiser in {"hierarchical", "hierarchical_leave_one_out"}:
             if suffix_context_length is None:
                 raise ValueError("hierarchical denoising requires a suffix context length")
+            if denoiser == "hierarchical_leave_one_out":
+                return discover_hierarchical_suffix_leave_one_out_edsm(
+                    traces, context_length=suffix_context_length,
+                    prior_strength=prior_strength,
+                )
             return discover_hierarchical_suffix_denoised_edsm(
                 traces, context_length=suffix_context_length,
                 prior_strength=prior_strength,
             )
-        raise ValueError("denoiser must be majority or hierarchical")
+        raise ValueError("denoiser must be majority, hierarchical, or hierarchical_leave_one_out")
     except (ValueError, ArithmeticError):
         return None
 
@@ -331,9 +337,9 @@ def run(
     denoiser: str = "majority",
     prior_strength: float = 4.0,
 ) -> dict:
-    if denoiser not in {"majority", "hierarchical"}:
-        raise ValueError("denoiser must be majority or hierarchical")
-    if denoiser == "hierarchical" and suffix_context_length is None:
+    if denoiser not in {"majority", "hierarchical", "hierarchical_leave_one_out"}:
+        raise ValueError("denoiser must be majority, hierarchical, or hierarchical_leave_one_out")
+    if denoiser in {"hierarchical", "hierarchical_leave_one_out"} and suffix_context_length is None:
         raise ValueError("hierarchical denoising requires suffix_context_length")
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique seeds required")
@@ -454,11 +460,11 @@ def run(
             "component_learner": (
                 "prefix-conditioned majority denoising followed by the independent EDSM-inspired Mealy state merger"
                 if suffix_context_length is None
-                else f"bounded suffix-context majority denoising (context_length={suffix_context_length}) followed by the independent EDSM-inspired Mealy state merger"
+                else f"{denoiser} (context_length={suffix_context_length}, prior_strength={prior_strength}) followed by the independent EDSM-inspired Mealy state merger"
             ),
             "suffix_context_length": suffix_context_length,
             "denoiser": denoiser,
-            "prior_strength": prior_strength if denoiser == "hierarchical" else None,
+            "prior_strength": prior_strength if denoiser in {"hierarchical", "hierarchical_leave_one_out"} else None,
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",
@@ -483,7 +489,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--denoiser", choices=("majority", "hierarchical"), default="majority")
+    parser.add_argument("--denoiser", choices=("majority", "hierarchical", "hierarchical_leave_one_out"), default="majority")
     parser.add_argument("--suffix-context-length", type=int, default=None)
     parser.add_argument("--prior-strength", type=float, default=4.0)
     args = parser.parse_args()

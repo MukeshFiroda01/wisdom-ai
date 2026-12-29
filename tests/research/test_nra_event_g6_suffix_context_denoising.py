@@ -118,3 +118,97 @@ def test_hierarchical_conflicting_context_excludes_target_label_from_its_own_vot
         ((0,), (1,)),
         ((0,), (0,)),
     )
+
+
+def test_leave_one_out_backoff_can_correct_a_noisy_singleton_context():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise,
+        hierarchical_suffix_denoise_leave_one_out,
+    )
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    conservative = hierarchical_suffix_denoise(
+        examples, context_length=1, prior_strength=4.0
+    )
+    adaptive = hierarchical_suffix_denoise_leave_one_out(
+        examples, context_length=1, prior_strength=4.0
+    )
+    # The conservative method treats the one-label suffix as certain. The
+    # leave-one-out candidate excludes that label and backs off to its parent.
+    assert conservative[-1][1][1] == 1
+    assert adaptive[-1][1][1] == 0
+
+
+def test_leave_one_out_backoff_exposes_rare_true_exception_tradeoff():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_leave_one_out,
+    )
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    # In this construction the singleton label is a genuine exception, not
+    # noise. Backoff still overwrites it; this is a known failure mode that
+    # the clean-condition benchmark must measure rather than hide.
+    adaptive = hierarchical_suffix_denoise_leave_one_out(
+        examples, context_length=1, prior_strength=4.0
+    )
+    assert adaptive[-1][1][1] == 0
+
+
+def test_g6_benchmark_routes_leave_one_out_denoiser_to_edsm():
+    from research.nra_event.benchmark_g6_compositional_noise import _safe_discover
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    model = _safe_discover(
+        examples,
+        suffix_context_length=1,
+        denoiser="hierarchical_leave_one_out",
+        prior_strength=4.0,
+    )
+    assert model is not None
+
+
+def test_g6_tuning_selects_worst_case_lower_bound_not_best_single_noise_level():
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import (
+        _select_configuration,
+    )
+
+    rows = [
+        {
+            "denoiser": "hierarchical",
+            "configuration": {"context_length": 2, "prior_strength": 4.0},
+            "matched_budget": {
+                "0.01": {"retention_95_ci": [0.70, 0.80]},
+                "0.05": {"retention_95_ci": [0.10, 0.20]},
+                "0.1": {"retention_95_ci": [0.60, 0.70]},
+            },
+        },
+        {
+            "denoiser": "hierarchical_leave_one_out",
+            "configuration": {"context_length": 1, "prior_strength": 1.0},
+            "matched_budget": {
+                "0.01": {"retention_95_ci": [0.30, 0.50]},
+                "0.05": {"retention_95_ci": [0.40, 0.60]},
+                "0.1": {"retention_95_ci": [0.35, 0.55]},
+            },
+        },
+    ]
+    assert _select_configuration(rows) is rows[1]
+
+
+def test_g6_tuning_rejects_rows_with_missing_retention_interval():
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import (
+        _select_configuration,
+    )
+
+    rows = [{
+        "denoiser": "hierarchical",
+        "configuration": {"context_length": 1, "prior_strength": 1.0},
+        "matched_budget": {
+            "0.01": {"retention_95_ci": None},
+            "0.05": {"retention_95_ci": [0.2, 0.4]},
+        },
+    }]
+    assert _select_configuration(rows) is None
