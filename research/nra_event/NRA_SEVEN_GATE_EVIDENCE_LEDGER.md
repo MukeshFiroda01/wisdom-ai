@@ -553,3 +553,11 @@ No gate status is promoted by these workflow fixes or artifacts. Frozen threshol
 - PR #76 base-branch dependency correction commit `2d9a8cdb37186fd106cc10934df1b89f9f8115d7` has a successful push test run `52470978444`. PR #76's head has not yet been verified against the updated base branch.
 - PR #64 new-head primitive tests and paired-noise experiment were still running at this audit snapshot; the separate test workflow run `52470329589` passed. The paired-noise scientific result above is from PR #84's completed confirmatory workflow, not PR #64.
 - No gate status is promoted by CI success. G2 and G6 remain failed under the frozen thresholds; no thresholds or acceptance rules were changed.
+
+
+### G2: active version-space bounded diagnostic
+
+- Artifact `18124305044` from PR #78 workflow run `52470271023`: ZIP SHA-256 `2a31eb2a99eb6bf486a58aa07914e504fddcd1c760f73f966440745254de52c6`; JSON SHA-256 `746c72830f6973dc1f6b8fba064aa5bb1807aa68eb0d5aaee542b5513cd19e93`.
+- One seed, 100 synthetic tasks, two training examples/task, 40-query finite pool, 16 independent signature probes, 100 held-out examples/task, known nine-operator DSL, maximum depth 2. Active, fixed-order, behavior-uniform, and MDL-behavior policies each resolve all 100 tasks on the finite query pool and achieve 100/100 held-out exact tasks.
+- Active policy averages 0.20 oracle queries versus 0.26 for fixed order (23.08% fewer), but active end-to-end wall time is 30.47 ms versus 28.26 ms for fixed order (about 7.84% slower); query reduction is not a computational-cost saving here.
+- Single seed and depth-2 bounded DSL are not the frozen G2 requirement of at least 95% on 200 genuinely unseen tasks. Finite signature probes establish only observational equivalence on those probes, not global semantic equivalence. Treat as a promising bounded diagnostic, not a gate pass.
