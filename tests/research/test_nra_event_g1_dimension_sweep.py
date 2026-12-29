@@ -88,14 +88,19 @@ def test_g1_alternative_null_interval_resamples_independent_seed_clusters():
     )
 
     rows = [
-        {"seed": 1, "accepted": 0},
-        {"seed": 2, "accepted": 1},
-        {"seed": 3, "accepted": 0},
-        {"seed": 4, "accepted": 1},
+        {"seed": 1, "accepted": 0, "proposed": 5},
+        {"seed": 2, "accepted": 1, "proposed": 10},
+        {"seed": 3, "accepted": 0, "proposed": 0},
+        {"seed": 4, "accepted": 1, "proposed": 5},
     ]
-    estimate, interval = _seed_cluster_interval(
+    result = _seed_cluster_interval(
         rows, tasks_per_seed=10, replicates=2000, seed=12345
     )
+    estimate = result["all_requested_mean"]
+    interval = result["all_requested_95_ci"]
     assert estimate == pytest.approx(0.05)
     assert len(interval) == 2
     assert 0.0 <= interval[0] <= estimate <= interval[1] <= 1.0
+    assert result["among_proposed_pooled"] == pytest.approx(2 / 20)
+    assert len(result["among_proposed_95_ci"]) == 2
+    assert result["among_proposed_valid_bootstrap_fraction"] >= 0.95
