@@ -1751,3 +1751,9 @@ Interpretation:
 - Fix commits: dc878a7e82db600a8d13b3be34119122d00ba0a7 (validator) and 7cb1274e88be539eb0c006ad6439866cd0f52775 (test).
 - Current-head CI: pull-request runs 52588899683 (research primitive tests) and 52588899614 (tests), plus push run 52588889417, are queued/pending. No test result is claimed.
 - This closes one malformed-input crash path only. It does not change G7 status: an independent external reproduction is still required.
+
+### G7 path-resolution hardening extension (2026-12-30)
+- The same review found two additional crash paths: malformed artifact paths and dependency-lock paths could raise during pathlib resolution; artifact checksum reads could also raise an uncaught OSError.
+- PR #91 now converts those cases into explicit manifest validation errors and adds regression tests for embedded-NUL artifact and dependency-lock paths.
+- Latest commits: validator 6378676524dd3d36fe6aa5395a2324e62dc6c754; tests 5e477140f75e5a3b29e0b74e4cf9deb8afc43750.
+- These changes are still awaiting GitHub Actions execution. They improve error handling, not scientific reproducibility; G7 remains open.
