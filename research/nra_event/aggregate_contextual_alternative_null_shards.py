@@ -1,4 +1,4 @@
-"""Strict aggregation of the 210 G1 alternative-null family/seed artifacts.
+"""Strict aggregation of the 240 G1 alternative-null family/seed artifacts.
 
 The bootstrap unit is the seed. Tasks within a seed are never treated as
 independent observations. Missing, duplicate, or protocol-mismatched shards
@@ -21,6 +21,7 @@ FAMILIES = (
     "smooth_nonlinear",
     "heavy_tail_contamination",
     "high_dimensional_selection",
+    "wide_null_selection",
 )
 COUNT_FIELDS = (
     "proposed",
@@ -62,6 +63,10 @@ def _load(path: Path) -> dict:
         raise ValueError(f"{path}: expected exactly one seed")
     if not isinstance(families, list) or len(families) != 1 or families[0] not in FAMILIES:
         raise ValueError(f"{path}: expected exactly one predeclared family")
+    feature_counts = protocol.get("feature_count_by_family")
+    expected_features = 64 if families[0] == "wide_null_selection" else 12
+    if not isinstance(feature_counts, dict) or feature_counts.get(families[0]) != expected_features:
+        raise ValueError(f"{path}: feature-count protocol mismatch for {families[0]}")
     results = data.get("results")
     if not isinstance(results, list) or len(results) != 1:
         raise ValueError(f"{path}: expected exactly one family result")
