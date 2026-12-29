@@ -121,6 +121,12 @@ def test_psb2_schema_rejects_invalid_domain_boundaries_and_mismatched_vectors():
 
     with pytest.raises(ValueError, match="basement_vector"):
         validate_psb2_example("basement", {"input1": [101], "output1": 0})
+    for count in (0, 21):
+        with pytest.raises(ValueError, match="int_1_20"):
+            validate_psb2_example(
+                "bouncing-balls",
+                {"input1": 10.0, "input2": 5.0, "input3": count, "output1": 20.0},
+            )
     with pytest.raises(ValueError, match="shopping-list"):
         validate_psb2_example(
             "shopping-list",
