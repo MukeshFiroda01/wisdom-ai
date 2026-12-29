@@ -460,7 +460,7 @@ def run(
             "component_learner": (
                 "prefix-conditioned majority denoising followed by the independent EDSM-inspired Mealy state merger"
                 if suffix_context_length is None
-                else f"bounded suffix-context majority denoising (context_length={suffix_context_length}) followed by the independent EDSM-inspired Mealy state merger"
+                else f"{denoiser} (context_length={suffix_context_length}, prior_strength={prior_strength}) followed by the independent EDSM-inspired Mealy state merger"
             ),
             "suffix_context_length": suffix_context_length,
             "denoiser": denoiser,
