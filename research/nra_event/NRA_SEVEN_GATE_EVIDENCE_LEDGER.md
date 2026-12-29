@@ -1670,3 +1670,12 @@ Interpretation:
 ### CI execution note
 - GitHub Actions runs for the current PR heads have not completed; multiple jobs remain queued. GitHub's contents-API commits did not produce fresh pull-request workflow runs for every subsequent update, so older queued runs do not validate the latest commits.
 - Do not treat these code changes or queued workflows as passing tests. Re-trigger/complete CI on the latest PR heads before merging or making any scientific claim.
+
+
+### G1 denominator correction and latest PR-head CI state (2026-12-29)
+- The alternative-null audit now distinguishes three denominators: acceptance among all requested tasks, among proposed candidates (including unavailable p-values conservatively), and among candidates with an available/tested p-value.
+- Seed-cluster bootstrap intervals are emitted for all three denominators; for conditional rates, bootstrap replicates with zero denominators are excluded and the valid-replicate fraction is recorded. The task-level Wilson interval remains descriptive.
+- Added tests for the seed-cluster helper with variable proposal/test counts. This avoids conflating unavailable p-values with tested proposals.
+- Latest PR heads at this checkpoint: #89 `c5f47edf94030d8fd9ae2e987351e8fd923f902f`; #90 `696a429a58bce4818f2b09e996bf644a3408d089`; #91 `9ef7ff1c67d59f4604572aabfaf1fa7a1056ee96`; #92 `91b8f68a625a670a6c09b8d65cce01c946c87969`.
+- Corresponding pull-request workflow runs: #89 run 52583265559 (primitive tests), 52583265574 (pytest), 52583265141 (G6); #90 run 52583161239 (primitive tests), 52583161261 (pytest), 52583161204 (G2); #91 run 52582133369 (primitive tests), 52582133425 (pytest); #92 run 52583710296 (G1 alternative nulls), 52583710272 (primitive tests), 52583710376 (G1 exact recovery), 52583710598 (G1 abstention), 52583711157 (pytest).
+- At last inspection these latest-head runs were queued or pending, not completed. No test or benchmark pass is claimed.
