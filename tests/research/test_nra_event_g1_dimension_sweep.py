@@ -55,6 +55,7 @@ def test_dimension_sweep_reports_predeclared_null_task_counts():
         "smooth_nonlinear",
         "heavy_tail_contamination",
         "high_dimensional_selection",
+        "wide_null_selection",
     ],
 )
 def test_dimension_sweep_uses_common_random_numbers_for_core_and_response(family):
@@ -67,3 +68,15 @@ def test_dimension_sweep_uses_common_random_numbers_for_core_and_response(family
     np.testing.assert_array_equal(x12, x48[:, :12])
     np.testing.assert_array_equal(y12, y48)
     assert x48.shape == (80, 48)
+
+
+def test_wide_null_selection_family_is_actually_64_dimensional():
+    from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES
+
+    assert "wide_null_selection" in FAMILIES
+    x, y = _sample(
+        np.random.default_rng(2201), "wide_null_selection", 100, 0.04,
+        feature_count=64,
+    )
+    assert x.shape == (100, 64)
+    assert y.shape == (100,)
