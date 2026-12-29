@@ -83,6 +83,27 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 errors.append("synthetic dataset requires generator_path")
             if not isinstance(dataset.get("generator_commit"), str) or not _COMMIT.fullmatch(dataset.get("generator_commit", "")):
                 errors.append("synthetic dataset requires a 40-character generator_commit")
+            if manifest.get("schema_version") == 2:
+                generator_sha = dataset.get("generator_sha256")
+                if not isinstance(generator_sha, str) or not _SHA256.fullmatch(generator_sha):
+                    errors.append("schema_version 2 synthetic dataset requires a 64-character generator_sha256")
+                else:
+                    root = path.parent.resolve()
+                    generator_target = (root / dataset["generator_path"]).resolve()
+                    if generator_target != root and root not in generator_target.parents:
+                        errors.append("dataset.generator_path escapes the manifest directory")
+                    elif not generator_target.is_file():
+                        errors.append("dataset.generator_path does not exist")
+                    elif _sha256(generator_target) != generator_sha:
+                        errors.append("dataset.generator_sha256 mismatch")
+                    listed = any(
+                        isinstance(item, dict)
+                        and item.get("path") == dataset.get("generator_path")
+                        and item.get("sha256") == generator_sha
+                        for item in (manifest.get("artifacts") if isinstance(manifest.get("artifacts"), list) else [])
+                    )
+                    if not listed:
+                        errors.append("synthetic generator source must be listed in artifacts with the same checksum")
         elif kind == "external":
             for key in ("source_url", "version", "license"):
                 if not _is_nonempty_string(dataset.get(key)):
