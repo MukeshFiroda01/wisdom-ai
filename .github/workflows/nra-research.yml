@@ -238,7 +238,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy scipy pytest
+      - run: python -m pip install numpy scipy pytest pytest
       - run: python -m pytest -q tests/research/test_nra_event_g1_global_abstention_diagnostic.py tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py
 
   g1-global-abstention-shards:
@@ -255,7 +255,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy scipy
+      - run: python -m pip install numpy scipy pytest
       - name: Run paired strict versus permissive diagnostic for one seed
         run: |
           mkdir -p artifacts
@@ -305,7 +305,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy scipy
+      - run: python -m pip install numpy scipy pytest
       - name: Run 30-seed paired null correlation sweep
         run: |
           mkdir -p artifacts
@@ -331,7 +331,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy scipy
+      - run: python -m pip install numpy scipy pytest
       - name: Test high-dimensional null sweep
         run: python -m pytest -q tests/research/test_nra_event_g1_dimension_sweep.py
       - name: Run 30-seed dimensionality sweep
