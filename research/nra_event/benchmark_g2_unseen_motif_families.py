@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 from statistics import mean
+from itertools import product
 
 import numpy as np
 
@@ -20,8 +21,32 @@ from research.nra_event.benchmark_g2_unseen_compositions import _examples
 
 OP_NAMES = tuple(OPERATORS)
 ALL_MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)
-HELDOUT_MOTIFS = tuple(motif for i, motif in enumerate(ALL_MOTIFS) if i % 3 == 0)
-TRAIN_MOTIFS = tuple(motif for i, motif in enumerate(ALL_MOTIFS) if i % 3 != 0)
+MOTIF_SIGNATURE_INPUTS = tuple(
+    values
+    for length in range(4)
+    for values in product((-2, -1, 0, 1, 2), repeat=length)
+)
+_signature_groups = {}
+for _motif in ALL_MOTIFS:
+    _signature = tuple(execute(_motif, values) for values in MOTIF_SIGNATURE_INPUTS)
+    _signature_groups.setdefault(_signature, []).append(_motif)
+MOTIF_EQUIVALENCE_CLASSES = tuple(
+    tuple(sorted(group))
+    for group in sorted(_signature_groups.values(), key=lambda group: min(group))
+)
+PAIR_MOTIF_CLASSES = tuple(group for group in MOTIF_EQUIVALENCE_CLASSES if len(group) == 2)
+# Hold out whole two-member behavioral classes. This yields 26 motifs / 234
+# held-out compositions, while ensuring no held-out motif shares its complete
+# finite-domain signature with any training motif.
+HELDOUT_MOTIF_CLASSES = tuple(
+    group for index, group in enumerate(PAIR_MOTIF_CLASSES) if index % 2 == 1
+)
+HELDOUT_MOTIFS = tuple(motif for group in HELDOUT_MOTIF_CLASSES for motif in group)
+HELDOUT_CLASS_SET = set(HELDOUT_MOTIF_CLASSES)
+TRAIN_MOTIFS = tuple(motif for motif in ALL_MOTIFS if motif not in set(HELDOUT_MOTIFS))
+TRAIN_MOTIF_CLASSES = tuple(
+    group for group in MOTIF_EQUIVALENCE_CLASSES if not set(group).issubset(set(HELDOUT_MOTIFS))
+)
 TRAIN_PROGRAMS = tuple(motif + (tail,) for motif in TRAIN_MOTIFS for tail in OP_NAMES)
 HELDOUT_PROGRAMS = tuple(motif + (tail,) for motif in HELDOUT_MOTIFS for tail in OP_NAMES)
 
@@ -85,6 +110,8 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
         "seed": seed,
         "training_motif_count": len(TRAIN_MOTIFS),
         "heldout_motif_count": len(HELDOUT_MOTIFS),
+        "training_behavioral_classes": [[list(m) for m in group] for group in TRAIN_MOTIF_CLASSES],
+        "heldout_behavioral_classes": [[list(m) for m in group] for group in HELDOUT_MOTIF_CLASSES],
         "training_program_count": len(TRAIN_PROGRAMS),
         "heldout_program_count": len(HELDOUT_PROGRAMS),
         "learned_library": {name: list(body) for name, body in library.items()},
@@ -143,6 +170,11 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
             "heldout_task_seed_units": len(HELDOUT_PROGRAMS) * len(seeds),
             "motif_overlap": len(set(TRAIN_MOTIFS) & set(HELDOUT_MOTIFS)),
+            "motif_signature_domain": "all tuples of lengths 0..3 over {-2,-1,0,1,2}",
+            "motif_equivalence_class_count": len(MOTIF_EQUIVALENCE_CLASSES),
+            "training_behavioral_class_count": len(TRAIN_MOTIF_CLASSES),
+            "heldout_behavioral_class_count": len(HELDOUT_MOTIF_CLASSES),
+            "behavioral_class_overlap": len(set(TRAIN_MOTIF_CLASSES) & set(HELDOUT_MOTIF_CLASSES)),
             "dsl_operator_count": len(OP_NAMES),
             "primitive_semantics": "supplied identically to both methods",
             "baseline": "conventional breadth-first enumerative synthesis, depth 3",
