@@ -31,15 +31,18 @@ CANDIDATE_SHORTLIST_SIZE = 12
 
 def _pair_lookahead(task_examples, *, shortlist_size: int = CANDIDATE_SHORTLIST_SIZE):
     discovery_started = time.perf_counter()
+    discovery_cpu_started = time.process_time()
     phrases, examined, candidate_counts, report = _candidate_phrases(
         task_examples, max_depth=3, min_task_support=3
     )
     discovery_ms = (time.perf_counter() - discovery_started) * 1000.0
+    discovery_cpu_ms = (time.process_time() - discovery_cpu_started) * 1000.0
     support = report["phrase_support"]
     ranked = sorted(phrases, key=lambda p: (-support["/".join(p)], tuple(p)))
     shortlist = ranked[:shortlist_size]
 
     search_started = time.perf_counter()
+    search_cpu_started = time.process_time()
     baseline = _training_utility(task_examples, {})
     best = {"phrases": tuple(), "utility": baseline}
     evaluations = 1
@@ -66,6 +69,7 @@ def _pair_lookahead(task_examples, *, shortlist_size: int = CANDIDATE_SHORTLIST_
             best = {"phrases": subset, "utility": utility}
 
     search_ms = (time.perf_counter() - search_started) * 1000.0
+    search_cpu_ms = (time.process_time() - search_cpu_started) * 1000.0
     library = {f"macro_{i}": body for i, body in enumerate(best["phrases"])}
     return {
         "library": library,
@@ -80,8 +84,11 @@ def _pair_lookahead(task_examples, *, shortlist_size: int = CANDIDATE_SHORTLIST_
         "training_selected_candidate_evaluations": best["utility"]["candidates_examined"],
         "subset_evaluations": evaluations,
         "discovery_wall_ms": discovery_ms,
+        "discovery_cpu_ms": discovery_cpu_ms,
         "search_wall_ms": search_ms,
-        "search_cpu_ms": sum(row[1]["cpu_ms"] for row in evaluated) + baseline["cpu_ms"],
+        "search_cpu_ms": search_cpu_ms,
+        "total_selection_wall_ms": discovery_ms + search_ms,
+        "total_selection_cpu_ms": discovery_cpu_ms + search_cpu_ms,
         "library": library,
     }
 
@@ -141,8 +148,11 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             "training_solved_after": selected["training_selected_solved"],
             "greedy_training_solved_after": greedy["final_training_utility"]["solved"],
             "discovery_wall_ms": selected["discovery_wall_ms"],
+            "discovery_cpu_ms": selected["discovery_cpu_ms"],
             "pair_search_wall_ms": selected["search_wall_ms"],
             "pair_search_cpu_ms": selected["search_cpu_ms"],
+            "pair_selection_total_wall_ms": selected["total_selection_wall_ms"],
+            "pair_selection_total_cpu_ms": selected["total_selection_cpu_ms"],
             "greedy_selected_macro_count": len(greedy["selected_phrases"]),
             "pair_selected_macro_count": len(selected["selected_phrases"]),
             "heldout": methods,
