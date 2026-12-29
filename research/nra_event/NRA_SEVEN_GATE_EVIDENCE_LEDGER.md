@@ -1757,3 +1757,11 @@ Interpretation:
 - PR #91 now converts those cases into explicit manifest validation errors and adds regression tests for embedded-NUL artifact and dependency-lock paths.
 - Latest commits: validator 6378676524dd3d36fe6aa5395a2324e62dc6c754; tests 5e477140f75e5a3b29e0b74e4cf9deb8afc43750.
 - These changes are still awaiting GitHub Actions execution. They improve error handling, not scientific reproducibility; G7 remains open.
+
+### G1 aggregation audit — abstention-aware seed intervals (2026-12-30)
+- Code review of PR #92 found that the strict 240-shard aggregator reported a seed-cluster interval only for acceptance conditional on a p-value being tested. It reported the all-requested point estimate but not its interval, and it raised if any seed had zero tested proposals.
+- Updated the aggregator to calculate seed-cluster intervals separately for requested tasks, proposed candidates, and tested candidates. Resampling remains at the independent-seed level; tasks within a seed are not treated as independent.
+- Zero-tested seed clusters are now retained in requested/proposed estimates rather than causing the aggregate to abort. Conditional tested intervals disclose their valid bootstrap fraction and number of seeds with tested proposals.
+- Added regression tests for abstention-aware requested-task intervals and a seed that abstains on every task.
+- PR #92 latest head: 67fa76918d5d6c0d2bbc8d3ea870ba6fb8235ad3. The pooled-global abstention workflow run 52589818367 is queued. No tests or benchmark outcomes are claimed from that run.
+- This is a reporting/aggregation correction. It does not change G1's frozen thresholds or status; G1 remains failed pending adequately powered calibration and sensitivity evidence.
