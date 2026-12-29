@@ -307,3 +307,29 @@ jobs:
           name: nra-g2-utility-library-size-sweep
           path: artifacts/g2-utility-library-size-sweep.json
           if-no-files-found: error
+
+
+  g2-pair-lookahead-selector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy scipy pytest
+      - name: Test pair-lookahead selector
+        run: python -m pytest -q tests/research/test_nra_event_g2_pair_lookahead_selector.py
+      - name: Run ten-seed pair-lookahead diagnostic
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g2_pair_lookahead_selector \
+            --seeds 20261201 20261202 20261203 20261204 20261205 \
+                    20261206 20261207 20261208 20261209 20261210 \
+            --shortlist-size 12 \
+            --output artifacts/g2-pair-lookahead-selector.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nra-g2-pair-lookahead-selector
+          path: artifacts/g2-pair-lookahead-selector.json
+          if-no-files-found: error

@@ -1,0 +1,32 @@
+import pytest
+
+from research.nra_event.benchmark_g2_pair_lookahead_selector import (
+    CANDIDATE_SHORTLIST_SIZE,
+    _pair_lookahead,
+    run,
+)
+from research.nra_event.benchmark_shared_mechanism_discovery import MOTIFS, TAILS, _task_grid
+from research.nra_event.benchmark_g2_unseen_compositions import _examples
+
+
+def test_pair_lookahead_evaluates_predeclared_singletons_and_pairs_only():
+    train_pairs, _ = _task_grid()
+    training = []
+    for index, (mi, ti) in enumerate(train_pairs):
+        examples, _ = _examples(MOTIFS[mi] + (TAILS[ti],), 20261201 + index, train_count=6)
+        training.append(examples)
+    result = _pair_lookahead(training, shortlist_size=4)
+    assert result["subset_evaluations"] == 1 + 4 + 6
+    assert len(result["selected_phrases"]) <= 2
+    assert result["training_selected_solved"] >= result["training_baseline_solved"]
+    assert result["shortlist_size"] == 4
+
+
+def test_pair_lookahead_rejects_invalid_shortlist():
+    with pytest.raises(ValueError, match="shortlist_size"):
+        run(tuple(range(10)), shortlist_size=1)
+
+
+def test_pair_lookahead_requires_ten_unique_seeds():
+    with pytest.raises(ValueError, match="ten unique"):
+        run((1, 2, 3), shortlist_size=CANDIDATE_SHORTLIST_SIZE)
