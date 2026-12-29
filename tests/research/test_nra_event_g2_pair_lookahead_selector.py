@@ -2,6 +2,7 @@ import pytest
 
 from research.nra_event.benchmark_g2_pair_lookahead_selector import (
     CANDIDATE_SHORTLIST_SIZE,
+    _break_even_reuse_tasks,
     _pair_lookahead,
     run,
 )
@@ -54,3 +55,23 @@ def test_pair_lookahead_accounts_for_full_discovery_and_search_cost():
     assert result["total_selection_cpu_ms"] == pytest.approx(
         result["discovery_cpu_ms"] + result["search_cpu_ms"]
     )
+
+
+def test_break_even_reuse_tasks_includes_setup_and_per_task_saving():
+    assert _break_even_reuse_tasks(100.0, 10.0, 8.0) == 50
+    assert _break_even_reuse_tasks(0.0, 10.0, 8.0) == 0
+    assert _break_even_reuse_tasks(100.0, 10.0, 10.0) is None
+    assert _break_even_reuse_tasks(100.0, 10.0, 11.0) is None
+
+
+@pytest.mark.parametrize(
+    "costs",
+    [
+        (-1.0, 10.0, 8.0),
+        (float("nan"), 10.0, 8.0),
+        (True, 10.0, 8.0),
+    ],
+)
+def test_break_even_reuse_rejects_invalid_costs(costs):
+    with pytest.raises(ValueError, match="finite numeric|non-negative"):
+        _break_even_reuse_tasks(*costs)

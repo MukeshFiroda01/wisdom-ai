@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
 from pathlib import Path
 from typing import Sequence
@@ -93,6 +94,21 @@ def _pair_lookahead(task_examples, *, shortlist_size: int = CANDIDATE_SHORTLIST_
     }
 
 
+
+def _break_even_reuse_tasks(setup_cost_ms: float, direct_per_task_ms: float, reused_per_task_ms: float):
+    """Smallest integer reuse count that repays setup cost; None if no per-task saving."""
+    values = (setup_cost_ms, direct_per_task_ms, reused_per_task_ms)
+    if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not np.isfinite(value) for value in values):
+        raise ValueError("costs must be finite numeric values")
+    if setup_cost_ms < 0 or direct_per_task_ms < 0 or reused_per_task_ms < 0:
+        raise ValueError("costs must be non-negative")
+    saving = direct_per_task_ms - reused_per_task_ms
+    if saving <= 0:
+        return None
+    return int(np.ceil(setup_cost_ms / saving)) if setup_cost_ms else 0
+
+
+
 def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE_SHORTLIST_SIZE) -> dict:
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique seeds required")
@@ -107,37 +123,109 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             program = MOTIFS[mi] + (TAILS[ti],)
             examples, _ = _examples(program, seed + index, train_count=6)
             training.append(examples)
-        selected = _pair_lookahead(training, shortlist_size=shortlist_size)
-        greedy = _select_by_cross_task_utility(
-            training, max_depth=3, min_task_support=3, max_primitives=8
-        )
+
+        order_rng = random.Random(int(seed) ^ 0x5A17C0DE)
+        selector_execution_order = ["pair_lookahead", "greedy_utility"]
+        order_rng.shuffle(selector_execution_order)
+        selector_costs = {}
+        selected = None
+        greedy = None
+        for selector_name in selector_execution_order:
+            selector_wall_started = time.perf_counter()
+            selector_cpu_started = time.process_time()
+            if selector_name == "pair_lookahead":
+                selected = _pair_lookahead(training, shortlist_size=shortlist_size)
+            else:
+                greedy = _select_by_cross_task_utility(
+                    training, max_depth=3, min_task_support=3, max_primitives=8
+                )
+            selector_costs[selector_name] = (
+                (time.perf_counter() - selector_wall_started) * 1000.0,
+                (time.process_time() - selector_cpu_started) * 1000.0,
+            )
+        assert selected is not None and greedy is not None
+        pair_selection_wall_ms, pair_selection_cpu_ms = selector_costs["pair_lookahead"]
+        greedy_selection_wall_ms, greedy_selection_cpu_ms = selector_costs["greedy_utility"]
+
         methods = {
-            "direct_depth3": {"exact": 0, "solved": 0},
-            "greedy_utility": {"exact": 0, "solved": 0},
-            "pair_lookahead": {"exact": 0, "solved": 0},
+            name: {
+                "exact": 0, "solved": 0, "inference_wall_ms": 0.0,
+                "inference_cpu_ms": 0.0, "search_nodes": 0,
+            }
+            for name in ("direct_depth3", "greedy_utility", "pair_lookahead")
         }
+        execution_orders = []
         for index, (mi, ti) in enumerate(held_pairs):
             program = MOTIFS[mi] + (TAILS[ti],)
             examples, heldout = _examples(program, seed + 1000 + index, train_count=6)
-            results = {
-                "direct_depth3": (synthesize(examples, max_depth=3), {}),
-                "greedy_utility": (
-                    synthesize_with_library(examples, greedy["library"], max_depth=2),
-                    greedy["library"],
-                ),
-                "pair_lookahead": (
-                    synthesize_with_library(examples, selected["library"], max_depth=2),
-                    selected["library"],
-                ),
-            }
-            for name, (result, library) in results.items():
+            method_order = ["direct_depth3", "greedy_utility", "pair_lookahead"]
+            order_rng.shuffle(method_order)
+            execution_orders.append(method_order)
+            for name in method_order:
+                wall_started = time.perf_counter()
+                cpu_started = time.process_time()
+                if name == "direct_depth3":
+                    result = synthesize(examples, max_depth=3)
+                    library = {}
+                elif name == "greedy_utility":
+                    library = greedy["library"]
+                    result = synthesize_with_library(examples, library, max_depth=2)
+                else:
+                    library = selected["library"]
+                    result = synthesize_with_library(examples, library, max_depth=2)
                 solved = result.program is not None
-                exact = solved and all(
-                    (result.apply(x, library) if library else result.apply(x)) == y
-                    for x, y in heldout
-                )
+                if name == "direct_depth3":
+                    exact = solved and all(result.apply(x) == y for x, y in heldout)
+                else:
+                    exact = solved and all(
+                        result.apply(x, library) == y for x, y in heldout
+                    )
+                methods[name]["inference_wall_ms"] += (time.perf_counter() - wall_started) * 1000.0
+                methods[name]["inference_cpu_ms"] += (time.process_time() - cpu_started) * 1000.0
+                methods[name]["search_nodes"] += result.programs_examined
                 methods[name]["solved"] += int(solved)
                 methods[name]["exact"] += int(exact)
+
+        selection_costs = {
+            "direct_depth3": (0.0, 0.0),
+            "greedy_utility": (greedy_selection_wall_ms, greedy_selection_cpu_ms),
+            "pair_lookahead": (pair_selection_wall_ms, pair_selection_cpu_ms),
+        }
+        for name, metrics in methods.items():
+            selection_wall, selection_cpu = selection_costs[name]
+            metrics["selection_wall_ms"] = selection_wall
+            metrics["selection_cpu_ms"] = selection_cpu
+            metrics["end_to_end_wall_ms"] = selection_wall + metrics["inference_wall_ms"]
+            metrics["end_to_end_cpu_ms"] = selection_cpu + metrics["inference_cpu_ms"]
+            metrics["end_to_end_wall_ms_per_heldout_task"] = (
+                metrics["end_to_end_wall_ms"] / len(held_pairs)
+            )
+            metrics["end_to_end_cpu_ms_per_heldout_task"] = (
+                metrics["end_to_end_cpu_ms"] / len(held_pairs)
+            )
+        direct = methods["direct_depth3"]
+        for name, metrics in methods.items():
+            metrics["end_to_end_wall_saving_vs_direct"] = (
+                (direct["end_to_end_wall_ms"] - metrics["end_to_end_wall_ms"])
+                / direct["end_to_end_wall_ms"]
+                if direct["end_to_end_wall_ms"] else 0.0
+            )
+            metrics["end_to_end_cpu_saving_vs_direct"] = (
+                (direct["end_to_end_cpu_ms"] - metrics["end_to_end_cpu_ms"])
+                / direct["end_to_end_cpu_ms"]
+                if direct["end_to_end_cpu_ms"] else 0.0
+            )
+            metrics["break_even_reuse_tasks_wall_vs_direct"] = _break_even_reuse_tasks(
+                metrics["selection_wall_ms"],
+                direct["inference_wall_ms"] / len(held_pairs),
+                metrics["inference_wall_ms"] / len(held_pairs),
+            )
+            metrics["break_even_reuse_tasks_cpu_vs_direct"] = _break_even_reuse_tasks(
+                metrics["selection_cpu_ms"],
+                direct["inference_cpu_ms"] / len(held_pairs),
+                metrics["inference_cpu_ms"] / len(held_pairs),
+            )
+
         rows.append({
             "seed": int(seed),
             "candidate_phrase_count": selected["candidate_phrase_count"],
@@ -153,18 +241,54 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             "pair_search_cpu_ms": selected["search_cpu_ms"],
             "pair_selection_total_wall_ms": selected["total_selection_wall_ms"],
             "pair_selection_total_cpu_ms": selected["total_selection_cpu_ms"],
+            "greedy_selection_wall_ms": greedy_selection_wall_ms,
+            "greedy_selection_cpu_ms": greedy_selection_cpu_ms,
+            "pair_selection_external_wall_ms": pair_selection_wall_ms,
+            "pair_selection_external_cpu_ms": pair_selection_cpu_ms,
+            "selector_execution_order": selector_execution_order,
             "greedy_selected_macro_count": len(greedy["selected_phrases"]),
             "pair_selected_macro_count": len(selected["selected_phrases"]),
+            "method_execution_orders": execution_orders,
             "heldout": methods,
         })
 
     summaries = {}
     for name in ("direct_depth3", "greedy_utility", "pair_lookahead"):
         per_seed = [row["heldout"][name]["exact"] / len(held_pairs) for row in rows]
+        wall_saving = [row["heldout"][name]["end_to_end_wall_saving_vs_direct"] for row in rows]
+        cpu_saving = [row["heldout"][name]["end_to_end_cpu_saving_vs_direct"] for row in rows]
+        break_even_wall = [
+            row["heldout"][name]["break_even_reuse_tasks_wall_vs_direct"]
+            for row in rows
+            if row["heldout"][name]["break_even_reuse_tasks_wall_vs_direct"] is not None
+        ]
         summaries[name] = {
             "mean_exact_rate": float(np.mean(per_seed)),
             "seed_cluster_95_ci": _ci(per_seed, 20261700 + len(name)),
             "per_seed_exact_rate": per_seed,
+            "mean_end_to_end_wall_ms_per_heldout_task": float(np.mean([
+                row["heldout"][name]["end_to_end_wall_ms_per_heldout_task"] for row in rows
+            ])),
+            "mean_end_to_end_cpu_ms_per_heldout_task": float(np.mean([
+                row["heldout"][name]["end_to_end_cpu_ms_per_heldout_task"] for row in rows
+            ])),
+            "mean_selection_wall_ms_per_seed": float(np.mean([
+                row["heldout"][name]["selection_wall_ms"] for row in rows
+            ])),
+            "mean_selection_cpu_ms_per_seed": float(np.mean([
+                row["heldout"][name]["selection_cpu_ms"] for row in rows
+            ])),
+            "mean_search_nodes_per_heldout_task": float(np.mean([
+                row["heldout"][name]["search_nodes"] / len(held_pairs) for row in rows
+            ])),
+            "mean_end_to_end_wall_saving_vs_direct": float(np.mean(wall_saving)),
+            "seed_cluster_wall_saving_95_ci": _ci(wall_saving, 20261800 + len(name)),
+            "mean_end_to_end_cpu_saving_vs_direct": float(np.mean(cpu_saving)),
+            "seed_cluster_cpu_saving_95_ci": _ci(cpu_saving, 20261900 + len(name)),
+            "median_break_even_reuse_tasks_wall": (
+                float(np.median(break_even_wall)) if break_even_wall else None
+            ),
+            "seeds_with_finite_wall_break_even": len(break_even_wall),
         }
     return {
         "protocol": {
@@ -176,13 +300,18 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             "subset_search": "all singleton and unordered pair subsets from top support-ranked training-only shortlist",
             "tie_break": "maximize solved training tasks, then minimize candidate evaluations, then minimize macro count",
             "heldout_used_for_selection": False,
+            "policy_execution_order": "randomized independently per held-out task with deterministic seed",
+            "end_to_end_scope": "selection/discovery plus held-out synthesis and verification; shared task construction and demonstration generation are excluded and disclosed",
+            "included_costs": ["candidate discovery", "macro selection", "held-out synthesis", "held-out verification"],
+            "excluded_costs": ["task generation", "demonstration generation", "process startup", "environment setup", "external oracle/network", "library serialization and maintenance"],
+            "break_even_definition": "ceil(selection setup cost / per-task inference saving); null if reuse inference is not faster than direct baseline",
+            "timing_note": "Wall and process CPU are measured externally around full calls; method order is randomized per task. This is a synthetic bounded-DSL diagnostic, not a G5 gate claim.",
             "frozen_track2_threshold_changed": False,
         },
         "summaries": summaries,
         "per_seed": rows,
-        "scope_warning": "Synthetic supplied nine-operator DSL only; pair lookahead tests greedy stopping behavior, not open-world primitive invention.",
+        "scope_warning": "Synthetic supplied nine-operator DSL only; pair lookahead tests greedy stopping behavior, not open-world primitive invention. End-to-end timing excludes the explicitly listed shared and deployment costs.",
     }
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
