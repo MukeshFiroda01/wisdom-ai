@@ -495,3 +495,30 @@ The final commit triggered a fresh workflow set. At the time of this ledger upda
 - Across alphabet configurations, mean of per-configuration seed-median exact rates at 8 nominal states: budget 16 state-merging 0.3983 vs EDSM 0.5542; budget 32 state-merging 0.6117 vs EDSM 0.8200. At 4 nominal states: budget 16 0.7533 vs 0.8725; budget 32 0.9317 vs 0.9975. The candidate does not beat the comparator on clean exact accuracy in these aggregates. These descriptive averages are not independent-domain results or a G6 retention estimate.
 - Paired-noise artifact from the same run remains negative: ID `17888175014`, ZIP SHA-256 `5a3cdba2ad040b94dd741c74b9b579dda08fbc28a6bc3f3cb4c7ac19f4215497`, JSON SHA-256 `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5`. All 18 stress cells have non-positive clean advantage; retention and primary intervals are undefined, and all threshold flags are false.
 - **Decision unchanged:** G6 is not passed. Strict-disjoint split integrity and successful CI do not compensate for absent positive clean advantage or undefined retention. No threshold or comparator was changed.
+
+
+## 2026-12-29 follow-up: refreshed G1/G2/G6 artifacts and CI failure diagnosis
+
+### G1 calibration artifact re-check
+- PR #56 calibration run `51703989228`, artifact `17817226260` (`nra-g1-null-calibration`). ZIP SHA-256: `aac9ec5defcfe959dbee7bac0f55c4e051f9ae8a40f3d27460e226c88765046a`; inner JSON SHA-256: `a92ebc01d238640a3cf8b37790e043eb910bfd164e761e37d9f234e48ba1e90b`.
+- Strict JSON parse succeeds, but metadata explicitly says `tasks_per_family=20`, `train_size=200`, `independent_validation_size=1000`. This is still smoke evidence, not the required 10,000 tasks per family or seven-family confirmation. The 0/20 false-accept count in some null families has a Wilson upper bound of 16.11%; it cannot support the <=1% requirement.
+
+### G2 library-capacity sweep
+- PR #74 research run `52151740522`, artifact `17998860687`. ZIP SHA-256: `c3f2b739f40527094ceafd7e3e98b72d14acdba8222187345b3148f82d2cd0e4`; JSON SHA-256: `a042232fb2d0f42993a5aacdbd14a25eb6c3bc1583b9e6efa9342c506edd75d1`.
+- 30 seeds, 102 training programs/seed, 204 held-out programs/seed, supplied nine-operator DSL only. Direct depth-3 baseline mean exact rate 98.3007% (seed-cluster 95% CI [98.0229%, 98.5784%]). Library capacity 4/8/12/16 achieved 58.0719%/75.1634%/80.8824%/86.9935%, respectively. At capacity 16, paired delta vs direct depth-3 was -11.3072 percentage points (seed-cluster 95% CI [-11.7484, -10.8496]); selector chose mean 14.93 macros. The artifact reports negative lifecycle savings; its very large percentage magnitudes require denominator-aware interpretation and must not be mistaken for a positive efficiency result. This is a diagnostic on bounded known DSL tasks, not 200 genuinely unseen tasks.
+
+### G6 paired-noise refreshed artifact
+- PR #64 research run `52469773966`, artifact `18122273425`, 1,130,084-byte JSON. ZIP SHA-256: `f4fb7ce926c3ae79fb81c4887814f16b25f8f1ce87b602d4391ca3c6a48c6179`; JSON SHA-256: `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5`.
+- Strict JSON parsing succeeds. Protocol: 10 seeds, 20 tasks/seed, nominal states 4/8, budgets 16/32/64, 1/5/10% training-output flips, clean held-out labels, unique disjoint input sequences, hierarchical seed-then-task bootstrap (10,000 repetitions). All 18 condition summaries have non-positive clean advantage; retention remains undefined and threshold_pass=false. This remains a G6 failure. PR #64 research job completed successfully, but its separate PR pytest job was still in progress at audit time.
+
+### CI failure root cause and corrective workflow commits
+- Several new research-specific jobs failed before running their test modules because they installed NumPy/SciPy but omitted pytest. Raw job logs explicitly end with `No module named pytest`; these are CI dependency-setup failures, not failed scientific assertions.
+- Corrected the existing research workflows by adding pytest to the relevant install commands, without changing benchmark code or acceptance criteria:
+  - PR #78 branch: `8b26be6b2bf296103cc77eaac3b9c701984ae017`.
+  - PR #82 branch: `e174e52834df958e7fc83dc915820fbd7cea3aab`.
+  - PR #84 branch: `23b936da6d9550d223456c6b1de2323a23841239`.
+  - PR #85 branch: `bb524236827c0a193d80dac2b112dba3b0000cb5`.
+- New CI reruns are required to verify these dependency fixes. PR #76 also has a dedicated test job that failed with the same missing-pytest pattern; its workflow file needs separate inspection because it did not expose the same install command in the inspected workflow file.
+- Other observed dedicated-job failures: PR #78 pair-lookahead, PR #82 pair-lookahead, PR #84 suffix denoising, and PR #85 high-dimensional null sweep. Each failed at test invocation due to missing pytest. PR #76 episode-budget test job failed for the same reason. PR #75's global-abstention and research-test jobs were cancelled; its mechanism-recovery and alternative-null shards were skipped, so those results are incomplete.
+
+No gate status is promoted by these workflow fixes or artifacts. Frozen thresholds remain unchanged.
