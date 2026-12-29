@@ -67,11 +67,11 @@ def test_hierarchical_suffix_backoff_shrinks_sparse_context_to_parent():
 
     examples = [
         ((0, 1, 0), (0, 0, 0)),
-        ((0, 1, 0), (0, 1, 0)),
+        ((0, 1, 0), (0, 1, 1)),
         ((1, 1, 0), (1, 1, 1)),
         ((1, 1, 0), (1, 1, 1)),
         ((1, 1, 0), (1, 1, 1)),
-        *[ ((2, 1, 0), (1, 1, 1)) for _ in range(10) ],
+        *[ ((2, 1, 0), (1, 1, 1)) for _ in range(20) ],
     ]
     cleaned = hierarchical_suffix_denoise(
         examples, context_length=2, prior_strength=20.0
@@ -89,3 +89,15 @@ def test_hierarchical_suffix_backoff_validates_prior_and_symbols():
         hierarchical_suffix_denoise([((0,), (1,))], context_length=1, prior_strength=float("nan"))
     with pytest.raises(ValueError, match="symbols must be integers"):
         hierarchical_suffix_denoise([((0.5,), (1,))], context_length=1)
+
+
+def test_hierarchical_backoff_leaves_unambiguous_clean_contexts_unchanged():
+    from research.nra_event.stateful_suffix_noise_tolerant import hierarchical_suffix_denoise
+
+    clean = [
+        ((0, 1, 0), (0, 1, 0)),
+        ((1, 1, 0), (1, 1, 1)),
+    ]
+    assert hierarchical_suffix_denoise(
+        clean, context_length=2, prior_strength=16.0
+    ) == tuple((tuple(x), tuple(y)) for x, y in clean)
