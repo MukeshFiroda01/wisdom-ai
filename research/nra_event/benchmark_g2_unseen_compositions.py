@@ -71,7 +71,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         min_task_support=3,
     )
     library = discovery["library"]
-    if len(library) < len(MOTIFS):
+    # Generator-aware diagnostics are computed only after discovery. They do not\n    # influence candidate selection, library learning, or held-out synthesis.\n    learned_bodies = {tuple(body) for body in library.values()}\n    intended_motifs = set(MOTIFS)\n    recovered_motifs = learned_bodies & intended_motifs\n    if len(library) < len(MOTIFS):
         # Keep the result honest; the benchmark still runs, but reports the
         # number of learned motifs rather than assuming complete library recovery.
         pass
@@ -112,8 +112,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         "training_examples_per_program": train_examples,
         "heldout_examples_per_program": heldout_examples,
         "learned_library": {name: list(body) for name, body in library.items()},
-        "learned_motif_count": len(library),
-        "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
+        "learned_motif_count": len(library),\n        "generator_audit": {\n            "intended_motif_count": len(intended_motifs),\n            "exact_motifs_recovered": len(recovered_motifs),\n            "motif_recall": len(recovered_motifs) / len(intended_motifs),\n            "library_macro_precision": (len(recovered_motifs) / len(learned_bodies)) if learned_bodies else 0.0,\n            "unintended_macro_bodies": [list(body) for body in sorted(learned_bodies - intended_motifs)],\n            "note": "Post-discovery diagnostic only; generator labels are not used by discovery or selection.",\n        },\n        "candidate_count_mean": mean(discovery["candidate_counts_per_task"]),\n        "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
         "candidate_sets_examined": discovery["candidates_examined_total"],
         "library_discovery_elapsed_ms": discovery["enumeration_elapsed_ms"],
         "baseline": {
