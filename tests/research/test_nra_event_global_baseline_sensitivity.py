@@ -133,8 +133,8 @@ def test_null_sensitivity_pairs_validation_and_exposes_diagnostic_false_accept(m
     seen_validation = []
     x = [[float(i), 0.0] for i in range(80)]
     y = [float(i % 3) for i in range(80)]
-    xv = [[float(i), 1.0] for i in range(80)]
-    yv = [float(i % 2) for i in range(80)]
+    xv = [[float(i), 1.0] for i in range(90)]
+    yv = [float(i % 2) for i in range(90)]
 
     def fake_sample(rng, family, n, noise):
         assert family == "homoskedastic_correlated"
@@ -155,7 +155,7 @@ def test_null_sensitivity_pairs_validation_and_exposes_diagnostic_false_accept(m
     monkeypatch.setattr(audit, "verify_contextual_mean_change", fake_verify)
 
     result = audit.run(
-        seed=20261231, tasks_per_family=1, train_size=80, validation_size=80,
+        seed=20261231, tasks_per_family=1, train_size=80, validation_size=90,
         families=("homoskedastic_correlated",),
     )
     modes = result["results"][0]["modes"]
