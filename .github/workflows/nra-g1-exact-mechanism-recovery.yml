@@ -15,8 +15,12 @@ on:
       - "research/nra_event/aggregate_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/aggregate_contextual_mechanism_recovery.py"
       - "tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py"
-      - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"\n      - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"\n      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
-  pull_request:\n    paths:\n      - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
+      - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"
+      - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"
+      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/benchmark_contextual_mechanism_recovery.py"
       - "research/nra_event/benchmark_contextual_global_baseline_sensitivity.py"
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
       - "research/nra_event/contextual_sparse_affine.py"
@@ -24,7 +28,9 @@ on:
       - "tests/research/test_nra_event_contextual_mechanism_recovery.py"
       - "research/nra_event/aggregate_contextual_global_baseline_sensitivity.py"
       - "tests/research/test_nra_event_global_baseline_sensitivity.py"
-      - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"\n      - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"\n      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
+      - "research/nra_event/benchmark_contextual_global_baseline_null_sensitivity.py"
+      - "research/nra_event/aggregate_contextual_global_baseline_null_sensitivity.py"
+      - ".github/workflows/nra-g1-exact-mechanism-recovery.yml"
 permissions:
   contents: read
 jobs:
@@ -139,7 +145,8 @@ jobs:
         with:
           name: nra-g1-global-baseline-null-sensitivity-aggregate
           path: artifacts/summary/g1-global-baseline-null-sensitivity-aggregate.json
-\n  aggregate-global-baseline-sensitivity:
+
+  aggregate-global-baseline-sensitivity:
     needs: global-baseline-sensitivity-shards
     runs-on: ubuntu-latest
     timeout-minutes: 10
