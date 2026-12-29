@@ -257,6 +257,15 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             "mean_end_to_end_cpu_ms_per_heldout_task": float(np.mean([
                 row["heldout"][name]["end_to_end_cpu_ms_per_heldout_task"] for row in rows
             ])),
+            "mean_selection_wall_ms_per_seed": float(np.mean([
+                row["heldout"][name]["selection_wall_ms"] for row in rows
+            ])),
+            "mean_selection_cpu_ms_per_seed": float(np.mean([
+                row["heldout"][name]["selection_cpu_ms"] for row in rows
+            ])),
+            "mean_search_nodes_per_heldout_task": float(np.mean([
+                row["heldout"][name]["search_nodes"] / len(held_pairs) for row in rows
+            ])),
             "mean_end_to_end_wall_saving_vs_direct": float(np.mean(wall_saving)),
             "seed_cluster_wall_saving_95_ci": _ci(wall_saving, 20261800 + len(name)),
             "mean_end_to_end_cpu_saving_vs_direct": float(np.mean(cpu_saving)),
