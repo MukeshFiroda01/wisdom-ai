@@ -118,3 +118,39 @@ def test_hierarchical_conflicting_context_excludes_target_label_from_its_own_vot
         ((0,), (1,)),
         ((0,), (0,)),
     )
+
+
+def test_leave_one_out_backoff_can_correct_a_noisy_singleton_context():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise,
+        hierarchical_suffix_denoise_leave_one_out,
+    )
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    conservative = hierarchical_suffix_denoise(
+        examples, context_length=1, prior_strength=4.0
+    )
+    adaptive = hierarchical_suffix_denoise_leave_one_out(
+        examples, context_length=1, prior_strength=4.0
+    )
+    # The conservative method treats the one-label suffix as certain. The
+    # leave-one-out candidate excludes that label and backs off to its parent.
+    assert conservative[-1][1][1] == 1
+    assert adaptive[-1][1][1] == 0
+
+
+def test_leave_one_out_backoff_exposes_rare_true_exception_tradeoff():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_leave_one_out,
+    )
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    # In this construction the singleton label is a genuine exception, not
+    # noise. Backoff still overwrites it; this is a known failure mode that
+    # the clean-condition benchmark must measure rather than hide.
+    adaptive = hierarchical_suffix_denoise_leave_one_out(
+        examples, context_length=1, prior_strength=4.0
+    )
+    assert adaptive[-1][1][1] == 0
