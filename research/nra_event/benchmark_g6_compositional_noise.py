@@ -134,7 +134,7 @@ def _safe_discover(
                 traces, context_length=suffix_context_length,
                 prior_strength=prior_strength,
             )
-        raise ValueError("denoiser must be majority or hierarchical")
+        raise ValueError("denoiser must be majority, hierarchical, or hierarchical_leave_one_out")
     except (ValueError, ArithmeticError):
         return None
 
@@ -338,7 +338,7 @@ def run(
     prior_strength: float = 4.0,
 ) -> dict:
     if denoiser not in {"majority", "hierarchical", "hierarchical_leave_one_out"}:
-        raise ValueError("denoiser must be majority or hierarchical")
+        raise ValueError("denoiser must be majority, hierarchical, or hierarchical_leave_one_out")
     if denoiser in {"hierarchical", "hierarchical_leave_one_out"} and suffix_context_length is None:
         raise ValueError("hierarchical denoising requires suffix_context_length")
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
