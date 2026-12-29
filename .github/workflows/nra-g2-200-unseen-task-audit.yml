@@ -3,7 +3,8 @@ name: NRA G2 200-plus unseen composition audit
 on:
   push:
     branches:
-      - research/nra-g2-200-unseen-task-audit\n      - research/g2-complete-motif-coverage-standalone-20261229
+      - research/nra-g2-200-unseen-task-audit
+      - research/g2-complete-motif-coverage-standalone-20261229
     paths:
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
       - "research/nra_event/program_candidate_induction.py"
