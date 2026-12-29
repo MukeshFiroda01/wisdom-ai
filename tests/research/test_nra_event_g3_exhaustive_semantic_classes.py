@@ -21,6 +21,8 @@ def test_audit_finds_known_semantic_aliases_on_the_declared_domain():
     assert result["known_identity_checks"]["reverse_twice_is_identity_on_domain"]
     assert result["known_identity_checks"]["add_one_twice_equals_add_two_on_domain"]
     assert result["known_identity_checks"]["even_then_even_equals_even_on_domain"]
+    assert result["known_identity_checks"]["even_then_odd_is_empty_on_domain"]
+    assert result["known_identity_checks"]["odd_then_even_is_empty_on_domain"]
     assert result["programs_examined"] == 1 + 9 + 81
     assert result["nontrivial_equivalence_class_count"] > 0
     assert result["alias_excess_program_count"] > 0
