@@ -341,7 +341,7 @@ def test_schema_v2_synthetic_manifest_reports_non_string_generator_path_without_
 
 def test_manifest_reports_unresolvable_artifact_path_without_crashing(tmp_path):
     manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
-    manifest["artifacts"][0]["path"] = "bad\\u0000artifact.json"
+    manifest["artifacts"][0]["path"] = "bad\u0000artifact.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     errors = validate_manifest(manifest_path)
@@ -351,7 +351,7 @@ def test_manifest_reports_unresolvable_artifact_path_without_crashing(tmp_path):
 
 def test_schema_v2_reports_unresolvable_dependency_lock_path_without_crashing(tmp_path):
     manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
-    manifest["execution"]["dependency_lock"]["path"] = "bad\\u0000lock.txt"
+    manifest["execution"]["dependency_lock"]["path"] = "bad\u0000lock.txt"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     errors = validate_manifest(manifest_path)
