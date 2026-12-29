@@ -1723,3 +1723,13 @@ Interpretation:
 - The corrected split holds out 13 entire two-member classes (26 motifs / 234 three-operator compositions) and trains on the remaining 46 motifs (414 programs). No complete finite-domain motif signature appears in both splits.
 - Tests assert 72 motifs, 45 classes, 27 pairs, 13 held-out pair classes, zero class overlap and 234 held-out compositions.
 - This removes the identified finite-domain behavioral leakage. It does not prove global semantic inequivalence outside the declared input domain. The five-seed experiment has not completed; G2 remains failed.
+
+
+### Latest PR heads and queue checkpoint (2026-12-29 18:32 UTC)
+- PR #89 G6 head: `c5f47edf94030d8fd9ae2e987351e8fd923f902f`; run 52583265559 has G6 tuning, G6 robustness and primitive jobs queued; pytest run 52583265574 queued.
+- PR #90 corrected behavioral-motif G2 head: `e42fea5c6fd26b35e02a91d2a59e4c774a6d6b1e`; run 52586394299 regression queued; primitive run 52586394154 and pytest run 52586394372 queued.
+- PR #91 G7 provenance/handoff head: `e679ebbea6de4f97bb68b1880b101000b7a34994`; run 52586569572 primitive tests queued; pytest run 52586569529 pending.
+- PR #92 G1 wide-null/cluster-interval head: `91b8f68a625a670a6c09b8d65cce01c946c87969`; five G1 and general test jobs remain queued.
+- PR #93 G3 semantic-alias head: `ee0ed15195d959ff00d91721eaaa63ffe7172266`; run 52585225598 exhaustive audit pending, run 52585225586 pytest pending, primitive tests queued.
+- PR #94 G5 lifecycle/break-even head: `1b158520747812b66f5b226490fcb7ee1d0a033d`; run 52586628152 includes G2 pair-lookahead lifecycle job 162717074201 queued; run 52586628165 pytest queued.
+- These are all drafts, none merged. No current-head benchmark artifact or completed CI result is available at this checkpoint.
