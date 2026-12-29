@@ -43,6 +43,8 @@ def audit(max_depth: int = 5, max_input_length: int = 3):
 
     nontrivial = [members for members in classes.values() if len(members) > 1]
     sizes = Counter(len(members) for members in nontrivial)
+    empty_output_signature = tuple(() for _ in inputs)
+    constant_empty_output_programs = classes.get(empty_output_signature, [])
     examples = []
     for members in sorted(nontrivial, key=lambda group: (-len(group), group[0]))[:30]:
         examples.append({
@@ -69,6 +71,7 @@ def audit(max_depth: int = 5, max_input_length: int = 3):
         "programs_in_nontrivial_classes": sum(len(members) for members in nontrivial),
         "alias_excess_program_count": sum(len(members) - 1 for members in nontrivial),
         "largest_equivalence_class_size": max((len(members) for members in nontrivial), default=1),
+        "constant_empty_output_program_count": len(constant_empty_output_programs),
         "equivalence_class_size_histogram": {
             str(size): count for size, count in sorted(sizes.items())
         },
