@@ -26,6 +26,7 @@ def test_audit_finds_known_semantic_aliases_on_the_declared_domain():
     assert result["programs_examined"] == 1 + 9 + 81
     assert result["nontrivial_equivalence_class_count"] > 0
     assert result["alias_excess_program_count"] > 0
+    assert result["constant_empty_output_program_count"] > 0
 
 
 def test_audit_explicitly_limits_equivalence_claim_to_finite_domain():
