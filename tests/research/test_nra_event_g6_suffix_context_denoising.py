@@ -154,3 +154,17 @@ def test_leave_one_out_backoff_exposes_rare_true_exception_tradeoff():
         examples, context_length=1, prior_strength=4.0
     )
     assert adaptive[-1][1][1] == 0
+
+
+def test_g6_benchmark_routes_leave_one_out_denoiser_to_edsm():
+    from research.nra_event.benchmark_g6_compositional_noise import _safe_discover
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    model = _safe_discover(
+        examples,
+        suffix_context_length=1,
+        denoiser="hierarchical_leave_one_out",
+        prior_strength=4.0,
+    )
+    assert model is not None
