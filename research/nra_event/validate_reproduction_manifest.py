@@ -88,14 +88,25 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 if not isinstance(generator_sha, str) or not _SHA256.fullmatch(generator_sha):
                     errors.append("schema_version 2 synthetic dataset requires a 64-character generator_sha256")
                 else:
-                    root = path.parent.resolve()
-                    generator_target = (root / dataset["generator_path"]).resolve()
-                    if generator_target != root and root not in generator_target.parents:
-                        errors.append("dataset.generator_path escapes the manifest directory")
-                    elif not generator_target.is_file():
-                        errors.append("dataset.generator_path does not exist")
-                    elif _sha256(generator_target) != generator_sha:
-                        errors.append("dataset.generator_sha256 mismatch")
+                    generator_target = None
+                    try:
+                        root = path.parent.resolve()
+                        generator_target = (root / dataset["generator_path"]).resolve()
+                    except (OSError, RuntimeError, ValueError):
+                        errors.append("dataset.generator_path could not be resolved")
+                    if generator_target is not None:
+                        if generator_target != root and root not in generator_target.parents:
+                            errors.append("dataset.generator_path escapes the manifest directory")
+                        elif not generator_target.is_file():
+                            errors.append("dataset.generator_path does not exist")
+                        else:
+                            try:
+                                actual_generator_sha = _sha256(generator_target)
+                            except OSError:
+                                errors.append("dataset.generator_path could not be read")
+                            else:
+                                if actual_generator_sha != generator_sha:
+                                    errors.append("dataset.generator_sha256 mismatch")
                     listed = any(
                         isinstance(item, dict)
                         and item.get("path") == dataset.get("generator_path")
