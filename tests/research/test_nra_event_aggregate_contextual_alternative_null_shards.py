@@ -58,7 +58,7 @@ def _write_all(tmp_path):
     return paths
 
 
-def test_aggregator_requires_all_210_shards_and_reports_seed_bootstrap(tmp_path):
+def test_aggregator_requires_all_240_shards_and_reports_seed_bootstrap(tmp_path):
     result = aggregate(_write_all(tmp_path), bootstrap_replicates=1000)
     assert result["shard_count"] == 240
     assert result["combined_nulls"]["tasks_requested"] == 4200
@@ -103,6 +103,16 @@ def test_aggregator_rejects_duplicate_shards(tmp_path):
     paths = _write_all(tmp_path)
     with pytest.raises(ValueError, match="duplicate shard"):
         aggregate(paths + [paths[0]], bootstrap_replicates=1000)
+
+
+def test_aggregator_rejects_verifier_counts_above_proposal_denominator(tmp_path):
+    paths = _write_all(tmp_path)
+    data = json.loads(paths[0].read_text(encoding="utf-8"))
+    data["results"][0]["per_seed"][0]["tested"] = 11
+    data["results"][0]["per_seed"][0]["unavailable"] = 0
+    paths[0].write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="verifier counts exceed"):
+        aggregate(paths, bootstrap_replicates=1000)
 
 
 def test_aggregator_rejects_protocol_mismatch(tmp_path):
