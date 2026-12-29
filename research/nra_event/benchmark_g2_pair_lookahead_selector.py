@@ -124,14 +124,28 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             examples, _ = _examples(program, seed + index, train_count=6)
             training.append(examples)
 
-        selected = _pair_lookahead(training, shortlist_size=shortlist_size)
-        greedy_wall_started = time.perf_counter()
-        greedy_cpu_started = time.process_time()
-        greedy = _select_by_cross_task_utility(
-            training, max_depth=3, min_task_support=3, max_primitives=8
-        )
-        greedy_selection_wall_ms = (time.perf_counter() - greedy_wall_started) * 1000.0
-        greedy_selection_cpu_ms = (time.process_time() - greedy_cpu_started) * 1000.0
+        order_rng = random.Random(int(seed) ^ 0x5A17C0DE)
+        selector_execution_order = ["pair_lookahead", "greedy_utility"]
+        order_rng.shuffle(selector_execution_order)
+        selector_costs = {}
+        selected = None
+        greedy = None
+        for selector_name in selector_execution_order:
+            selector_wall_started = time.perf_counter()
+            selector_cpu_started = time.process_time()
+            if selector_name == "pair_lookahead":
+                selected = _pair_lookahead(training, shortlist_size=shortlist_size)
+            else:
+                greedy = _select_by_cross_task_utility(
+                    training, max_depth=3, min_task_support=3, max_primitives=8
+                )
+            selector_costs[selector_name] = (
+                (time.perf_counter() - selector_wall_started) * 1000.0,
+                (time.process_time() - selector_cpu_started) * 1000.0,
+            )
+        assert selected is not None and greedy is not None
+        pair_selection_wall_ms, pair_selection_cpu_ms = selector_costs["pair_lookahead"]
+        greedy_selection_wall_ms, greedy_selection_cpu_ms = selector_costs["greedy_utility"]
 
         methods = {
             name: {
@@ -140,7 +154,6 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             }
             for name in ("direct_depth3", "greedy_utility", "pair_lookahead")
         }
-        order_rng = random.Random(int(seed) ^ 0x5A17C0DE)
         execution_orders = []
         for index, (mi, ti) in enumerate(held_pairs):
             program = MOTIFS[mi] + (TAILS[ti],)
@@ -174,10 +187,7 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
         selection_costs = {
             "direct_depth3": (0.0, 0.0),
             "greedy_utility": (greedy_selection_wall_ms, greedy_selection_cpu_ms),
-            "pair_lookahead": (
-                selected["total_selection_wall_ms"],
-                selected["total_selection_cpu_ms"],
-            ),
+            "pair_lookahead": (pair_selection_wall_ms, pair_selection_cpu_ms),
         }
         for name, metrics in methods.items():
             selection_wall, selection_cpu = selection_costs[name]
@@ -231,6 +241,9 @@ def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE
             "pair_selection_total_cpu_ms": selected["total_selection_cpu_ms"],
             "greedy_selection_wall_ms": greedy_selection_wall_ms,
             "greedy_selection_cpu_ms": greedy_selection_cpu_ms,
+            "pair_selection_external_wall_ms": pair_selection_wall_ms,
+            "pair_selection_external_cpu_ms": pair_selection_cpu_ms,
+            "selector_execution_order": selector_execution_order,
             "greedy_selected_macro_count": len(greedy["selected_phrases"]),
             "pair_selected_macro_count": len(selected["selected_phrases"]),
             "method_execution_orders": execution_orders,
