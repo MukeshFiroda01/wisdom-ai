@@ -1,6 +1,6 @@
 """G2 held-out program-composition audit with a conventional BFS baseline.
 
-The 204 held-out programs are distinct three-operator compositions. Each
+The 432 held-out programs cover every ordered pair of distinct operators,\nwith six unseen third-operator continuations per pair. Each
 composition family shares a two-operator motif, learned only from separate
 training compositions. The DSL vocabulary is supplied to both methods.
 """
@@ -19,7 +19,7 @@ from research.nra_event.program_induction import OPERATORS, execute, synthesize
 from research.nra_event.program_library_synthesis import synthesize_with_library
 
 OP_NAMES = tuple(OPERATORS)
-MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)[:34]
+MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)
 def _training_tails(motif_index: int):
     start = motif_index % len(OP_NAMES)
     return tuple(OP_NAMES[(start + offset) % len(OP_NAMES)] for offset in range(3))
@@ -158,7 +158,7 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
         "protocol": {
             "seeds": list(seeds),
             "independent_seed_count": len(seeds),
-            "unique_heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
+            "motif_pair_count": len(MOTIFS),\n            "unique_heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
             "heldout_task_seed_units": len(HELDOUT_PROGRAMS) * len(seeds),
             "unique_heldout_programs_across_protocol": len(HELDOUT_PROGRAMS),
             "training_programs_per_seed": len(TRAIN_PROGRAMS),
