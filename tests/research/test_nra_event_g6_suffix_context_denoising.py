@@ -118,3 +118,17 @@ def test_hierarchical_conflicting_context_excludes_target_label_from_its_own_vot
         ((0,), (1,)),
         ((0,), (0,)),
     )
+
+
+def test_hierarchical_leave_one_out_singleton_falls_back_to_parent():
+    from research.nra_event.stateful_suffix_noise_tolerant import hierarchical_suffix_denoise
+
+    examples = [
+        ((0, 1), (0, 0)),
+        ((1,), (1,)),
+    ]
+    cleaned = hierarchical_suffix_denoise(
+        examples, context_length=1, prior_strength=1.0
+    )
+    # The sole long-context label is excluded; the shorter suffix supplies 1.
+    assert cleaned[0][1][1] == 1
