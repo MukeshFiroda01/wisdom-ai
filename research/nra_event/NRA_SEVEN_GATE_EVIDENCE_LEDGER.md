@@ -1702,3 +1702,10 @@ Interpretation:
 - PR #93 latest head at last inspection: `ee0ed15195d959ff00d91721eaaa63ffe7172266`; run 52584590003 (exhaustive audit) and regression run 52585225598 are pending/queued.
 - PR #94 latest head at last inspection: `be9aacde34c97ad462158c560fb4ae51b15c3c83`; its latest workflow state has not yet been refreshed after the last counterbalancing change.
 - No pending or queued workflow is treated as a pass.
+
+
+### G5/CI follow-up (2026-12-29)
+- PR #94 final reviewed head at this checkpoint: `be9aacde34c97ad462158c560fb4ae51b15c3c83`. Its existing `g2-pair-lookahead-selector` job in the established NRA research workflow now runs the expanded lifecycle benchmark and uploads `g5-selector-lifecycle-break-even.json`; the redundant new workflow file was removed so the PR uses an already-enabled workflow.
+- Latest PR #94 workflow run 52585494985 includes `g2-pair-lookahead-selector` job 162713177390, queued at last inspection. General pytest run 52585495301 is also queued.
+- PR #93 latest head `ee0ed15195d959ff00d91721eaaa63ffe7172266`: exhaustive G3 audit run 52585225598 and pytest run 52585225586 were pending; primitive tests run 52585225600 queued.
+- All earlier PR #89–#92 jobs likewise remain queued/pending in the latest available checks. This is an execution-capacity bottleneck, not evidence of success or failure in the scientific experiments. Do not merge or claim passes until current-head CI and raw artifacts are completed and inspected.
