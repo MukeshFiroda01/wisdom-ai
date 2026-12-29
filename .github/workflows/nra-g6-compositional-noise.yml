@@ -10,6 +10,7 @@ on:
       - "research/nra_event/stateful_suffix_noise_tolerant.py"
       - "research/nra_event/benchmark_g6_hierarchical_denoising_sweep.py"
       - "tests/research/test_nra_event_g6_compositional_noise.py"
+      - "tests/research/test_nra_event_g6_suffix_context_denoising.py"
       - ".github/workflows/nra-g6-compositional-noise.yml"
   pull_request:
     paths:
@@ -32,7 +33,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install numpy pytest
-      - run: python -m pytest -q tests/research/test_nra_event_g6_compositional_noise.py
+      - run: python -m pytest -q tests/research/test_nra_event_g6_compositional_noise.py tests/research/test_nra_event_g6_suffix_context_denoising.py
   hierarchical-tuning:
     needs: regression
     runs-on: ubuntu-latest
