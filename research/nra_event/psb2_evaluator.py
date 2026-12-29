@@ -83,6 +83,8 @@ def _valid(value: Any, kind: str) -> bool:
         return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 1_000_000
     if kind == "int_0_20":
         return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 20
+    if kind == "int_1_20":
+        return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 20
     if kind == "float_1_100":
         return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value)) and 1.0 <= float(value) <= 100.0
     if kind == "float_0_20":
