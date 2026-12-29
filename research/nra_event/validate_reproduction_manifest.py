@@ -54,6 +54,11 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
         return ["manifest root must be an object"]
 
     errors: list[str] = []
+    try:
+        root = path.parent.resolve()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return ["manifest directory could not be resolved"]
+
     required = (
         "schema_version", "gate", "repository", "code_commit",
         "dataset", "protocol", "environment", "artifacts",
@@ -90,7 +95,6 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 else:
                     generator_target = None
                     try:
-                        root = path.parent.resolve()
                         generator_target = (root / dataset["generator_path"]).resolve()
                     except (OSError, RuntimeError, TypeError, ValueError):
                         errors.append("dataset.generator_path could not be resolved")
@@ -227,7 +231,6 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
     if not isinstance(artifacts, list) or not artifacts:
         errors.append("artifacts must be a non-empty list")
     else:
-        root = path.parent.resolve()
         for index, artifact in enumerate(artifacts):
             prefix = f"artifacts[{index}]"
             if not isinstance(artifact, dict):
@@ -264,7 +267,6 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
         execution = manifest.get("execution")
         lock = execution.get("dependency_lock") if isinstance(execution, dict) else None
         if isinstance(lock, dict) and _is_nonempty_string(lock.get("path")) and isinstance(lock.get("sha256"), str) and _SHA256.fullmatch(lock["sha256"]):
-            root = path.parent.resolve()
             try:
                 lock_target = (root / lock["path"]).resolve()
             except (OSError, RuntimeError, TypeError, ValueError):
