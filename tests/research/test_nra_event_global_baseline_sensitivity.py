@@ -73,3 +73,54 @@ def test_sensitivity_rejects_invalid_task_count():
 
     with pytest.raises(ValueError):
         sensitivity.run(seed=20261231, tasks=0, train_size=80)
+
+
+def _aggregate_payload(seed):
+    return {
+        "protocol": {
+            "seed": seed, "tasks_requested": 20,
+            "paired_same_generated_examples": True,
+            "strict_rule_unchanged": True,
+            "diagnostic_is_not_gate_evidence": True,
+        },
+        "modes": {
+            "strict": {"exact": 18, "candidate": 19, "abstentions": {}},
+            "minimum_bic_global_baseline": {"exact": 19, "candidate": 20, "abstentions": {}},
+        },
+        "paired_outcomes": {
+            "strict_only_exact": 0, "diagnostic_only_exact": 1,
+            "both_exact": 18, "neither_exact": 1,
+        },
+    }
+
+
+def test_sensitivity_aggregator_requires_complete_seed_coverage(tmp_path):
+    import json
+    import pytest
+    from research.nra_event.aggregate_contextual_global_baseline_sensitivity import aggregate
+
+    path = tmp_path / "one.json"
+    path.write_text(json.dumps(_aggregate_payload(20261231)))
+    with pytest.raises(ValueError, match="seed coverage mismatch"):
+        aggregate([path])
+
+
+def test_sensitivity_aggregator_reports_paired_seed_bootstrap(tmp_path):
+    import json
+    from research.nra_event.aggregate_contextual_global_baseline_sensitivity import (
+        SEEDS, aggregate,
+    )
+
+    paths = []
+    for seed in SEEDS:
+        path = tmp_path / f"{seed}.json"
+        path.write_text(json.dumps(_aggregate_payload(seed)))
+        paths.append(path)
+    result = aggregate(paths, replicates=1000)
+    assert result["seed_count"] == 30
+    assert result["task_count"] == 600
+    assert result["modes"]["strict"]["exact"] == 540
+    assert result["modes"]["minimum_bic_global_baseline"]["exact"] == 570
+    assert result["paired_outcomes"]["diagnostic_only_exact"] == 30
+    assert result["diagnostic_minus_strict_exact_recovery_rate"] == 0.05
+    assert result["gate_pass_claimed"] is False
