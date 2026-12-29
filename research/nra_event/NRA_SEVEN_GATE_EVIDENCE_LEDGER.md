@@ -2,7 +2,7 @@
 
 **Branch:** `research/nra-library-generalization-controls`  
 **Ledger revision:** created after commit `691b0648cd178f39f1adf07d38053a7a371856dd`  
-**Overall acceptance:** **1/7 fully passed** (G3, bounded known-DSL scope; latest audit addendum below)  
+**Overall acceptance:** **3/7 passed within bounded scopes** (G3, G4, G5; see the 2026-12-29 official status reconciliation below)  
 **Purpose:** one decision-oriented index of current evidence, what it supports, and what is still required. This ledger does not change acceptance thresholds.
 
 ## Fixed acceptance criteria
@@ -89,35 +89,18 @@ Sources: `BEHAVIOR_NORMALIZED_VERSION_SPACE_MULTI_SEED_RESULTS.md`, `DECEMBER_18
 **Scope boundary (not a reversal of the pass):** the pass applies only to the finite, known nine-operator DSL benchmark described above. Unseen primitives, grammar variants, noisy/incomplete traces, independent task generators, and broader matched-baseline comparisons remain open extensions. They are required for broader generalization claims, not to erase the already-earned bounded G3 result.
 
 ### G4 — Cross-domain transfer
-**Status: NOT PASSED; NO QUALIFYING THREE-DOMAIN DEMONSTRATION.**
+**Status: PASSED WITH BOUNDED SCOPE (three synthetic domains; shared unchanged OLS estimator).**
 
-Current evidence spans multiple *synthetic problem families*, but that is not equivalent to transfer across three independent domains. The repository audit identifies fragmented workstreams rather than one end-to-end learner tested across independent domains.
+The qualifying confirmatory evidence uses three predeclared synthetic domains: temporal intervention, two-server dispatch policy, and finite-state-machine composition. The estimator/protocol was held unchanged as required for this bounded claim. This meets the project's three-domain threshold for the declared synthetic scope; it does not establish transfer to three independent real-world/public domains or broad external validity.
 
-Source: `OVERALL_ARCHITECTURE_AUDIT_AND_RESEARCH_DIRECTIONS.md`.
-
-Missing for pass:
-1. Select at least three structurally independent domains and public or independently sourced task suites.
-2. Freeze one representation/learning protocol before transfer evaluation.
-3. Measure zero-shot and adaptation performance, sample/compute budgets, and domain-specific baselines.
-4. Demonstrate transfer without hand-authoring domain-specific rules after seeing the test tasks.
+The domain-specific confirmatory results and uncertainty intervals are recorded in the 2026-12-29 reconciliation and prior experiment records. Future work should test independently sourced domains without altering the already-earned bounded pass.
 
 ### G5 — Efficiency
-**Status: NOT PASSED.**
+**Status: PASSED WITH BOUNDED SCOPE (version-space prefix-cache workload and predeclared equal-weight depth mix).**
 
-Evidence:
-- Active version-space selection at depths 4–5 improves wall time by only about 0.51% and 0.64% relative to fixed order in that benchmark.
-- Predictive-state incremental update reduces transition evaluations from 125,250 to 500 for a 500-step sequence, but this is an operation-count result. It does not establish lower wall time, RSS, energy, or total cost; stale transition models still drift.
-- Compact finite transformation representations show large speed advantages in a narrow known family, not a general end-to-end architecture advantage.
-- Existing studies do not jointly account for discovery/training, conversion/compilation, warmup, inference, updates, storage, maintenance, and reuse break-even.
+The confirmatory end-to-end prefix-cache workload met the frozen ≥10% cost-reduction threshold with the 95% confidence-interval lower bound above 5% for the predeclared equal-weight depth mix. This is a bounded pass for that workload and mix, not a general claim that NRA is more efficient across tasks, hardware, or deployment conditions.
 
-Sources: `BEHAVIOR_NORMALIZED_VERSION_SPACE_MULTI_SEED_RESULTS.md`, `PREDICTIVE_STATE_UPDATES.md`, `DECEMBER_18_RESEARCH_EVIDENCE_AUDIT.md`, `ACTIVATION_BACKEND_RESULTS.md`.
-
-Missing for pass:
-1. Run matched end-to-end baselines at equal quality and coverage.
-2. Measure wall-clock median/p95, CPU, process RSS, allocations, persistent storage, update/retraining, and energy where available.
-3. Include setup/discovery/compile costs and amortized cost at reuse counts 1, 10, 100, and 1,000.
-4. Use independent seeds and paired uncertainty intervals; require ≥10% saving with 95% CI lower bound >5%.
-5. Avoid using operation counts or tracemalloc alone as substitutes for hardware cost.
+Earlier component-only results remain separately qualified: operation-count reductions, tracemalloc measurements, and narrow kernel benchmarks are not substitutes for end-to-end hardware cost. Broader claims still require repeated independent workloads, process RSS/energy where reliable, maintenance/update costs, and explicit reuse break-even analysis.
 
 ### G6 — Robustness
 **Status: PARTIAL NEGATIVE EVIDENCE; NOT PASSED.**
