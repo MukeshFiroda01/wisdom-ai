@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
 from pathlib import Path
 from typing import Sequence
@@ -91,6 +92,21 @@ def _pair_lookahead(task_examples, *, shortlist_size: int = CANDIDATE_SHORTLIST_
         "total_selection_cpu_ms": discovery_cpu_ms + search_cpu_ms,
         "library": library,
     }
+
+
+
+def _break_even_reuse_tasks(setup_cost_ms: float, direct_per_task_ms: float, reused_per_task_ms: float):
+    """Smallest integer reuse count that repays setup cost; None if no per-task saving."""
+    values = (setup_cost_ms, direct_per_task_ms, reused_per_task_ms)
+    if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not np.isfinite(value) for value in values):
+        raise ValueError("costs must be finite numeric values")
+    if setup_cost_ms < 0 or direct_per_task_ms < 0 or reused_per_task_ms < 0:
+        raise ValueError("costs must be non-negative")
+    saving = direct_per_task_ms - reused_per_task_ms
+    if saving <= 0:
+        return None
+    return int(np.ceil(setup_cost_ms / saving)) if setup_cost_ms else 0
+
 
 
 def run(seeds: Sequence[int] = DEFAULT_SEEDS, *, shortlist_size: int = CANDIDATE_SHORTLIST_SIZE) -> dict:
