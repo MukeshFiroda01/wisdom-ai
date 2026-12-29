@@ -1594,3 +1594,13 @@ Interpretation:
   - 10% flips: mean stress advantage 0 pp; retention 0%; 95% CI [0%, 0%].
 - None meets the frozen lower-95%-CI retention floor of 80%. The bit-budget-matched control therefore removes the 2× label-bit concern as an explanation for the failure, but it does not rescue G6.
 - This is still one synthetic binary Mealy-machine noise slice, not the full stress suite. G6 remains failed. The raw original two-bit comparator and the bit-budget-matched final-only comparator must both remain reported.
+
+
+## 2026-12-29 G6 algorithm audit — singleton-context backoff
+
+- Audited the hierarchical suffix denoiser added in PR #86. Its posterior helper returns a point-mass distribution immediately whenever a context has zero or one observed output label. That branch runs before target-label exclusion and before parent-context shrinkage.
+- Consequence: an isolated corrupted label in a singleton longest-suffix context is retained with certainty; the hierarchical parent cannot correct it. This is a concrete bias/variance limitation, not a benchmark outcome.
+- Added a separate leave-one-out parent-backoff candidate in draft PR #89: https://github.com/MukeshFiroda01/wisdom-ai/pull/89. It excludes the target label at every suffix level and always shrinks toward the shorter-suffix posterior.
+- Added paired deterministic tests: the candidate corrects a synthetic isolated noisy singleton, while also overwriting the same-shaped genuine rare exception. This explicitly records the tradeoff and prevents presenting the correction as universally beneficial.
+- PR #89 is stacked on PR #86 and currently has two changed files. Its three CI workflows are queued; no test result is claimed yet.
+- This is a hypothesis-generating algorithmic branch only. It has not been included in the G6 benchmark or compared on clean/noisy held-out machine tasks. G6 remains failed. Next step is a predeclared tuning-seed comparison including clean false-correction rate, noisy correction rate, exact machine recovery, and bit-budget-matched EDSM; only then may a disjoint confirmatory configuration be frozen.
