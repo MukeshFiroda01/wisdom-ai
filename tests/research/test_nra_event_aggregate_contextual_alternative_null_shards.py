@@ -86,3 +86,13 @@ def test_aggregator_rejects_protocol_mismatch(tmp_path):
     paths[0].write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="protocol mismatch"):
         aggregate(paths, bootstrap_replicates=1000)
+
+
+def test_aggregator_rejects_wrong_feature_width_for_wide_null_shard(tmp_path):
+    paths = _write_all(tmp_path)
+    wide_path = next(path for path in paths if "-wide_null_selection.json" in path.name)
+    data = json.loads(wide_path.read_text(encoding="utf-8"))
+    data["protocol"]["feature_count_by_family"]["wide_null_selection"] = 12
+    wide_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="feature-count protocol mismatch"):
+        aggregate(paths, bootstrap_replicates=1000)
