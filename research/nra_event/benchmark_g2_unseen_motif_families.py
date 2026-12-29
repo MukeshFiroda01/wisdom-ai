@@ -42,10 +42,9 @@ HELDOUT_MOTIF_CLASSES = tuple(
     group for index, group in enumerate(PAIR_MOTIF_CLASSES) if index % 2 == 1
 )
 HELDOUT_MOTIFS = tuple(motif for group in HELDOUT_MOTIF_CLASSES for motif in group)
-HELDOUT_CLASS_SET = set(HELDOUT_MOTIF_CLASSES)
 TRAIN_MOTIFS = tuple(motif for motif in ALL_MOTIFS if motif not in set(HELDOUT_MOTIFS))
 TRAIN_MOTIF_CLASSES = tuple(
-    group for group in MOTIF_EQUIVALENCE_CLASSES if not set(group).issubset(set(HELDOUT_MOTIFS))
+    group for group in MOTIF_EQUIVALENCE_CLASSES if group not in HELDOUT_MOTIF_CLASSES
 )
 TRAIN_PROGRAMS = tuple(motif + (tail,) for motif in TRAIN_MOTIFS for tail in OP_NAMES)
 HELDOUT_PROGRAMS = tuple(motif + (tail,) for motif in HELDOUT_MOTIFS for tail in OP_NAMES)
