@@ -168,3 +168,47 @@ def test_g6_benchmark_routes_leave_one_out_denoiser_to_edsm():
         prior_strength=4.0,
     )
     assert model is not None
+
+
+def test_g6_tuning_selects_worst_case_lower_bound_not_best_single_noise_level():
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import (
+        _select_configuration,
+    )
+
+    rows = [
+        {
+            "denoiser": "hierarchical",
+            "configuration": {"context_length": 2, "prior_strength": 4.0},
+            "matched_budget": {
+                "0.01": {"retention_95_ci": [0.70, 0.80]},
+                "0.05": {"retention_95_ci": [0.10, 0.20]},
+                "0.1": {"retention_95_ci": [0.60, 0.70]},
+            },
+        },
+        {
+            "denoiser": "hierarchical_leave_one_out",
+            "configuration": {"context_length": 1, "prior_strength": 1.0},
+            "matched_budget": {
+                "0.01": {"retention_95_ci": [0.30, 0.50]},
+                "0.05": {"retention_95_ci": [0.40, 0.60]},
+                "0.1": {"retention_95_ci": [0.35, 0.55]},
+            },
+        },
+    ]
+    assert _select_configuration(rows) is rows[1]
+
+
+def test_g6_tuning_rejects_rows_with_missing_retention_interval():
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import (
+        _select_configuration,
+    )
+
+    rows = [{
+        "denoiser": "hierarchical",
+        "configuration": {"context_length": 1, "prior_strength": 1.0},
+        "matched_budget": {
+            "0.01": {"retention_95_ci": None},
+            "0.05": {"retention_95_ci": [0.2, 0.4]},
+        },
+    }]
+    assert _select_configuration(rows) is None
