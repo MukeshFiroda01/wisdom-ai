@@ -98,8 +98,10 @@ def hierarchical_suffix_denoise(
         normalized.append((events, outputs))
         output_symbols.update(outputs)
         for index, (event, output) in enumerate(zip(events, outputs)):
-            suffix = events[max(0, index - context_length):index]
-            counts.setdefault((suffix, event), Counter())[output] += 1
+            maximum_context = min(context_length, index)
+            for length in range(maximum_context + 1):
+                suffix = events[index - length:index]
+                counts.setdefault((suffix, event), Counter())[output] += 1
 
     if not normalized:
         return ()
