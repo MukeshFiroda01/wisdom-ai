@@ -86,6 +86,12 @@ def audit(max_depth: int = 5, max_input_length: int = 3):
                 tuple(execute(("keep_even", "keep_even"), values) for values in inputs)
                 == tuple(execute(("keep_even",), values) for values in inputs)
             ),
+            "even_then_odd_is_empty_on_domain": all(
+                execute(("keep_even", "keep_odd"), values) == () for values in inputs
+            ),
+            "odd_then_even_is_empty_on_domain": all(
+                execute(("keep_odd", "keep_even"), values) == () for values in inputs
+            ),
         },
         "warning": "Finite-domain equivalence can miss distinctions outside the sampled input domain. Do not use these signatures as a proof of global equivalence or as a substitute for a sound symbolic decision procedure.",
     }
