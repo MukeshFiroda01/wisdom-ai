@@ -172,7 +172,15 @@ def hierarchical_suffix_denoise(
         corrected = []
         for index, _ in enumerate(outputs):
             suffix = events[max(0, index - context_length):index]
-            probabilities = distribution((suffix, events[index]))
+            exclusion_path = frozenset(
+                (suffix[offset:], events[index])
+                for offset in range(len(suffix) + 1)
+            )
+            probabilities = distribution(
+                (suffix, events[index]),
+                excluded_output=outputs[index],
+                excluded_keys=exclusion_path,
+            )
             corrected.append(min(symbol for symbol in symbols
                                   if probabilities[symbol] == max(probabilities.values())))
         denoised.append((events, tuple(corrected)))
