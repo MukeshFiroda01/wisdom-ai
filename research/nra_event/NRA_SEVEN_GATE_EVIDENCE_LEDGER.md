@@ -1715,3 +1715,11 @@ Interpretation:
 - Extended PR #91 to catch OS/runtime/value errors while resolving the synthetic generator path and to report a validation error instead of crashing.
 - Added explicit tests for embedded-NUL malformed paths and generator symlinks escaping the manifest directory, in addition to traversal, missing path, missing inventory and checksum mismatch.
 - This is provenance-validator hardening only; no independent reproduction has occurred and G7 remains open.
+
+
+### G2 behavioral-motif split correction (2026-12-29)
+- A second audit found the first PR #90 split was only syntactically disjoint: 17 of its 24 held-out motifs had a training motif with the same complete output signature over the 156-input finite domain used by the G3 alias audit.
+- Replaced that split. All 72 ordered two-operator motifs are now grouped by complete finite-domain output signature. The audit finds 45 behavioral classes: 27 two-member classes and 18 singleton classes.
+- The corrected split holds out 13 entire two-member classes (26 motifs / 234 three-operator compositions) and trains on the remaining 46 motifs (414 programs). No complete finite-domain motif signature appears in both splits.
+- Tests assert 72 motifs, 45 classes, 27 pairs, 13 held-out pair classes, zero class overlap and 234 held-out compositions.
+- This removes the identified finite-domain behavioral leakage. It does not prove global semantic inequivalence outside the declared input domain. The five-seed experiment has not completed; G2 remains failed.
