@@ -1626,3 +1626,12 @@ Interpretation:
 - Draft PR #89: https://github.com/MukeshFiroda01/wisdom-ai/pull/89
 - The leave-one-out parent-backoff candidate and its tests remain unbenchmarked. The conservative method's rare-exception protection versus the candidate's singleton-noise correction is an explicit bias/variance tradeoff.
 - G6 remains failed pending clean/noisy paired evaluation against both denoisers and the bit-budget-matched EDSM comparator.
+
+
+## 2026-12-29 G1 null-width audit extension
+
+- New draft PR #92: https://github.com/MukeshFiroda01/wisdom-ai/pull/92
+- Code audit found the existing family named `high_dimensional_selection` actually used the default 12 predictors. It is a correlated-feature selection stress, but 12 dimensions did not justify an unqualified high-dimensional interpretation.
+- Preserved that existing family and added a separately named `wide_null_selection` with 64 predictors (12 core generator variables plus 52 independent nuisance dimensions). The response remains a no-context-switch null; discovery still has a two-feature cap.
+- The sampler and protocol record the family-specific dimension, and tests check 64-dimensional shape plus common-random-number consistency of the core and response across feature widths.
+- No calibration result is available yet. This is an additional stress family, not a replacement for the existing null matrix; false acceptance, proposal coverage, unavailable p-values and abstentions must all be reported. G1 remains failed.
