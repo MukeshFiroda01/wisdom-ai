@@ -234,7 +234,13 @@ def run(
             "independent_acceptance_rate_among_tested": accepted / tested if tested else None,
             "independent_acceptance_wilson95_among_tested": _wilson(accepted, tested),
             "independent_acceptance_wilson95_among_proposed": _wilson(accepted, proposed),
-            "independent_false_accept_rate_among_requested": accepted / requested,
+            "independent_acceptance_rate_among_requested": accepted / requested,
+            "independent_false_accept_rate_among_requested": (
+                accepted / requested if family != "true_switch" else None
+            ),
+            "independent_false_accept_rate_among_tested": (
+                accepted / tested if family != "true_switch" and tested else None
+            ),
             "independent_acceptance_seed_cluster_mean_all_requested": cluster_interval["all_requested_mean"],
             "independent_acceptance_seed_cluster_95_ci_all_requested": cluster_interval["all_requested_95_ci"],
             "independent_acceptance_seed_cluster_acceptance_among_proposed": cluster_interval["among_proposed_pooled"],
