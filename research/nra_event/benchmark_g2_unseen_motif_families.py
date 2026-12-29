@@ -41,28 +41,45 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
     )
     library = discovery["library"]
     baseline_exact = library_exact = baseline_solved = library_solved = 0
-    baseline_details, library_details = [], []
-    baseline_nodes, library_nodes = [], []
+    hybrid_exact = hybrid_solved = hybrid_fallbacks = 0
+    baseline_details, library_details, hybrid_details = [], [], []
+    baseline_nodes, library_nodes, hybrid_nodes = [], [], []
 
     for index, program in enumerate(HELDOUT_PROGRAMS):
         examples, heldout = _examples(
             program, seed * 1000003 + 70000 + index, train_examples, heldout_examples
         )
         baseline = synthesize(examples, max_depth=3)
-        baseline_nodes.append(baseline.programs_examined)
         base_solved = baseline.program is not None
         base_exact = base_solved and all(baseline.apply(x) == y for x, y in heldout)
+        baseline_nodes.append(baseline.programs_examined)
         baseline_solved += int(base_solved)
         baseline_exact += int(base_exact)
         baseline_details.append(bool(base_exact))
 
         candidate = synthesize_with_library(examples, library, max_depth=2)
-        library_nodes.append(candidate.programs_examined)
         lib_solved = candidate.program is not None
         lib_exact = lib_solved and all(candidate.apply(x, library) == y for x, y in heldout)
+        library_nodes.append(candidate.programs_examined)
         library_solved += int(lib_solved)
         library_exact += int(lib_exact)
         library_details.append(bool(lib_exact))
+
+        # Predeclared hybrid policy: use the macro-bounded synthesis result if
+        # it finds a training-consistent candidate; otherwise fall back to
+        # conventional depth-3 BFS. The fallback decision uses training fit
+        # only, never held-out labels.
+        if lib_solved:
+            hybrid_solved += 1
+            hybrid_exact += int(lib_exact)
+            hybrid_details.append(bool(lib_exact))
+            hybrid_nodes.append(candidate.programs_examined)
+        else:
+            hybrid_fallbacks += 1
+            hybrid_solved += int(base_solved)
+            hybrid_exact += int(base_exact)
+            hybrid_details.append(bool(base_exact))
+            hybrid_nodes.append(candidate.programs_examined + baseline.programs_examined)
 
     return {
         "seed": seed,
@@ -81,12 +98,22 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
             "mean_search_nodes": mean(baseline_nodes),
             "per_task_exact": baseline_details,
         },
-        "shared_library": {
+        "shared_library_macro_only": {
             "solved": library_solved,
             "exact": library_exact,
             "exact_rate": library_exact / len(HELDOUT_PROGRAMS),
             "mean_search_nodes": mean(library_nodes),
             "per_task_exact": library_details,
+        },
+        "hybrid_macro_then_bfs_fallback": {
+            "solved": hybrid_solved,
+            "exact": hybrid_exact,
+            "exact_rate": hybrid_exact / len(HELDOUT_PROGRAMS),
+            "fallback_tasks": hybrid_fallbacks,
+            "fallback_fraction": hybrid_fallbacks / len(HELDOUT_PROGRAMS),
+            "mean_measured_search_nodes": mean(hybrid_nodes),
+            "per_task_exact": hybrid_details,
+            "fallback_rule": "fall back to conventional depth-3 BFS only when macro-bounded search finds no training-consistent candidate; never inspect held-out labels for fallback selection",
         },
     }
 
@@ -98,7 +125,8 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
         raise ValueError("at least 1000 bootstrap replicates required")
     rows = [run_seed(seed, train_examples, heldout_examples) for seed in seeds]
     baseline = np.asarray([r["baseline"]["exact_rate"] for r in rows])
-    library = np.asarray([r["shared_library"]["exact_rate"] for r in rows])
+    library = np.asarray([r["shared_library_macro_only"]["exact_rate"] for r in rows])
+    hybrid = np.asarray([r["hybrid_macro_then_bfs_fallback"]["exact_rate"] for r in rows])
     rng = np.random.default_rng(20261229)
     idx = rng.integers(0, len(rows), size=(bootstrap_replicates, len(rows)))
     def ci(values):
@@ -118,7 +146,8 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "dsl_operator_count": len(OP_NAMES),
             "primitive_semantics": "supplied identically to both methods",
             "baseline": "conventional breadth-first enumerative synthesis, depth 3",
-            "library_method": "training-only joint macro discovery then synthesis to depth 2",
+            "library_method": "training-only joint macro discovery then synthesis to depth 2; macro-only score reported separately from hybrid fallback",
+            "hybrid_fallback": "if and only if macro search finds no training-consistent candidate, use conventional BFS depth 3; fallback decision uses training fit only",
             "selection_uses_heldout": False,
             "acceptance_floor": 0.95,
             "bootstrap_unit": "independent seed",
@@ -130,6 +159,11 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "shared_library_mean_exact_rate": float(library.mean()),
             "shared_library_seed_cluster_95_ci": ci(library[idx].mean(axis=1)),
             "shared_library_minus_baseline": float((library-baseline).mean()),
+            "hybrid_fallback_mean_exact_rate": float(hybrid.mean()),
+            "hybrid_fallback_seed_cluster_95_ci": ci(hybrid[idx].mean(axis=1)),
+            "hybrid_fallback_minus_baseline": float((hybrid-baseline).mean()),
+            "hybrid_fallback_paired_delta_seed_cluster_95_ci": ci((hybrid-baseline)[idx].mean(axis=1)),
+            "hybrid_fallback_seeds_at_or_above_95_percent": int(np.sum(hybrid >= 0.95)),
             "paired_delta_seed_cluster_95_ci": ci((library-baseline)[idx].mean(axis=1)),
             "seeds_at_or_above_95_percent": int(np.sum(library >= 0.95)),
         },
