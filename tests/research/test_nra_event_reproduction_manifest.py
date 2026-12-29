@@ -329,3 +329,13 @@ def test_schema_v2_synthetic_manifest_rejects_generator_symlink_escape(tmp_path)
     errors = validate_manifest(manifest_path)
 
     assert any("generator_path escapes" in error for error in errors)
+
+def test_schema_v2_synthetic_manifest_reports_non_string_generator_path_without_crashing(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["dataset"]["generator_path"] = 123
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path" in error for error in errors)
+
