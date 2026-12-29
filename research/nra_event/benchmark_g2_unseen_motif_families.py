@@ -170,6 +170,7 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "heldout_task_seed_units": len(HELDOUT_PROGRAMS) * len(seeds),
             "motif_overlap": len(set(TRAIN_MOTIFS) & set(HELDOUT_MOTIFS)),
             "motif_signature_domain": "all tuples of lengths 0..3 over {-2,-1,0,1,2}",
+            "motif_signature_input_count": len(MOTIF_SIGNATURE_INPUTS),
             "motif_equivalence_class_count": len(MOTIF_EQUIVALENCE_CLASSES),
             "training_behavioral_class_count": len(TRAIN_MOTIF_CLASSES),
             "heldout_behavioral_class_count": len(HELDOUT_MOTIF_CLASSES),
