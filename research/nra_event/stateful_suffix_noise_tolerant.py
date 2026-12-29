@@ -65,10 +65,11 @@ def hierarchical_suffix_denoise(
 ) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
     """Denoise with a hierarchical Dirichlet backoff over shorter suffixes.
 
-    Each longer-context output distribution is shrunk toward the distribution
-    of its immediate shorter-suffix parent. This reduces high-variance
-    estimates in sparsely observed contexts without pretending that a suffix
-    is a sufficient statistic for hidden machine state.
+    Only contexts with conflicting observed output labels are shrunk toward
+    their immediate shorter-suffix parent. A context with one observed label
+    remains unchanged, avoiding the systematic clean-label bias of unconditional
+    smoothing. This remains a bounded diagnostic, not a claim that suffixes
+    identify hidden machine state.
     """
     import math
 
@@ -117,7 +118,12 @@ def hierarchical_suffix_denoise(
             return cached
         suffix, event = key
         local = counts.get(key, Counter())
-        if not suffix:
+        if len(local) <= 1:
+            observed = next(iter(local)) if local else None
+            result = {
+                symbol: float(symbol == observed) for symbol in symbols
+            }
+        elif not suffix:
             total = sum(local.values()) + strength * len(symbols)
             result = {
                 symbol: (local.get(symbol, 0) + strength) / total
