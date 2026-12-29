@@ -272,5 +272,5 @@ def test_null_sensitivity_aggregator_computes_seed_clustered_rates(tmp_path):
     assert result["seed_count"] == 30
     assert family["strict"]["counts"]["accepted"] == 0
     assert family["minimum_bic_global_baseline"]["counts"]["accepted"] == 30
-    assert family["diagnostic_minus_strict_verifier_acceptance_rate"] == 0.05
+    assert family["diagnostic_minus_strict_verifier_acceptance_rate"] == pytest.approx(0.05)
     assert result["gate_pass_claimed"] is False
