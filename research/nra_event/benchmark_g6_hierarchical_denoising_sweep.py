@@ -27,14 +27,16 @@ def run_sweep(seeds=TUNING_SEEDS):
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique tuning seeds required")
     rows = []
-    for config in CONFIGURATIONS:
+    for denoiser in ("hierarchical", "hierarchical_leave_one_out"):
+      for config in CONFIGURATIONS:
         result = run(
             tuple(seeds),
             suffix_context_length=config["context_length"],
-            denoiser="hierarchical",
+            denoiser=denoiser,
             prior_strength=config["prior_strength"],
         )
         rows.append({
+            "denoiser": denoiser,
             "configuration": config,
             "gate_acceptance": result["gate_acceptance"],
             "clean_advantage": result["clean_advantage_seed_summary"],
@@ -45,6 +47,7 @@ def run_sweep(seeds=TUNING_SEEDS):
         "protocol": {
             "purpose": "hyperparameter tuning only; no G6 acceptance claim",
             "seeds": list(seeds),
+            "denoisers": ["hierarchical", "hierarchical_leave_one_out"],
             "configurations": list(CONFIGURATIONS),
             "confirmatory_seeds_must_be_disjoint": True,
             "selection_rule": "nominate the configuration with the highest minimum bit-budget-matched retention lower confidence bound across all stress levels; ties resolved by lower prior strength then shorter context",
@@ -63,6 +66,7 @@ if __name__ == "__main__":
     args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps([
         {
+            "denoiser": row["denoiser"],
             "configuration": row["configuration"],
             "gate_acceptance": row["gate_acceptance"],
             "matched_retention_lower_bounds": {
