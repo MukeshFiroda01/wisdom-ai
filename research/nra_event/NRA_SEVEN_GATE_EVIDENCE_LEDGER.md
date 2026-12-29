@@ -1585,3 +1585,16 @@ Interpretation:
 - Prefix-tree exact recovery was 0 across the displayed strict-disjoint task families/budgets, as expected when test sequences are unseen and the learner has no generalising state merge.
 - This is a useful corrected generalisation characterization, but it is only three seeds, 20 tasks/seed, synthetic data and median summaries. It does not establish 95% accuracy across 200 unseen tasks with uncertainty meeting G2, nor does it test the full G6 stress matrix. G2 remains failed; G6 remains failed.
 
+
+
+## 2026-12-29 G6 paired strict-disjoint output-noise audit — PR #64
+
+- Workflow run: https://github.com/MukeshFiroda01/wisdom-ai/actions/runs/52472117178
+- Artifact: `stateful-paired-noise-robustness`, ID `18123063572`; SHA-256 `8f3fda93a1d2619aa6c74f95d1e0f37c5e6407c727677bb8ebfc375072dd8be2`.
+- Inspected all 1,200 task records: 10 seed clusters, 20 tasks/seed, two nominal state tiers (4,8), budgets 16/32/64, three training-label flip rates (1%, 5%, 10%), 100 clean held-out sequences/task, zero train/test input-sequence overlap.
+- Crucial result: NRA state-merging candidate did not beat the independently implemented EDSM-inspired comparator even under clean training labels, at any state-tier/budget cell:
+  - 4-state clean candidate-minus-comparator exact-rate differences: -2.325 pp (16), -0.435 pp (32), -0.070 pp (64).
+  - 8-state differences: -9.270 pp (16), -1.950 pp (32), -0.500 pp (64).
+- Consequently the predeclared retention ratio is mathematically undefined: its denominator (clean candidate advantage) is non-positive. All 18 summaries correctly mark `bootstrap_interval_valid=false`, `threshold_pass=false`; valid bootstrap fractions are near zero. Do not reinterpret conditional intervals as the primary retention CI.
+- At 10% training-label noise, no paired candidate/comparator fits were valid in any of the 1,200 task records. At 5%, paired valid fits were extremely sparse (0–11/200 per state/budget cell). This is an abstention/identifiability failure under stress, not evidence of retained accuracy.
+- **Interpretation:** This is strong negative evidence: the current NRA state-merging learner loses to EDSM even before stress, so G6's positive-clean-advantage prerequisite is not met. A noise-retention claim cannot be calculated for this candidate/comparator pair. G6 remains failed. Any successor must first establish positive clean advantage on a separate development protocol, then freeze it before independent stress testing; do not tune on these held-out records.
