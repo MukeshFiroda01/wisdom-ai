@@ -1679,3 +1679,26 @@ Interpretation:
 - Latest PR heads at this checkpoint: #89 `c5f47edf94030d8fd9ae2e987351e8fd923f902f`; #90 `696a429a58bce4818f2b09e996bf644a3408d089`; #91 `9ef7ff1c67d59f4604572aabfaf1fa7a1056ee96`; #92 `91b8f68a625a670a6c09b8d65cce01c946c87969`.
 - Corresponding pull-request workflow runs: #89 run 52583265559 (primitive tests), 52583265574 (pytest), 52583265141 (G6); #90 run 52583161239 (primitive tests), 52583161261 (pytest), 52583161204 (G2); #91 run 52582133369 (primitive tests), 52582133425 (pytest); #92 run 52583710296 (G1 alternative nulls), 52583710272 (primitive tests), 52583710376 (G1 exact recovery), 52583710598 (G1 abstention), 52583711157 (pytest).
 - At last inspection these latest-head runs were queued or pending, not completed. No test or benchmark pass is claimed.
+
+
+## 2026-12-29 further parallel work: G3 semantic aliases and G5 lifecycle cost
+
+### G3: exhaustive finite-domain semantic alias audit
+- New draft PR #93: https://github.com/MukeshFiroda01/wisdom-ai/pull/93
+- Added an audit over all programs of depth 0–5 in the nine-operator DSL: 66,430 programs.
+- Declared input domain: all 156 tuples of lengths 0–3 over values {-2,-1,0,1,2}.
+- An independent local calculation using the inspected operator definitions found 1,798 distinct output signatures, 1,691 nontrivial equivalence classes, 64,632 alias-excess programs, and a largest class of 11,140 programs. The largest class is consistent with programs that map every declared input to the empty tuple (e.g. keep_even followed by keep_odd).
+- The script records complete finite-domain signatures, alias class sizes, known identities, and explicit scope warnings. The tests cover domain construction, known identities and deterministic output.
+- These are finite-domain observations, not global proofs over arbitrary integers or unbounded sequences. The CI artifact is still pending; G3 remains passed only within its previously bounded scope.
+
+### G5: selector lifecycle cost and break-even reuse
+- New draft PR #94: https://github.com/MukeshFiroda01/wisdom-ai/pull/94
+- Extended the pair-lookahead selector diagnostic to measure full selector setup wall/CPU externally, held-out synthesis plus verification wall/CPU, search nodes, total setup-plus-reuse cost, and break-even reuse counts against direct depth-3 synthesis.
+- Randomizes pair-lookahead versus greedy selector setup order per seed and randomizes method execution order per held-out task with deterministic RNG.
+- Break-even is null whenever reuse inference is not faster than direct synthesis. Data/demo generation, process startup, environment setup, external oracle/network, serialization and maintenance remain excluded and disclosed.
+- Added arithmetic/validation tests and repurposed the existing NRA research workflow job to upload the lifecycle artifact. No G5 result or pass is claimed; the bounded G5 pass remains only the prior prefix-cache workload.
+
+### Latest CI status for new work
+- PR #93 latest head at last inspection: `ee0ed15195d959ff00d91721eaaa63ffe7172266`; run 52584590003 (exhaustive audit) and regression run 52585225598 are pending/queued.
+- PR #94 latest head at last inspection: `be9aacde34c97ad462158c560fb4ae51b15c3c83`; its latest workflow state has not yet been refreshed after the last counterbalancing change.
+- No pending or queued workflow is treated as a pass.
