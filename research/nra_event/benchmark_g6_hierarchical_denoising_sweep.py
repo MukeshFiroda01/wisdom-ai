@@ -47,7 +47,7 @@ def run_sweep(seeds=TUNING_SEEDS):
             "seeds": list(seeds),
             "configurations": list(CONFIGURATIONS),
             "confirmatory_seeds_must_be_disjoint": True,
-            "selection_rule": "nominate the configuration with the highest minimum bit-budget-matched retention lower confidence bound across all stress levels; ties resolved by lower prior strength then shorter context",
+            "selection_rule": "nominate the configuration with the highest minimum retention lower confidence bound across all stress levels and both direct comparators (bit-budget-matched and information-richer); ties resolved by lower prior strength then shorter context",
             "gate_threshold_unchanged": 0.80,
         },
         "results": rows,
