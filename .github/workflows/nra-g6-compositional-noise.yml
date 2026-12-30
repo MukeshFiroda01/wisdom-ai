@@ -42,6 +42,7 @@ jobs:
       - run: python -m pytest -q tests/research/test_nra_event_g6_compositional_noise.py tests/research/test_nra_event_g6_suffix_context_denoising.py
 
   hierarchical-tuning:
+    if: github.event_name == 'push'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 120
