@@ -1,0 +1,110 @@
+"""Compare an external group's locked primary metric with the author-run result.
+
+This checks numerical tolerance and provenance fields. It cannot authenticate
+that the submitting organization is genuinely independent; that requires
+human verification of the group's affiliation and execution records.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def compare_reports(report: dict[str, Any]) -> dict[str, Any]:
+    errors: list[str] = []
+    group = report.get("independent_group")
+    if not isinstance(group, dict):
+        errors.append("independent_group must be an object")
+    else:
+        for key in ("organization", "public_contact_or_domain", "independence_attestation"):
+            if not isinstance(group.get(key), str) or not group[key].strip():
+                errors.append(f"independent_group.{key} must be non-empty")
+
+    reference = report.get("reference")
+    reproduction = report.get("reproduction")
+    if not isinstance(reference, dict) or not isinstance(reproduction, dict):
+        return {"valid": False, "errors": errors + ["reference and reproduction must be objects"]}
+
+    for label, record in (("reference", reference), ("reproduction", reproduction)):
+        for key in ("commit", "artifact_sha256", "primary_metric"):
+            value = record.get(key)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"{label}.{key} must be non-empty")
+        digest = record.get("artifact_sha256")
+        if isinstance(digest, str) and (len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+            errors.append(f"{label}.artifact_sha256 must be lowercase SHA-256")
+        metric = record.get("value")
+        if isinstance(metric, bool) or not isinstance(metric, (int, float)) or not math.isfinite(metric):
+            errors.append(f"{label}.value must be finite numeric")
+
+    tolerance = report.get("relative_tolerance", 0.20)
+    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not math.isfinite(tolerance) or not 0 < tolerance <= 0.20:
+        errors.append("relative_tolerance must be in (0, 0.20]; the frozen maximum is 20%")
+
+    if reference.get("primary_metric") != reproduction.get("primary_metric"):
+        errors.append("reference and reproduction primary_metric must match")
+
+    reference_value = reference.get("value")
+    reproduced_value = reproduction.get("value")
+    relative_difference = None
+    numerical_pass = False
+    if (
+        not isinstance(reference_value, bool)
+        and isinstance(reference_value, (int, float))
+        and math.isfinite(reference_value)
+        and reference_value != 0
+        and not isinstance(reproduced_value, bool)
+        and isinstance(reproduced_value, (int, float))
+        and math.isfinite(reproduced_value)
+    ):
+        relative_difference = abs(reproduced_value - reference_value) / abs(reference_value)
+        numerical_pass = relative_difference <= tolerance
+    else:
+        errors.append("reference value must be finite and non-zero and reproduction value finite")
+
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "relative_difference": relative_difference,
+        "relative_tolerance": tolerance,
+        "numerical_pass": bool(not errors and numerical_pass),
+        "independence_status": "declared_not_authenticated",
+        "g7_pass": bool(not errors and numerical_pass and group),
+        "warning": (
+            "A numerical match is not G7 proof until a reviewer verifies the external group's "
+            "independence, clean-clone execution, frozen protocol, and raw artifact provenance."
+        ),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("report", type=Path)
+    args = parser.parse_args()
+    try:
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(json.dumps({"valid": False, "errors": [str(exc)]}, indent=2))
+        return 1
+    if not isinstance(report, dict):
+        print(json.dumps({"valid": False, "errors": ["report root must be an object"]}, indent=2))
+        return 1
+    result = compare_reports(report)
+    print(json.dumps(result, indent=2))
+    return 0 if result["valid"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
