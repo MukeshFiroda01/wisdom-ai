@@ -176,3 +176,22 @@ def test_g6_confirmatory_selection_rejects_missing_or_incomplete_intervals():
                 "unmatched_budget": {},
             }]
         })
+
+
+def test_g6_confirmatory_selection_rejects_nonpositive_clean_advantage():
+    from research.nra_event.benchmark_g6_hierarchical_confirmatory import select_configuration
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import CONFIGURATIONS
+
+    summary = {
+        rate: {"retention_95_ci": [0.85, 0.95]}
+        for rate in ("0.01", "0.05", "0.1")
+    }
+    with pytest.raises(ValueError, match="no configuration"):
+        select_configuration({
+            "results": [{
+                "configuration": CONFIGURATIONS[0],
+                "clean_advantage": {"mean": -0.01},
+                "matched_budget": summary,
+                "unmatched_budget": summary,
+            }]
+        })
