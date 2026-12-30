@@ -1,6 +1,7 @@
 """G2 held-out program-composition audit with a conventional BFS baseline.
 
-The 204 held-out programs are distinct three-operator compositions. Each
+The 432 held-out programs cover every ordered pair of distinct operators,
+with six unseen third-operator continuations per pair. Each
 composition family shares a two-operator motif, learned only from separate
 training compositions. The DSL vocabulary is supplied to both methods.
 """
@@ -16,10 +17,13 @@ import numpy as np
 
 from research.nra_event.program_candidate_induction import discover_joint_library
 from research.nra_event.program_induction import OPERATORS, execute, synthesize
+from research.nra_event.program_library import expand_program
 from research.nra_event.program_library_synthesis import synthesize_with_library
 
 OP_NAMES = tuple(OPERATORS)
-MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)[:34]
+MOTIFS = tuple((left, right) for left in OP_NAMES for right in OP_NAMES if left != right)
+
+
 def _training_tails(motif_index: int):
     start = motif_index % len(OP_NAMES)
     return tuple(OP_NAMES[(start + offset) % len(OP_NAMES)] for offset in range(3))
@@ -37,6 +41,27 @@ HELDOUT_PROGRAMS = tuple(
     if tail not in _training_tails(index)
 )
 
+
+def _audit_library(library):
+    """Score fully expanded macro definitions against known generator motifs."""
+    intended = set(MOTIFS)
+    expanded = {symbol: expand_program((symbol,), library) for symbol in library}
+    recovered = {body for body in expanded.values() if len(body) == 2 and body in intended}
+    unintended = [
+        {"symbol": symbol, "expanded_body": list(body)}
+        for symbol, body in expanded.items()
+        if body not in intended
+    ]
+    return {
+        "intended_motif_count": len(intended),
+        "exact_motifs_recovered": len(recovered),
+        "motif_recall": len(recovered) / len(intended),
+        "library_macro_precision": (
+            sum(body in intended for body in expanded.values()) / len(expanded) if expanded else 0.0
+        ),
+        "unintended_macro_bodies": unintended,
+        "note": "Post-discovery diagnostic over fully expanded macro definitions; generator labels do not affect discovery or selection.",
+    }
 
 def _examples(program, seed: int, train_count: int = 6, heldout_count: int = 8):
     rng = random.Random(seed)
@@ -56,7 +81,12 @@ def _evaluate_candidate(result, library, heldout):
     return all(result.apply(x, library) == y for x, y in heldout)
 
 
-def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
+def run_seed(
+    seed: int,
+    train_examples: int = 6,
+    heldout_examples: int = 8,
+    candidate_selector: str = "phrase_support",
+):
     training_sets = []
     training_search_nodes = 0
     for index, program in enumerate(TRAIN_PROGRAMS):
@@ -69,12 +99,12 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         max_phrase_length=2,
         max_shared_phrases=len(MOTIFS),
         min_task_support=3,
+        allow_nested_primitives=False,
+        candidate_selector=candidate_selector,
     )
     library = discovery["library"]
-    if len(library) < len(MOTIFS):
-        # Keep the result honest; the benchmark still runs, but reports the
-        # number of learned motifs rather than assuming complete library recovery.
-        pass
+    # Generator labels are used only after discovery for diagnostics.
+    generator_audit = _audit_library(library)
 
     baseline_solved = baseline_exact = library_solved = library_exact = 0
     baseline_nodes = []
@@ -107,12 +137,15 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
 
     return {
         "seed": seed,
+        "candidate_selector": candidate_selector,
         "training_programs": len(TRAIN_PROGRAMS),
         "heldout_unique_programs": len(HELDOUT_PROGRAMS),
         "training_examples_per_program": train_examples,
         "heldout_examples_per_program": heldout_examples,
         "learned_library": {name: list(body) for name, body in library.items()},
         "learned_motif_count": len(library),
+        "generator_audit": generator_audit,
+        "candidate_count_mean": mean(discovery["candidate_counts_per_task"]),
         "library_definition_operator_tokens": sum(len(body) + 1 for body in library.values()),
         "candidate_sets_examined": discovery["candidates_examined_total"],
         "library_discovery_elapsed_ms": discovery["enumeration_elapsed_ms"],
@@ -138,12 +171,21 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
     }
 
 
-def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=10000):
+def run_many(
+    seeds,
+    train_examples=6,
+    heldout_examples=8,
+    bootstrap_replicates=10000,
+    candidate_selector="phrase_support",
+):
     if len(seeds) < 2 or len(set(seeds)) != len(seeds):
         raise ValueError("at least two unique seeds are required")
     if bootstrap_replicates < 1000:
         raise ValueError("at least 1000 bootstrap replicates are required")
-    rows = [run_seed(seed, train_examples, heldout_examples) for seed in seeds]
+    rows = [
+        run_seed(seed, train_examples, heldout_examples, candidate_selector)
+        for seed in seeds
+    ]
     baseline = np.asarray([row["baseline"]["exact_rate"] for row in rows], dtype=float)
     library = np.asarray([row["shared_library"]["exact_rate"] for row in rows], dtype=float)
     rng = np.random.default_rng(20261223)
@@ -157,7 +199,9 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
     return {
         "protocol": {
             "seeds": list(seeds),
+            "candidate_selector": candidate_selector,
             "independent_seed_count": len(seeds),
+            "motif_pair_count": len(MOTIFS),
             "unique_heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
             "heldout_task_seed_units": len(HELDOUT_PROGRAMS) * len(seeds),
             "unique_heldout_programs_across_protocol": len(HELDOUT_PROGRAMS),
@@ -182,11 +226,13 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "paired_seed_bootstrap_delta_95_ci": ci(delta_draws),
             "shared_library_seeds_at_or_above_95_percent": int(np.sum(library >= 0.95)),
             "median_learned_motif_count": float(np.median([row["learned_motif_count"] for row in rows])),
+            "mean_generator_motif_recall": float(mean(row["generator_audit"]["motif_recall"] for row in rows)),
+            "mean_library_macro_precision": float(mean(row["generator_audit"]["library_macro_precision"] for row in rows)),
         },
         "per_seed": rows,
         "interpretation": (
             "A G2 pass requires the shared-library method to reach at least 95% "
-            "exact generalization across the 204 held-out programs per seed, with "
+            "exact generalization across the 432 held-out programs per seed, with "
             "the seed-level confidence interval and baseline comparison inspected. "
             "Passing this bounded DSL benchmark is not evidence of open-world program synthesis."
         ),
@@ -199,9 +245,17 @@ if __name__ == "__main__":
     parser.add_argument("--train-examples", type=int, default=6)
     parser.add_argument("--heldout-examples", type=int, default=8)
     parser.add_argument("--bootstrap-replicates", type=int, default=10000)
+    parser.add_argument(
+        "--candidate-selector",
+        choices=("phrase_support", "global_compression_cost"),
+        default="phrase_support",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    result = run_many(args.seeds, args.train_examples, args.heldout_examples, args.bootstrap_replicates)
+    result = run_many(
+        args.seeds, args.train_examples, args.heldout_examples,
+        args.bootstrap_replicates, args.candidate_selector,
+    )
     rendered = json.dumps(result, indent=2, allow_nan=False)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
