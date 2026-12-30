@@ -28,3 +28,15 @@ def test_strict_holdout_has_no_syntactic_or_behavioral_motif_overlap():
 def test_strict_holdout_has_more_than_two_hundred_behaviorally_unseen_compositions():
     assert len(HELDOUT_PROGRAMS) == 234
     assert len(set(HELDOUT_PROGRAMS)) == 234
+
+
+def test_structural_coverage_diagnostic_separates_vocabulary_from_fit():
+    from research.nra_event.benchmark_g2_unseen_motif_families import (
+        _structurally_representable,
+    )
+
+    target = ("reverse", "sort", "deduplicate")
+    assert _structurally_representable(
+        target, {"learned_pair": ("reverse", "sort")}, max_depth=2
+    )
+    assert not _structurally_representable(target, {}, max_depth=2)
