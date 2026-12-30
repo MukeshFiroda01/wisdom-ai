@@ -53,11 +53,17 @@ jobs:
           python -m research.nra_event.benchmark_g2_unseen_compositions \
             --seeds 20270101 20270102 20270103 20270104 20270105 \
             --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
-            --output artifacts/g2-432-composition-coverage-pilot.json
+            --candidate-selector phrase_support \
+            --output artifacts/g2-432-composition-phrase-support.json
+          python -m research.nra_event.benchmark_g2_unseen_compositions \
+            --seeds 20270101 20270102 20270103 20270104 20270105 \
+            --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
+            --candidate-selector global_compression_cost \
+            --output artifacts/g2-432-composition-global-compression.json
       - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nra-g2-432-composition-coverage-pilot
-          path: artifacts/g2-432-composition-coverage-pilot.json
+          path: artifacts/g2-432-composition-*.json
           if-no-files-found: warn
