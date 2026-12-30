@@ -1,5 +1,8 @@
 # G7 external reproduction handoff
 
+**Start here:** [G7 reproducer quickstart](G7_REPRODUCER_QUICKSTART.md). It defines a low-friction, pinned clean-clone task using the finite-domain semantic-alias audit in PR #93. This is a benchmark-level reproduction task, not a claim that all NRA gates have been independently reproduced.
+
+
 ## Purpose
 
 This is an execution checklist for an independent research group. It is not evidence that reproduction has occurred. The original authors must not count their own clean rerun, a second GitHub Actions job, or a second machine under the same project account as an independent group.
