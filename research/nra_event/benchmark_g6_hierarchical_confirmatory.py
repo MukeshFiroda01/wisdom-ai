@@ -21,6 +21,15 @@ def select_configuration(tuning: dict) -> tuple[dict, float]:
         config = row.get("configuration")
         if config not in CONFIGURATIONS:
             raise ValueError("tuning artifact contains an unregistered configuration")
+        clean = row.get("clean_advantage")
+        clean_mean = clean.get("mean") if isinstance(clean, dict) else None
+        if (
+            isinstance(clean_mean, bool)
+            or not isinstance(clean_mean, (int, float))
+            or not math.isfinite(clean_mean)
+            or clean_mean <= 0
+        ):
+            continue
         summaries = (
             row.get("matched_budget"),
             row.get("unmatched_budget"),
