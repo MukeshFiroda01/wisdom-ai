@@ -30,6 +30,7 @@ def test_g2_has_432_unique_heldout_compositions_disjoint_from_training():
 def test_g2_one_seed_reports_baseline_and_library_against_same_heldout_programs():
     result = run_seed(20261217, train_examples=6, heldout_examples=4)
     assert result["heldout_unique_programs"] == 432
+    assert result["candidate_selector"] == "phrase_support"
     assert result["baseline"]["exact_heldout"] <= 432
     assert result["shared_library"]["exact_heldout"] <= 432
     assert len(result["baseline"]["per_task_exact"]) == 432
