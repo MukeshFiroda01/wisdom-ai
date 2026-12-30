@@ -136,3 +136,43 @@ def test_hierarchical_leave_one_out_singleton_falls_back_to_parent():
     )
     # The sole long-context label is excluded; the shorter suffix supplies 1.
     assert cleaned[0][1][1] == 1
+
+
+def test_g6_confirmatory_selection_uses_all_six_retention_lower_bounds():
+    from research.nra_event.benchmark_g6_hierarchical_confirmatory import select_configuration
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import CONFIGURATIONS
+
+    def row(config, bounds):
+        summary = {
+            rate: {"retention_95_ci": [bounds[index], bounds[index] + 0.1]}
+            for index, rate in enumerate(("0.01", "0.05", "0.1"))
+        }
+        return {
+            "configuration": config,
+            "matched_budget": summary,
+            "unmatched_budget": summary,
+        }
+
+    tuning = {
+        "results": [
+            row(CONFIGURATIONS[0], [0.40, 0.60, 0.50]),
+            row(CONFIGURATIONS[1], [0.45, 0.45, 0.45]),
+        ]
+    }
+    selected, score = select_configuration(tuning)
+    assert selected == CONFIGURATIONS[1]
+    assert score == pytest.approx(0.45)
+
+
+def test_g6_confirmatory_selection_rejects_missing_or_incomplete_intervals():
+    from research.nra_event.benchmark_g6_hierarchical_confirmatory import select_configuration
+    from research.nra_event.benchmark_g6_hierarchical_denoising_sweep import CONFIGURATIONS
+
+    with pytest.raises(ValueError, match="no configuration"):
+        select_configuration({
+            "results": [{
+                "configuration": CONFIGURATIONS[0],
+                "matched_budget": {},
+                "unmatched_budget": {},
+            }]
+        })
