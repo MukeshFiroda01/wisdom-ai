@@ -1,0 +1,74 @@
+"""Exploratory G6 grid for hierarchical suffix-denoising hyperparameters.
+
+The fixed tuning seeds are disjoint from the later confirmatory seed set.
+This sweep selects no gate pass; its output only nominates a configuration
+for a separate, predeclared confirmatory run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from research.nra_event.benchmark_g6_compositional_noise import run
+
+TUNING_SEEDS = tuple(range(20261231, 20261241))
+CONFIGURATIONS = (
+    {"context_length": 1, "prior_strength": 1.0},
+    {"context_length": 1, "prior_strength": 4.0},
+    {"context_length": 2, "prior_strength": 1.0},
+    {"context_length": 2, "prior_strength": 4.0},
+    {"context_length": 2, "prior_strength": 16.0},
+    {"context_length": 4, "prior_strength": 4.0},
+)
+
+
+def run_sweep(seeds=TUNING_SEEDS):
+    if len(seeds) < 10 or len(set(seeds)) != len(seeds):
+        raise ValueError("at least ten unique tuning seeds required")
+    rows = []
+    for config in CONFIGURATIONS:
+        result = run(
+            tuple(seeds),
+            suffix_context_length=config["context_length"],
+            denoiser="hierarchical",
+            prior_strength=config["prior_strength"],
+        )
+        rows.append({
+            "configuration": config,
+            "gate_acceptance": result["gate_acceptance"],
+            "clean_advantage": result["clean_advantage_seed_summary"],
+            "matched_budget": result["bit_budget_matched_direct_final_only_summaries"],
+            "unmatched_budget": result["summaries"],
+        })
+    return {
+        "protocol": {
+            "purpose": "hyperparameter tuning only; no G6 acceptance claim",
+            "seeds": list(seeds),
+            "configurations": list(CONFIGURATIONS),
+            "confirmatory_seeds_must_be_disjoint": True,
+            "selection_rule": "nominate the configuration with the highest minimum retention lower confidence bound across all stress levels and both direct comparators (bit-budget-matched and information-richer); ties resolved by lower prior strength then shorter context",
+            "gate_threshold_unchanged": 0.80,
+        },
+        "results": rows,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    payload = run_sweep()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps([
+        {
+            "configuration": row["configuration"],
+            "gate_acceptance": row["gate_acceptance"],
+            "matched_retention_lower_bounds": {
+                rate: summary["retention_95_ci"][0] if summary["retention_95_ci"] else None
+                for rate, summary in row["matched_budget"].items()
+            },
+        }
+        for row in payload["results"]
+    ], indent=2))

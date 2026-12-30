@@ -1,13 +1,17 @@
 name: NRA G6 compositional reuse noise robustness
 on:
   push:
-    branches: [research/nra-g6-compositional-noise-robustness-20261227]
+    branches: [research/nra-g6-compositional-noise-robustness-20261227, research/g6-hierarchical-suffix-denoising-20261229]
     paths:
       - "research/nra_event/benchmark_g6_compositional_noise.py"
       - "research/nra_event/benchmark_g4_equal_supervision_control.py"
       - "research/nra_event/stateful_primitives.py"
       - "research/nra_event/stateful_edsm.py"
+      - "research/nra_event/stateful_suffix_noise_tolerant.py"
+      - "research/nra_event/benchmark_g6_hierarchical_denoising_sweep.py"
+      - "research/nra_event/benchmark_g6_hierarchical_confirmatory.py"
       - "tests/research/test_nra_event_g6_compositional_noise.py"
+      - "tests/research/test_nra_event_g6_suffix_context_denoising.py"
       - ".github/workflows/nra-g6-compositional-noise.yml"
   pull_request:
     paths:
@@ -15,8 +19,15 @@ on:
       - "research/nra_event/benchmark_g4_equal_supervision_control.py"
       - "research/nra_event/stateful_primitives.py"
       - "research/nra_event/stateful_edsm.py"
+      - "research/nra_event/stateful_suffix_noise_tolerant.py"
+      - "research/nra_event/benchmark_g6_hierarchical_denoising_sweep.py"
+      - "research/nra_event/benchmark_g6_hierarchical_confirmatory.py"
       - "tests/research/test_nra_event_g6_compositional_noise.py"
+      - "tests/research/test_nra_event_g6_suffix_context_denoising.py"
       - ".github/workflows/nra-g6-compositional-noise.yml"
+concurrency:
+  group: g6-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -28,8 +39,60 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install numpy pytest
-      - run: python -m pytest -q tests/research/test_nra_event_g6_compositional_noise.py
+      - run: python -m pytest -q tests/research/test_nra_event_g6_compositional_noise.py tests/research/test_nra_event_g6_suffix_context_denoising.py
+
+  hierarchical-tuning:
+    if: github.event_name == 'push'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - name: Tune conflict-triggered hierarchical suffix denoising on disjoint seeds
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.benchmark_g6_hierarchical_denoising_sweep \
+            --output artifacts/g6-hierarchical-denoising-tuning.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g6-hierarchical-denoising-tuning
+          path: artifacts/g6-hierarchical-denoising-tuning.json
+          if-no-files-found: warn
+
+  hierarchical-confirmatory:
+    if: github.event_name == 'push'
+    needs: [regression, hierarchical-tuning]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          name: nra-g6-hierarchical-denoising-tuning
+          path: artifacts
+      - name: Select from tuning artifact and run 30-seed independent confirmation
+        run: |
+          python -m research.nra_event.benchmark_g6_hierarchical_confirmatory \
+            --tuning artifacts/g6-hierarchical-denoising-tuning.json \
+            --output artifacts/g6-hierarchical-denoising-confirmatory.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nra-g6-hierarchical-denoising-confirmatory
+          path: artifacts/g6-hierarchical-denoising-confirmatory.json
+          if-no-files-found: warn
+
   confirmatory:
+    if: github.event_name == 'push'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 120
