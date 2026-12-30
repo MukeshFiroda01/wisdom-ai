@@ -285,3 +285,115 @@ def discover_hierarchical_suffix_leave_one_out_edsm(
         examples, context_length=context_length, prior_strength=prior_strength
     )
     return discover_edsm_mealy(cleaned)
+
+
+def hierarchical_suffix_denoise_selective(
+    examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
+    min_alternative_support: int = 2, min_parent_confidence: float = 0.90,
+) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
+    """Selective suffix denoising: preserve ambiguous observations by abstaining.
+
+    An observation is changed only when (1) its full suffix context has
+    conflicting labels, (2) after leave-one-out the alternative has at least
+    min_alternative_support independent occurrences in that same context,
+    and (3) the shorter-context parent assigns that alternative at least
+    min_parent_confidence. Singleton contexts are never rewritten. This is a
+    conservative diagnostic, not a guarantee that rare exceptions are noise.
+    """
+    import math
+
+    if type(context_length) is not int or context_length < 0:
+        raise ValueError("context_length must be a non-negative integer")
+    if isinstance(prior_strength, bool) or not isinstance(prior_strength, (int, float)):
+        raise ValueError("prior_strength must be a finite positive number")
+    strength = float(prior_strength)
+    if not math.isfinite(strength) or strength <= 0:
+        raise ValueError("prior_strength must be a finite positive number")
+    if type(min_alternative_support) is not int or min_alternative_support < 1:
+        raise ValueError("min_alternative_support must be a positive integer")
+    if isinstance(min_parent_confidence, bool) or not isinstance(min_parent_confidence, (int, float)):
+        raise ValueError("min_parent_confidence must be in [0, 1]")
+    confidence = float(min_parent_confidence)
+    if not math.isfinite(confidence) or not 0.5 <= confidence <= 1.0:
+        raise ValueError("min_parent_confidence must be in [0.5, 1]")
+
+    normalized: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+    counts: dict[tuple[tuple[int, ...], int], Counter[int]] = {}
+    symbols: set[int] = set()
+    for raw_events, raw_outputs in examples:
+        event_values, output_values = tuple(raw_events), tuple(raw_outputs)
+        if any(isinstance(v, bool) or not isinstance(v, Integral)
+               for v in (*event_values, *output_values)):
+            raise ValueError("event and output symbols must be integers, not coerced values")
+        events, outputs = tuple(map(int, event_values)), tuple(map(int, output_values))
+        if len(events) != len(outputs):
+            raise ValueError("each event trace must have one output per event")
+        normalized.append((events, outputs))
+        symbols.update(outputs)
+        for index, output in enumerate(outputs):
+            event = events[index]
+            for length in range(min(context_length, index) + 1):
+                suffix = events[index-length:index]
+                counts.setdefault((suffix, event), Counter())[output] += 1
+
+    if not normalized or not symbols:
+        return tuple((events, outputs) for events, outputs in normalized)
+    alphabet = tuple(sorted(symbols))
+
+    def parent_distribution(suffix: tuple[int, ...], event: int) -> dict[int, float]:
+        key = (suffix, event)
+        observed = counts.get(key, Counter())
+        if suffix and sum(observed.values()) < min_alternative_support:
+            return parent_distribution(suffix[1:], event)
+        if not suffix:
+            total = sum(observed.values()) + strength * len(alphabet)
+            return {s: (observed.get(s, 0) + strength) / total for s in alphabet}
+        parent = parent_distribution(suffix[1:], event)
+        total = sum(observed.values()) + strength
+        return {s: (observed.get(s, 0) + strength * parent[s]) / total for s in alphabet}
+
+    denoised = []
+    for events, outputs in normalized:
+        corrected = []
+        for index, target in enumerate(outputs):
+            suffix = events[max(0, index-context_length):index]
+            local = counts.get((suffix, events[index]), Counter()).copy()
+            # A singleton context is observationally ambiguous: preserve it.
+            if len(local) <= 1:
+                corrected.append(target)
+                continue
+            local[target] -= 1
+            if local[target] <= 0:
+                del local[target]
+            if not local:
+                corrected.append(target)
+                continue
+            alternative, support = min(
+                ((symbol, count) for symbol, count in local.items()),
+                key=lambda item: (-item[1], item[0]),
+            )
+            if alternative == target or support < min_alternative_support:
+                corrected.append(target)
+                continue
+            parent_suffix = suffix[1:] if suffix else ()
+            parent = parent_distribution(parent_suffix, events[index])
+            if parent.get(alternative, 0.0) >= confidence:
+                corrected.append(alternative)
+            else:
+                corrected.append(target)
+        denoised.append((events, tuple(corrected)))
+    return tuple(denoised)
+
+
+def discover_hierarchical_suffix_selective_edsm(
+    examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
+    min_alternative_support: int = 2, min_parent_confidence: float = 0.90,
+) -> EDSMMealy | None:
+    if not examples:
+        return None
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=context_length, prior_strength=prior_strength,
+        min_alternative_support=min_alternative_support,
+        min_parent_confidence=min_parent_confidence,
+    )
+    return discover_edsm_mealy(cleaned)
