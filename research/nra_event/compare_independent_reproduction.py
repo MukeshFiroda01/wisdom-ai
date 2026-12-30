@@ -81,7 +81,7 @@ def compare_reports(report: dict[str, Any]) -> dict[str, Any]:
         "relative_tolerance": tolerance,
         "numerical_pass": bool(not errors and numerical_pass),
         "independence_status": "declared_not_authenticated",
-        "g7_pass": bool(not errors and numerical_pass and group),
+        "g7_pass": False,  # External independence requires human authentication; this tool cannot certify it.
         "warning": (
             "A numerical match is not G7 proof until a reviewer verifies the external group's "
             "independence, clean-clone execution, frozen protocol, and raw artifact provenance."
