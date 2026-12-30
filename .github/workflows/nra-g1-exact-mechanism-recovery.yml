@@ -48,6 +48,7 @@ jobs:
       - run: python -m pytest -q tests/research/test_nra_event_contextual_mechanism_recovery.py tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py tests/research/test_nra_event_global_baseline_sensitivity.py
   mechanism-recovery-shards:
     needs: regression-tests
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -74,6 +75,7 @@ jobs:
 
   global-baseline-sensitivity-shards:
     needs: regression-tests
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -101,6 +103,7 @@ jobs:
 
   global-baseline-null-sensitivity-shards:
     needs: regression-tests
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -127,6 +130,7 @@ jobs:
 
   aggregate-global-baseline-null-sensitivity:
     needs: global-baseline-null-sensitivity-shards
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -151,6 +155,7 @@ jobs:
 
   aggregate-global-baseline-sensitivity:
     needs: global-baseline-sensitivity-shards
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -178,6 +183,7 @@ jobs:
 
   aggregate-mechanism-recovery:
     needs: mechanism-recovery-shards
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
