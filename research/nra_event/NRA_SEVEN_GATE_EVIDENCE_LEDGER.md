@@ -1771,3 +1771,40 @@ Interpretation:
 - Added a regression test for inconsistent verifier denominators and corrected a stale test name that said 210 shards while asserting the required 240.
 - Latest G1 commits: aggregator 4669010cb4d3fed0cfb576a3c5cdb149b39a40f3; tests f20316028a02f5bec8a3b3e0cbb91be160e54ae4.
 - These are validation/reporting improvements only. No benchmark execution or gate result is inferred from code changes.
+
+
+### 2026-12-31 live artifact audit — G2, G5, G6, G7
+
+#### G2: corrected unseen-motif-family pilot (PR #90)
+- Latest inspected PR head: `2a957802f13e0ccfacf72b9f6edb9cdda9673047`; pull-request workflows 52591171099 (primitive tests), 52591171072 (pytest), and 52591171137 (unseen-composition audit) completed successfully.
+- Artifact: `nra-g2-432-composition-coverage-pilot` and `g2-unseen-motif-families.json`; artifact SHA-256 `09cdfd863bc65ca1306647249ac445076434320001d0cc7cffb1452a835899b9`.
+- The stricter unseen-motif-family result reports baseline exact rate 96.581% (seed-cluster 95% CI 96.068–97.265%), shared-library 94.786% (94.017–95.556%), and hybrid fallback 95.726% (94.957–96.496%).
+- Shared-library minus baseline is −1.795 percentage points (paired seed-cluster 95% CI −2.222 to −1.453 pp). Hybrid fallback minus baseline is −0.855 pp (paired 95% CI −1.282 to −0.513 pp); only 4/10 seeds reached 95% for hybrid and 2/10 for shared-library.
+- This is negative pilot evidence: the learned-library approaches do not outperform conventional BFS on this corrected split. G2 remains failed; no threshold changed.
+- A separate 432-composition coverage pilot reports baseline 96.435% (95% CI 95.509–97.176%) vs shared library 93.009% (92.083–93.796%), paired delta −3.426 pp (−4.167 to −2.870 pp). Keep it distinct from the stricter motif-family audit.
+
+#### G5: lifecycle break-even audit (PR #94)
+- Artifact `g5-selector-lifecycle-break-even.json`, from workflow run 52586628152; artifact SHA-256 `bd78fba60a8f999d2277d83cc544ae89add935f4a05fb3a8c31d42efc2d98e77`.
+- Ten independent seeds, 12 training tasks/seed, six held-out compositions/seed; selector/discovery plus held-out synthesis and verification timed externally. Task/demo generation, process startup, environment setup, oracle/network, serialization and maintenance remain excluded.
+- Direct depth-3 baseline: 90.0% exact (seed-cluster 95% CI 83.33–96.67%); 0.319 ms mean wall time per held-out task.
+- Greedy utility: 91.67% exact (85.00–98.33%) but 9.601 ms/task; wall-cost saving vs direct is −3,239.18% (95% CI −4,039.28 to −2,573.19%), with median break-even 418.5 reuse tasks.
+- Pair-lookahead: 75.0% exact (68.33–81.67%), 12.661 ms/task; wall-cost saving −4,249.71% (95% CI −5,249.19 to −3,405.45%), median break-even 566 reuse tasks.
+- This confirms substantial discovery/selection overhead in this bounded DSL. It is not a full lifecycle accounting of all excluded costs and does not meet the frozen G5 ≥10% end-to-end cost reduction requirement. G5 remains failed for this track; retain the existing bounded G5 pass only in its separately specified prefix-cache workload.
+
+#### G6: leave-one-out hierarchical denoiser tuning (PR #89)
+- Workflow run 52583265141 completed: regression and tuning jobs succeeded; confirmatory job was skipped.
+- Artifact `nra-g6-hierarchical-denoising-tuning`; SHA-256 `ceebe60131f8cd12f0209ded74663f85cb64937b9a35c40d0a13173cc2d5bc29`.
+- Across all 12 tuning configurations, clean advantage was negative for every seed; for the inspected context-length-1 configuration, mean clean advantage was −0.55625 and 0/10 seeds had positive clean advantage.
+- All three noise levels (1%, 5%, 10%) had zero valid bootstrap retention draws and null retention intervals; no configuration was eligible for disjoint confirmation. Both unmatched and bit-budget-matched direct comparator checks failed.
+- This is a valid negative tuning outcome, not a robustness pass. G6 remains failed; do not dispatch confirmatory work with a candidate selected from this tuning result.
+
+#### G7: current-head manifest regression failure (PR #91)
+- Latest inspected head `0c468cd861b23ad348409de3d26b511f0d1c4788`; runs 52759854982 (pytest), 52759855008 (primitive tests), and 52759855043 (reproduction package validation) all failed.
+- Reproduction-package test failure: `validate_manifest` still indexes `dataset["generator_path"]` in the schema-v2 SHA-256 validation branch after already reporting that the key is missing, causing an uncaught `KeyError`. Exact regression test: `test_schema_v2_synthetic_manifest_reports_missing_generator_path_without_crashing`; 1 failed, 30 passed.
+- This is a concrete validator bug and explains the current G7 PR CI failure. It is an implementation defect, not evidence against independent reproducibility itself. Fix must guard missing generator_path before path resolution, add/retain regression coverage, then rerun all current-head workflows. G7 remains open because no external reproduction has occurred.
+
+#### G1 and G3 latest workflow state
+- PR #92 head `f20316028a02f5bec8a3b3e0cbb91be160e54ae4`: exact-mechanism recovery run 52590031842 failed its regression tests due a strict float equality assertion (`0.05000000000000002 == 0.05`); all sharded calibration/aggregation jobs were skipped. The other PR workflows were cancelled. This is a test assertion defect to fix with tolerance-based comparison, not a calibration result.
+- PR #93 head `c46c034d48e1de23024a8472c8964c7376ed989e`: primitive tests and pytest succeeded; exhaustive finite-domain alias audit run 52759668604 remained queued at inspection. No artifact or new semantic conclusion is claimed.
+
+All findings above are artifact/CI inspection only. No PR was merged, no threshold changed, and no gate status was upgraded. Official overall status remains 3/7 bounded passes (G3, G4, G5); G1/G2/G6 failed and G7 open.
