@@ -1808,3 +1808,9 @@ Interpretation:
 - PR #93 head `c46c034d48e1de23024a8472c8964c7376ed989e`: primitive tests and pytest succeeded; exhaustive finite-domain alias audit run 52759668604 remained queued at inspection. No artifact or new semantic conclusion is claimed.
 
 All findings above are artifact/CI inspection only. No PR was merged, no threshold changed, and no gate status was upgraded. Official overall status remains 3/7 bounded passes (G3, G4, G5); G1/G2/G6 failed and G7 open.
+
+
+### 2026-12-31 audit correction
+- The PR #90 `g2-unseen-motif-families.json` protocol specifies **five** independent seeds (20270111–20270115), 234 held-out programs per seed, and 1,170 held-out task-seed units. Therefore the counts are 2/5 seeds at or above 95% for shared-library and 4/5 for hybrid fallback, not 2/10 and 4/10 as stated in the preceding addendum. The exact-rate estimates and paired intervals are unchanged.
+- PR #94's `mean_end_to_end_wall_saving_vs_direct` is a dimensionless per-seed fractional saving, not a percentage-formatted field. The reported values −32.3918 (greedy) and −42.4971 (pair-lookahead) correspond to mean per-seed wall-cost changes of approximately −3,239.18% and −4,249.71%, respectively. Per-held-out-task mean wall costs remain 9.601 ms and 12.661 ms versus 0.319 ms direct. This is a diagnostic result with the protocol's excluded costs unchanged.
+- PR #89 tuning artifact contains 12 configurations (six hierarchical and six leave-one-out hierarchical). Every configuration has zero positive-clean-advantage seeds; clean-advantage means range from −0.55 to −0.59375. All matched/unmatched noise-level retention intervals are undefined (zero valid bootstrap fraction), so no candidate was eligible for confirmation.
