@@ -10,6 +10,8 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
+
 from research.nra_event.benchmark_g6_compositional_noise import run
 
 TUNING_SEEDS = tuple(range(20261231, 20261241))
@@ -35,9 +37,18 @@ def _select_configuration(rows):
         ]
         if len(lower) != len(row["matched_budget"]):
             continue
+        clean = np.asarray(row["clean_advantage"]["seed_values"], dtype=np.float64)
+        if clean.size < 10 or not np.isfinite(clean).all():
+            continue
+        rng = np.random.default_rng(20261231)
+        indices = rng.integers(0, clean.size, size=(10000, clean.size))
+        clean_lower = float(np.quantile(clean[indices].mean(axis=1), 0.025))
+        # No positive clean-condition advantage means no confirmatory candidate.
+        if float(clean.mean()) <= 0.0 or clean_lower <= 0.0:
+            continue
         score = min(lower)
         config = row["configuration"]
-        denoiser_order = 0 if row["denoiser"] == "hierarchical" else 1
+        denoiser_order = 0 if row["denoiser"] == "hierarchical" else (1 if row["denoiser"] == "hierarchical_leave_one_out" else 2)
         ranked.append((
             -score,
             config["prior_strength"],
@@ -55,7 +66,7 @@ def run_sweep(seeds=TUNING_SEEDS):
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique tuning seeds required")
     rows = []
-    for denoiser in ("hierarchical", "hierarchical_leave_one_out"):
+    for denoiser in ("hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"):
         for config in CONFIGURATIONS:
             result = run(
                 tuple(seeds),
@@ -86,10 +97,10 @@ def run_sweep(seeds=TUNING_SEEDS):
         "protocol": {
             "purpose": "hyperparameter tuning only; no G6 acceptance claim",
             "seeds": list(seeds),
-            "denoisers": ["hierarchical", "hierarchical_leave_one_out"],
+            "denoisers": ["hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"],
             "configurations": list(CONFIGURATIONS),
             "confirmatory_seeds_must_be_disjoint": True,
-            "selection_rule": "nominate the configuration with the highest minimum bit-budget-matched retention lower confidence bound across all stress levels; ties resolved by lower prior strength, shorter context, then conservative denoiser",
+            "selection_rule": "require positive mean clean advantage and positive seed-cluster bootstrap 95% lower bound; require complete bit-budget-matched retention intervals at every stress level; then maximize the minimum retention lower bound. Ineligible rows are never sent to confirmation.",
             "gate_threshold_unchanged": 0.80,
         },
         "selected_configuration_for_disjoint_confirmation": selected_summary,
