@@ -34,7 +34,8 @@ jobs:
             tests/research/test_nra_event_joint_program_library.py \
             tests/research/test_nra_event_program_induction.py \
             tests/research/test_nra_event_program_library.py \
-            tests/research/test_nra_event_program_library_synthesis.py
+            tests/research/test_nra_event_program_library_synthesis.py \
+            tests/research/test_program_candidate_selector_ablation.py
 
   unseen-composition-audit:
     if: github.event_name == 'pull_request'
