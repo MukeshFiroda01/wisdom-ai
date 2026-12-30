@@ -6,6 +6,7 @@ on:
       - "research/nra_event/compare_independent_reproduction.py"
       - "research/nra_event/validate_reproduction_manifest.py"
       - "research/nra_event/G7_EXTERNAL_REPRODUCTION_HANDOFF.md"
+      - "research/nra_event/G7_REPRODUCER_QUICKSTART.md"
       - "tests/research/test_compare_independent_reproduction.py"
       - "tests/research/test_nra_event_reproduction_manifest.py"
       - ".github/workflows/nra-g7-reproduction.yml"
