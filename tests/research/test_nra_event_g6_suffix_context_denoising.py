@@ -94,8 +94,12 @@ def test_hierarchical_suffix_backoff_validates_prior_and_symbols():
 def test_hierarchical_backoff_leaves_unambiguous_clean_contexts_unchanged():
     from research.nra_event.stateful_suffix_noise_tolerant import hierarchical_suffix_denoise
 
+    # Replicate each deterministic context so leave-one-out still has
+    # independent local evidence after excluding the target observation.
     clean = [
         ((0, 1, 0), (0, 1, 0)),
+        ((0, 1, 0), (0, 1, 0)),
+        ((1, 1, 0), (1, 1, 1)),
         ((1, 1, 0), (1, 1, 1)),
     ]
     assert hierarchical_suffix_denoise(
