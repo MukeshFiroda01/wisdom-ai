@@ -82,6 +82,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
     baseline_exact = library_exact = baseline_solved = library_solved = 0
     hybrid_exact = hybrid_solved = hybrid_fallbacks = 0
     baseline_details, library_details, hybrid_details = [], [], []
+    library_solved_details = []
     structurally_representable = []
     baseline_nodes, library_nodes, hybrid_nodes = [], [], []
 
@@ -103,6 +104,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
         lib_exact = lib_solved and all(candidate.apply(x, library) == y for x, y in heldout)
         library_nodes.append(candidate.programs_examined)
         library_solved += int(lib_solved)
+        library_solved_details.append(bool(lib_solved))
         library_exact += int(lib_exact)
         library_details.append(bool(lib_exact))
 
@@ -150,6 +152,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
             "exact_rate": library_exact / len(HELDOUT_PROGRAMS),
             "mean_search_nodes": mean(library_nodes),
             "per_task_exact": library_details,
+            "per_task_solved": library_solved_details,
         },
         "hybrid_macro_then_bfs_fallback": {
             "solved": hybrid_solved,
@@ -219,7 +222,7 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "mean_library_structural_coverage_rate": float(np.mean([row["library_structural_coverage_rate"] for row in rows])),
             "mean_macro_solved_but_structurally_unrepresentable": float(np.mean([
                 sum(solved and not representable for solved, representable in zip(
-                    row["shared_library_macro_only"]["per_task_exact"],
+                    row["shared_library_macro_only"]["per_task_solved"],
                     row["library_structural_coverage_per_task"],
                 )) / len(HELDOUT_PROGRAMS) for row in rows
             ])),
