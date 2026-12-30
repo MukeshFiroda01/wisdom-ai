@@ -1839,3 +1839,10 @@ All findings above are artifact/CI inspection only. No PR was merged, no thresho
 - Workflow runs 52826556394 and 52826556389 were queued at inspection. The fix is committed but not yet CI-verified. G7 remains open absent external clean-clone reproduction.
 
 No gate status changed. No PR merged and no threshold modified.
+
+
+### Follow-up implementation commits — 2026-12-31
+- G2 PR #90: commits `ba025b5243c41897f4962f14cb6fbcad3e12e511`, `8c9079cbd479433bb14dc746c85274cd47eea45e`, `942407007e217206375806f17bcf1438a088fd8e`, and `8c170ba723691fd8959c82e58c64bced2e197e1f` add a diagnostic that checks whether each held-out target is structurally expressible by the learned macro vocabulary at search depth ≤2. It reports vocabulary coverage separately from training-fit and held-out exactness, so future results can distinguish missing macro coverage from poor candidate selection. A regression test checks both positive and negative expressibility cases. This diagnostic uses target program identity only for offline evaluation; it is not used by the synthesis policy. New push pytest run 52827461504 was queued at inspection. Existing benchmark results remain unchanged until a new artifact completes.
+- G1 PR #92: float comparison correction commit `9b07280e9e7552d91baac8fed39fc0bd3d373343`; push pytest run 52827000682 queued.
+- G7 PR #91: missing generator-path guard commit `e7dec1f8e6427cef38e27a7f765dd988b77b92e8`; push pytest and reproduction-package runs 52826556394 and 52826556389 queued.
+- PR #90 and PR #92 reported `mergeable=false` at inspection; do not merge. Resolve their base-branch conflicts only after preserving the exact experiment protocol and rerunning CI.
