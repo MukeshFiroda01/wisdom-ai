@@ -182,6 +182,7 @@ def discover_joint_library(
     max_phrase_length: int = 3,
     max_shared_phrases: int = 8,
     min_task_support: int = 3,
+    allow_nested_primitives: bool = True,
 ) -> dict:
     """Enumerate per-task exact-fit candidates and learn a shared library."""
     candidate_sets = []
@@ -208,6 +209,7 @@ def discover_joint_library(
         min_frequency=min_task_support,
         max_primitive_length=max_phrase_length,
         max_primitives=max_shared_phrases,
+        allow_nested_primitives=allow_nested_primitives,
     )
     return {
         "chosen_programs": chosen,
