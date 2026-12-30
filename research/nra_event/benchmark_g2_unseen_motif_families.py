@@ -17,6 +17,7 @@ import numpy as np
 from research.nra_event.program_candidate_induction import discover_joint_library
 from research.nra_event.program_induction import OPERATORS, execute, synthesize
 from research.nra_event.program_library_synthesis import synthesize_with_library
+from research.nra_event.program_library import expand_program
 from research.nra_event.benchmark_g2_unseen_compositions import _examples
 
 OP_NAMES = tuple(OPERATORS)
@@ -50,6 +51,20 @@ TRAIN_PROGRAMS = tuple(motif + (tail,) for motif in TRAIN_MOTIFS for tail in OP_
 HELDOUT_PROGRAMS = tuple(motif + (tail,) for motif in HELDOUT_MOTIFS for tail in OP_NAMES)
 
 
+def _structurally_representable(program: tuple[str, ...], library: dict, max_depth: int = 2) -> bool:
+    """Whether the learned vocabulary can express the exact target token sequence.
+
+    This is a diagnostic against the known synthetic target, not a learner
+    decision: it measures vocabulary coverage separately from fitting/ranking.
+    """
+    names = tuple(OPERATORS) + tuple(sorted(library))
+    for depth in range(max_depth + 1):
+        for candidate in product(names, repeat=depth):
+            if expand_program(candidate, library) == program:
+                return True
+    return False
+
+
 def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> dict:
     training_sets = []
     for index, program in enumerate(TRAIN_PROGRAMS):
@@ -67,9 +82,11 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
     baseline_exact = library_exact = baseline_solved = library_solved = 0
     hybrid_exact = hybrid_solved = hybrid_fallbacks = 0
     baseline_details, library_details, hybrid_details = [], [], []
+    structurally_representable = []
     baseline_nodes, library_nodes, hybrid_nodes = [], [], []
 
     for index, program in enumerate(HELDOUT_PROGRAMS):
+        structurally_representable.append(_structurally_representable(program, library, max_depth=2))
         examples, heldout = _examples(
             program, seed * 1000003 + 70000 + index, train_examples, heldout_examples
         )
@@ -115,6 +132,9 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
         "heldout_program_count": len(HELDOUT_PROGRAMS),
         "learned_library": {name: list(body) for name, body in library.items()},
         "learned_macro_count": len(library),
+        "library_structural_coverage_count": sum(structurally_representable),
+        "library_structural_coverage_rate": mean(structurally_representable),
+        "library_structural_coverage_per_task": structurally_representable,
         "candidate_sets_examined": discovery["candidates_examined_total"],
         "library_discovery_elapsed_ms": discovery["enumeration_elapsed_ms"],
         "baseline": {
@@ -196,6 +216,13 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "hybrid_fallback_minus_baseline": float((hybrid-baseline).mean()),
             "hybrid_fallback_paired_delta_seed_cluster_95_ci": ci((hybrid-baseline)[idx].mean(axis=1)),
             "hybrid_fallback_seeds_at_or_above_95_percent": int(np.sum(hybrid >= 0.95)),
+            "mean_library_structural_coverage_rate": float(np.mean([row["library_structural_coverage_rate"] for row in rows])),
+            "mean_macro_solved_but_structurally_unrepresentable": float(np.mean([
+                sum(solved and not representable for solved, representable in zip(
+                    row["shared_library_macro_only"]["per_task_exact"],
+                    row["library_structural_coverage_per_task"],
+                )) / len(HELDOUT_PROGRAMS) for row in rows
+            ])),
             "paired_delta_seed_cluster_95_ci": ci((library-baseline)[idx].mean(axis=1)),
             "seeds_at_or_above_95_percent": int(np.sum(library >= 0.95)),
         },
