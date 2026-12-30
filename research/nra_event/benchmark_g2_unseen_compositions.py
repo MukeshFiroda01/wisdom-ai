@@ -94,6 +94,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         max_phrase_length=2,
         max_shared_phrases=len(MOTIFS),
         min_task_support=3,
+        allow_nested_primitives=False,
     )
     library = discovery["library"]
     # Generator labels are used only after discovery for diagnostics.
