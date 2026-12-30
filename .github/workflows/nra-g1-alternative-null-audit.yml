@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/nra-g1-sharded-audits
+      - research/g1-dimension-common-random-numbers-20261228
     paths:
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
       - "research/nra_event/benchmark_contextual_g1_workload.py"
@@ -46,6 +47,7 @@ jobs:
         run: python -m pytest -q tests/research/test_nra_event_contextual_alternative_nulls.py tests/research/test_nra_event_contextual_g1_workload.py tests/research/test_nra_event_aggregate_contextual_alternative_null_shards.py
 
   workload-profile:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -68,6 +70,7 @@ jobs:
           if-no-files-found: warn
 
   alternative-null-shards:
+    if: github.event_name == 'push'
     needs: regression-tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -97,6 +100,7 @@ jobs:
           if-no-files-found: warn
 
   aggregate-alternative-null-results:
+    if: github.event_name == 'push'
     needs: alternative-null-shards
     runs-on: ubuntu-latest
     timeout-minutes: 10
