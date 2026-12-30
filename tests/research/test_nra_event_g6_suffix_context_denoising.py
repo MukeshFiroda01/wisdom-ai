@@ -149,6 +149,7 @@ def test_g6_confirmatory_selection_uses_all_six_retention_lower_bounds():
         }
         return {
             "configuration": config,
+            "clean_advantage": {"mean": 0.25},
             "matched_budget": summary,
             "unmatched_budget": summary,
         }
