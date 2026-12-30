@@ -93,32 +93,34 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 if not isinstance(generator_sha, str) or not _SHA256.fullmatch(generator_sha):
                     errors.append("schema_version 2 synthetic dataset requires a 64-character generator_sha256")
                 else:
-                    generator_target = None
-                    try:
-                        generator_target = (root / dataset["generator_path"]).resolve()
-                    except (OSError, RuntimeError, TypeError, ValueError):
-                        errors.append("dataset.generator_path could not be resolved")
-                    if generator_target is not None:
-                        if generator_target != root and root not in generator_target.parents:
-                            errors.append("dataset.generator_path escapes the manifest directory")
-                        elif not generator_target.is_file():
-                            errors.append("dataset.generator_path does not exist")
-                        else:
-                            try:
-                                actual_generator_sha = _sha256(generator_target)
-                            except OSError:
-                                errors.append("dataset.generator_path could not be read")
+                    generator_path = dataset.get("generator_path")
+                    if _is_nonempty_string(generator_path):
+                        generator_target = None
+                        try:
+                            generator_target = (root / generator_path).resolve()
+                        except (OSError, RuntimeError, TypeError, ValueError):
+                            errors.append("dataset.generator_path could not be resolved")
+                        if generator_target is not None:
+                            if generator_target != root and root not in generator_target.parents:
+                                errors.append("dataset.generator_path escapes the manifest directory")
+                            elif not generator_target.is_file():
+                                errors.append("dataset.generator_path does not exist")
                             else:
-                                if actual_generator_sha != generator_sha:
-                                    errors.append("dataset.generator_sha256 mismatch")
-                    listed = any(
-                        isinstance(item, dict)
-                        and item.get("path") == dataset.get("generator_path")
-                        and item.get("sha256") == generator_sha
-                        for item in (manifest.get("artifacts") if isinstance(manifest.get("artifacts"), list) else [])
-                    )
-                    if not listed:
-                        errors.append("synthetic generator source must be listed in artifacts with the same checksum")
+                                try:
+                                    actual_generator_sha = _sha256(generator_target)
+                                except OSError:
+                                    errors.append("dataset.generator_path could not be read")
+                                else:
+                                    if actual_generator_sha != generator_sha:
+                                        errors.append("dataset.generator_sha256 mismatch")
+                        listed = any(
+                            isinstance(item, dict)
+                            and item.get("path") == generator_path
+                            and item.get("sha256") == generator_sha
+                            for item in (manifest.get("artifacts") if isinstance(manifest.get("artifacts"), list) else [])
+                        )
+                        if not listed:
+                            errors.append("synthetic generator source must be listed in artifacts with the same checksum")
         elif kind == "external":
             for key in ("source_url", "version", "license"):
                 if not _is_nonempty_string(dataset.get(key)):
