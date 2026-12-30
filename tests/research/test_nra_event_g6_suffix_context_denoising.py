@@ -212,3 +212,48 @@ def test_g6_tuning_rejects_rows_with_missing_retention_interval():
         },
     }]
     assert _select_configuration(rows) is None
+
+
+def test_selective_denoiser_preserves_singleton_context_as_ambiguous():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=1, prior_strength=4.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+    # A singleton suffix has no evidence to distinguish a rare true exception
+    # from one corrupted label, so selective denoising must abstain.
+    assert cleaned[-1][1][1] == 1
+
+
+def test_selective_denoiser_corrects_only_repeated_context_conflict_with_parent_support():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    examples = [((1, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=1, prior_strength=1.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+    assert cleaned[-1][1][1] == 0
+
+
+def test_selective_denoiser_rejects_invalid_confidence_and_support():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    with pytest.raises(ValueError, match="min_alternative_support"):
+        hierarchical_suffix_denoise_selective(
+            [((0,), (0,))], context_length=0, min_alternative_support=0
+        )
+    with pytest.raises(ValueError, match="min_parent_confidence"):
+        hierarchical_suffix_denoise_selective(
+            [((0,), (0,))], context_length=0, min_parent_confidence=0.4
+        )
