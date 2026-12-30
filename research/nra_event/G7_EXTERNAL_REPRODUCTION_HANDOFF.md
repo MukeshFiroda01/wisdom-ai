@@ -52,3 +52,18 @@ For an external dataset, record its exact source URL, release/version, explicit 
 Schema-v2 execution metadata must include the exact argv command, working directory, immutable OCI image digest, Python implementation, dependency-lock path and SHA-256, BLAS thread environment, CPU model/count/architecture and kernel. The artifact inventory must include the raw outputs, dependency lock and all source/data files needed to reproduce the run.
 
 The validator only verifies the declared bundle's internal consistency. The independent group must still obtain and verify the frozen sources independently; a valid manifest is not proof that the external execution occurred.
+
+## Machine-readable comparison report
+
+After the external group completes, prepare a JSON report with the schema below and run:
+
+`python -m research.nra_event.compare_independent_reproduction external-report.json`
+
+Required fields:
+- `independent_group.organization`, `public_contact_or_domain`, and `independence_attestation`;
+- reference and reproduction commit IDs, raw artifact SHA-256 values, identical primary metric name, and numeric point estimate;
+- `relative_tolerance` no larger than 0.20.
+
+The comparator rejects metric-name mismatches, missing/invalid checksums, non-finite values, zero reference values, and any relative difference above the declared tolerance. It explicitly reports independence as `declared_not_authenticated`: a project reviewer must verify the group's affiliation and clean-clone execution evidence. Passing this numerical comparator alone never marks G7 passed.
+
+The comparator assumes a positive-scale ratio metric whose relative difference is meaningful. For metrics with a meaningful zero or signed scale, preregister an appropriate absolute/normalized tolerance before seeing the external result; do not force the ratio formula onto such metrics.
