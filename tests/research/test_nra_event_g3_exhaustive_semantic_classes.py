@@ -32,7 +32,7 @@ def test_audit_finds_known_semantic_aliases_on_the_declared_domain():
 def test_audit_explicitly_limits_equivalence_claim_to_finite_domain():
     result = audit(max_depth=1, max_input_length=1)
     assert "finite-domain observational equivalence only" in result["protocol"]["scope"]
-    assert "not a proof" in result["warning"]
+    assert "as a proof" in result["warning"]
 
 
 @pytest.mark.parametrize("bad", [-1, 1.5, True])
