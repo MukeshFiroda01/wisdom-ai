@@ -35,7 +35,7 @@ def test_structural_coverage_diagnostic_separates_vocabulary_from_fit():
         _structurally_representable,
     )
 
-    target = ("reverse", "sort", "deduplicate")
+    target = ("reverse", "sort", "unique")
     assert _structurally_representable(
         target, {"learned_pair": ("reverse", "sort")}, max_depth=2
     )
