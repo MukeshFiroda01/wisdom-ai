@@ -8,10 +8,12 @@ on:
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
       - "research/nra_event/benchmark_g2_unseen_motif_families.py"
       - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/program_library.py"
       - "research/nra_event/program_library_synthesis.py"
       - "research/nra_event/program_induction.py"
       - "tests/research/test_nra_event_g2_unseen_compositions.py"
       - "tests/research/test_nra_event_g2_unseen_motif_families.py"
+      - "tests/research/test_program_candidate_selector_ablation.py"
       - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
   pull_request:
     paths:
@@ -49,7 +51,8 @@ jobs:
             tests/research/test_nra_event_joint_program_library.py \
             tests/research/test_nra_event_program_induction.py \
             tests/research/test_nra_event_program_library.py \
-            tests/research/test_nra_event_program_library_synthesis.py
+            tests/research/test_nra_event_program_library_synthesis.py \
+            tests/research/test_program_candidate_selector_ablation.py
 
   unseen-composition-audit:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -62,13 +65,19 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install numpy
-      - name: Run 432 unique held-out compositions against conventional BFS baseline
+      - name: Run 432 held-out compositions with both predeclared candidate selectors
         run: |
           mkdir -p artifacts
           python -m research.nra_event.benchmark_g2_unseen_compositions \
             --seeds 20270101 20270102 20270103 20270104 20270105 \
             --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
-            --output artifacts/g2-432-composition-coverage-pilot.json
+            --candidate-selector phrase_support \
+            --output artifacts/g2-432-composition-phrase-support.json
+          python -m research.nra_event.benchmark_g2_unseen_compositions \
+            --seeds 20270101 20270102 20270103 20270104 20270105 \
+            --train-examples 6 --heldout-examples 8 --bootstrap-replicates 10000 \
+            --candidate-selector global_compression_cost \
+            --output artifacts/g2-432-composition-global-compression.json
       - name: Run 234-task unseen-motif-family audit across 30 independent seed clusters with equal-supervision validation diagnostic
         run: |
           python -m research.nra_event.benchmark_g2_unseen_motif_families \
@@ -81,6 +90,7 @@ jobs:
         with:
           name: nra-g2-432-composition-coverage-pilot
           path: |
-            artifacts/g2-432-composition-coverage-pilot.json
+            artifacts/g2-432-composition-phrase-support.json
+            artifacts/g2-432-composition-global-compression.json
             artifacts/g2-unseen-motif-families.json
           if-no-files-found: warn
