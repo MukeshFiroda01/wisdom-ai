@@ -179,6 +179,7 @@ def test_g6_tuning_selects_worst_case_lower_bound_not_best_single_noise_level():
         {
             "denoiser": "hierarchical",
             "configuration": {"context_length": 2, "prior_strength": 4.0},
+            "clean_advantage": {"seed_values": [0.10] * 10},
             "matched_budget": {
                 "0.01": {"retention_95_ci": [0.70, 0.80]},
                 "0.05": {"retention_95_ci": [0.10, 0.20]},
@@ -188,6 +189,7 @@ def test_g6_tuning_selects_worst_case_lower_bound_not_best_single_noise_level():
         {
             "denoiser": "hierarchical_leave_one_out",
             "configuration": {"context_length": 1, "prior_strength": 1.0},
+            "clean_advantage": {"seed_values": [0.20] * 10},
             "matched_budget": {
                 "0.01": {"retention_95_ci": [0.30, 0.50]},
                 "0.05": {"retention_95_ci": [0.40, 0.60]},
