@@ -20,10 +20,12 @@ on:
       - "research/nra_event/benchmark_g2_unseen_compositions.py"
       - "research/nra_event/benchmark_g2_unseen_motif_families.py"
       - "research/nra_event/program_candidate_induction.py"
+      - "research/nra_event/program_library.py"
       - "research/nra_event/program_library_synthesis.py"
       - "research/nra_event/program_induction.py"
       - "tests/research/test_nra_event_g2_unseen_compositions.py"
       - "tests/research/test_nra_event_g2_unseen_motif_families.py"
+      - "tests/research/test_program_candidate_selector_ablation.py"
       - ".github/workflows/nra-g2-200-unseen-task-audit.yml"
 
 permissions:
