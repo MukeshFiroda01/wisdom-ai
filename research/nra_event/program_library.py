@@ -59,6 +59,7 @@ def learn_library(
     min_frequency: int = 2,
     max_primitive_length: int = 4,
     max_primitives: int = 16,
+    allow_nested_primitives: bool = True,
 ) -> LibraryLearningResult:
     """Extract repeated contiguous subprograms with positive description savings.
 
@@ -88,6 +89,8 @@ def learn_library(
             for start in range(len(program)):
                 for size in range(2, min(max_primitive_length, len(program) - start) + 1):
                     phrase = program[start : start + size]
+                    if not allow_nested_primitives and any(token in library for token in phrase):
+                        continue
                     if phrase not in seen:
                         counts[phrase] += _occurrences(program, phrase)
                         seen.add(phrase)
