@@ -383,16 +383,18 @@ def hierarchical_suffix_denoise_selective(
         for index, target in enumerate(outputs):
             suffix = events[max(0, index-context_length):index]
             key = (suffix, events[index])
-            local = counts.get(key, Counter()).copy()
+            full_context = counts.get(key, Counter())
+            # Conflict is assessed before leave-one-trace-out. After exclusion,
+            # the remaining evidence is expected to favor one alternative.
+            if len(full_context) <= 1:
+                corrected.append(target)
+                continue
+            local = full_context.copy()
             excluded = trace_votes[trace_index].get(key)
             if excluded is not None:
                 local[excluded] -= 1
                 if local[excluded] <= 0:
                     del local[excluded]
-            # Do not infer a correction from a single-label context.
-            if len(local) <= 1:
-                corrected.append(target)
-                continue
             alternative, support = min(
                 local.items(), key=lambda item: (-item[1], item[0])
             )
