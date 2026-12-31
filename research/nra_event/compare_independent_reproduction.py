@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,24 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _json_pointer_value(document: Any, pointer: str) -> Any:
+    if not isinstance(pointer, str) or not pointer.startswith("/") or pointer == "/":
+        raise ValueError("metric_json_pointer must be a non-root JSON Pointer")
+    current = document
+    for raw_part in pointer[1:].split("/"):
+        part = raw_part.replace("~1", "/").replace("~0", "~")
+        if isinstance(current, dict) and part in current:
+            current = current[part]
+        elif isinstance(current, list) and part.isdigit():
+            index = int(part)
+            if index >= len(current):
+                raise ValueError("metric_json_pointer array index is out of range")
+            current = current[index]
+        else:
+            raise ValueError("metric_json_pointer does not resolve in the artifact JSON")
+    return current
 
 
 def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> dict[str, Any]:
@@ -39,10 +58,13 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
         return {"valid": False, "errors": errors + ["reference and reproduction must be objects"]}
 
     for label, record in (("reference", reference), ("reproduction", reproduction)):
-        for key in ("commit", "artifact_sha256", "primary_metric"):
+        for key in ("commit", "artifact_sha256", "primary_metric", "metric_json_pointer"):
             value = record.get(key)
             if not isinstance(value, str) or not value.strip():
                 errors.append(f"{label}.{key} must be non-empty")
+        commit = record.get("commit")
+        if isinstance(commit, str) and not re.fullmatch(r"[0-9a-f]{40}", commit):
+            errors.append(f"{label}.commit must be a 40-character lowercase git SHA")
         digest = record.get("artifact_sha256")
         if isinstance(digest, str) and (len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
             errors.append(f"{label}.artifact_sha256 must be lowercase SHA-256")
@@ -72,6 +94,24 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
                         else:
                             if actual_digest != digest:
                                 errors.append(f"{label}.artifact_sha256 does not match artifact bytes")
+                    pointer = record.get("metric_json_pointer")
+                    try:
+                        artifact_document = json.loads(target.read_text(encoding="utf-8"))
+                        artifact_metric = _json_pointer_value(artifact_document, pointer)
+                    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                        errors.append(f"{label}.metric_json_pointer could not be verified: {exc}")
+                    else:
+                        declared_metric = record.get("value")
+                        if (
+                            isinstance(artifact_metric, bool)
+                            or not isinstance(artifact_metric, (int, float))
+                            or not math.isfinite(artifact_metric)
+                            or isinstance(declared_metric, bool)
+                            or not isinstance(declared_metric, (int, float))
+                            or not math.isfinite(declared_metric)
+                            or not math.isclose(float(artifact_metric), float(declared_metric), rel_tol=1e-12, abs_tol=1e-12)
+                        ):
+                            errors.append(f"{label}.value does not match the metric selected from artifact JSON")
         metric = record.get("value")
         if isinstance(metric, bool) or not isinstance(metric, (int, float)) or not math.isfinite(metric):
             errors.append(f"{label}.value must be finite numeric")
