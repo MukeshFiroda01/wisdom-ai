@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/nra-g1-sharded-audits
+      - research/g1-wide-null-selection-20261229
     paths:
       - "research/nra_event/benchmark_contextual_alternative_nulls.py"
       - "research/nra_event/benchmark_contextual_g1_workload.py"
