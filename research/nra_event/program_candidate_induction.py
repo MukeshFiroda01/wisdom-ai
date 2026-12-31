@@ -118,6 +118,7 @@ def select_candidates_by_global_compression_cost(
     max_phrase_length: int = 3,
     min_task_support: int = 3,
     max_sweeps: int = 6,
+    allow_nested_primitives: bool = True,
 ) -> tuple[tuple[Program, ...], tuple[Program, ...], int]:
     """Coordinate-descent selection minimizing corpus description length.
 
@@ -144,6 +145,7 @@ def select_candidates_by_global_compression_cost(
             min_frequency=min_task_support,
             max_primitive_length=max_phrase_length,
             max_primitives=8,
+            allow_nested_primitives=allow_nested_primitives,
         )
         declaration_and_body_cost = sum(len(body) + 1 for body in learned.library.values())
         encoded_cost = sum(len(program) for program in learned.compressed_programs)
@@ -188,10 +190,10 @@ def discover_joint_library(
 ) -> dict:
     """Enumerate exact-fit candidates and learn a shared library.
 
-    phrase_support is the original selector. global_compression_cost
-    is a predeclared ablation that chooses candidates by coordinate descent on
-    the complete corpus description length. Both selectors see training
-    demonstrations only; the latter is diagnostic and is not presumed better.
+    phrase_support is the original selector. global_compression_cost is a
+    predeclared ablation that selects candidates by coordinate descent on the
+    complete corpus description length. Both selectors use training examples
+    only; the alternative is diagnostic, not presumed better.
     """
     candidate_sets = []
     examined_total = 0
@@ -221,12 +223,12 @@ def discover_joint_library(
                 max_phrase_length=max_phrase_length,
                 min_task_support=min_task_support,
                 max_sweeps=selector_max_sweeps,
+                allow_nested_primitives=allow_nested_primitives,
             )
         )
     else:
         raise ValueError(
-            "candidate_selector must be 'phrase_support' or "
-            "'global_compression_cost'"
+            "candidate_selector must be 'phrase_support' or 'global_compression_cost'"
         )
     learned = learn_library(
         chosen,
