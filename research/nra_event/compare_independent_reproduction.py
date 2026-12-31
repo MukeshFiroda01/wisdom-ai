@@ -22,7 +22,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def compare_reports(report: dict[str, Any]) -> dict[str, Any]:
+def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> dict[str, Any]:
     errors: list[str] = []
     group = report.get("independent_group")
     if not isinstance(group, dict):
@@ -45,6 +45,26 @@ def compare_reports(report: dict[str, Any]) -> dict[str, Any]:
         digest = record.get("artifact_sha256")
         if isinstance(digest, str) and (len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
             errors.append(f"{label}.artifact_sha256 must be lowercase SHA-256")
+        artifact_path = record.get("artifact_path")
+        if not isinstance(artifact_path, str) or not artifact_path.strip():
+            errors.append(f"{label}.artifact_path must be a non-empty relative path")
+        elif report_dir is None:
+            errors.append(f"{label}.artifact_path cannot be verified without a report directory")
+        else:
+            try:
+                root = report_dir.resolve()
+                target = (root / artifact_path).resolve()
+            except (OSError, RuntimeError, TypeError, ValueError):
+                errors.append(f"{label}.artifact_path could not be resolved")
+            else:
+                if Path(artifact_path).is_absolute() or (target != root and root not in target.parents):
+                    errors.append(f"{label}.artifact_path escapes the report directory")
+                elif not target.is_file():
+                    errors.append(f"{label}.artifact_path does not exist")
+                elif isinstance(digest, str) and len(digest) == 64:
+                    actual_digest = _sha256(target)
+                    if actual_digest != digest:
+                        errors.append(f"{label}.artifact_sha256 does not match artifact bytes")
         metric = record.get("value")
         if isinstance(metric, bool) or not isinstance(metric, (int, float)) or not math.isfinite(metric):
             errors.append(f"{label}.value must be finite numeric")
@@ -53,8 +73,12 @@ def compare_reports(report: dict[str, Any]) -> dict[str, Any]:
     if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not math.isfinite(tolerance) or not 0 < tolerance <= 0.20:
         errors.append("relative_tolerance must be in (0, 0.20]; the frozen maximum is 20%")
 
+    if reference.get("commit") != reproduction.get("commit"):
+        errors.append("reference and reproduction must use the same frozen source commit")
     if reference.get("primary_metric") != reproduction.get("primary_metric"):
         errors.append("reference and reproduction primary_metric must match")
+    if reference.get("artifact_path") == reproduction.get("artifact_path"):
+        errors.append("reference and reproduction must use distinct raw artifact files")
 
     reference_value = reference.get("value")
     reproduced_value = reproduction.get("value")
@@ -101,7 +125,7 @@ def main() -> int:
     if not isinstance(report, dict):
         print(json.dumps({"valid": False, "errors": ["report root must be an object"]}, indent=2))
         return 1
-    result = compare_reports(report)
+    result = compare_reports(report, args.report.resolve().parent)
     print(json.dumps(result, indent=2))
     return 0 if result["valid"] else 1
 
