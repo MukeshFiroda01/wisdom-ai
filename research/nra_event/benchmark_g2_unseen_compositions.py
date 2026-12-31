@@ -81,7 +81,12 @@ def _evaluate_candidate(result, library, heldout):
     return all(result.apply(x, library) == y for x, y in heldout)
 
 
-def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
+def run_seed(
+    seed: int,
+    train_examples: int = 6,
+    heldout_examples: int = 8,
+    candidate_selector: str = "phrase_support",
+):
     training_sets = []
     training_search_nodes = 0
     for index, program in enumerate(TRAIN_PROGRAMS):
@@ -94,6 +99,8 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
         max_phrase_length=2,
         max_shared_phrases=len(MOTIFS),
         min_task_support=3,
+        allow_nested_primitives=False,
+        candidate_selector=candidate_selector,
     )
     library = discovery["library"]
     # Generator labels are used only after discovery for diagnostics.
@@ -130,6 +137,7 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
 
     return {
         "seed": seed,
+        "candidate_selector": candidate_selector,
         "training_programs": len(TRAIN_PROGRAMS),
         "heldout_unique_programs": len(HELDOUT_PROGRAMS),
         "training_examples_per_program": train_examples,
@@ -163,12 +171,21 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8):
     }
 
 
-def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=10000):
+def run_many(
+    seeds,
+    train_examples=6,
+    heldout_examples=8,
+    bootstrap_replicates=10000,
+    candidate_selector="phrase_support",
+):
     if len(seeds) < 2 or len(set(seeds)) != len(seeds):
         raise ValueError("at least two unique seeds are required")
     if bootstrap_replicates < 1000:
         raise ValueError("at least 1000 bootstrap replicates are required")
-    rows = [run_seed(seed, train_examples, heldout_examples) for seed in seeds]
+    rows = [
+        run_seed(seed, train_examples, heldout_examples, candidate_selector)
+        for seed in seeds
+    ]
     baseline = np.asarray([row["baseline"]["exact_rate"] for row in rows], dtype=float)
     library = np.asarray([row["shared_library"]["exact_rate"] for row in rows], dtype=float)
     rng = np.random.default_rng(20261223)
@@ -182,6 +199,7 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
     return {
         "protocol": {
             "seeds": list(seeds),
+            "candidate_selector": candidate_selector,
             "independent_seed_count": len(seeds),
             "motif_pair_count": len(MOTIFS),
             "unique_heldout_programs_per_seed": len(HELDOUT_PROGRAMS),
@@ -227,9 +245,17 @@ if __name__ == "__main__":
     parser.add_argument("--train-examples", type=int, default=6)
     parser.add_argument("--heldout-examples", type=int, default=8)
     parser.add_argument("--bootstrap-replicates", type=int, default=10000)
+    parser.add_argument(
+        "--candidate-selector",
+        choices=("phrase_support", "global_compression_cost"),
+        default="phrase_support",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    result = run_many(args.seeds, args.train_examples, args.heldout_examples, args.bootstrap_replicates)
+    result = run_many(
+        args.seeds, args.train_examples, args.heldout_examples,
+        args.bootstrap_replicates, args.candidate_selector,
+    )
     rendered = json.dumps(result, indent=2, allow_nan=False)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
