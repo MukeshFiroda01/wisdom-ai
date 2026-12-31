@@ -1,3 +1,5 @@
+import pytest
+
 from research.nra_event import benchmark_contextual_global_baseline_sensitivity as sensitivity
 from types import SimpleNamespace
 
