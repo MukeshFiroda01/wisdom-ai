@@ -39,3 +39,16 @@ The depth-2 point estimate is below 10%; the equal-weight primary workload mix p
 **G5 passes for the predeclared bounded version-space enumeration workload**: the end-to-end search call includes bounded cache construction and exact enumeration; 30 seed clusters support a 31.56% mean saving with lower 95% bound 31.09%, and exact candidate/counter equivalence was maintained.
 
 This does not prove that every NRA pipeline or the active-query learner is cheaper. Upstream task generation, primitive discovery, library learning/maintenance, external oracle/network calls, process startup, and energy are outside this benchmark. The pass is explicitly scoped to the bounded version-space synthesis subroutine and its declared equal-weight depth mix. The earlier active-query G5 negative results remain valid and are not overwritten.
+
+## Current-head rerun — 2026-12-27 workflow run 52122577196
+
+The later current-head confirmatory workflow produced artifact ID `17981908335`. Its raw artifact was downloaded and inspected because the earlier result section above records a different point estimate.
+
+- ZIP SHA-256: `858ae8c4b576734e343950d853cb747e41848426d1db8945ae00f9f4acc1e162`.
+- JSON SHA-256: `eae6397d16ba30ba0dd2786ac30ed2dad204afca7e07b4ce8db51453c98d93f8`.
+- 30 independent seed clusters; depths 2–5; seven timing repeats; 64-entry cache; cache construction and enumeration inside the timed call; exact candidate/counter equivalence in every row.
+- Equal-weight depth-mix mean wall-time saving: **26.9763%**; seed-cluster bootstrap 95% CI **26.4594%–27.4658%**.
+- Depth-specific savings and 95% CIs: depth 2 **6.64%** [5.48%, 7.76%]; depth 3 **19.98%** [18.83%, 21.04%]; depth 4 **34.25%** [33.53%, 34.98%]; depth 5 **47.04%** [46.49%, 47.57%].
+- Mean peak Python allocations increased with the cache at every depth: 5.05→15.58 KB, 4.57→26.37 KB, 17.60→44.53 KB, and 131.94→147.87 KB respectively. This remains tracemalloc-only, not process RSS or energy.
+
+This current-head raw artifact supersedes the earlier 31.56% point estimate for the current PR head; the two workflow artifacts are retained separately and must not be averaged. Both results meet the frozen threshold for this bounded version-space enumeration workload, but neither expands the claim to upstream primitive discovery/library learning, external oracle/network cost, process startup, or the full NRA lifecycle.
