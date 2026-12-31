@@ -7,8 +7,8 @@ from research.nra_event.compare_independent_reproduction import compare_reports
 
 
 def _report(tmp_path, reference=100.0, reproduced=120.0):
-    reference_bytes = (json.dumps({"summary": {"exact_task_rate": reference}}) + "\\n").encode()
-    reproduction_bytes = (json.dumps({"summary": {"exact_task_rate": reproduced}}) + "\\n").encode()
+    reference_bytes = (json.dumps({"summary": {"exact_task_rate": reference}}) + "\n").encode()
+    reproduction_bytes = (json.dumps({"summary": {"exact_task_rate": reproduced}}) + "\n").encode()
     (tmp_path / "reference.json").write_bytes(reference_bytes)
     (tmp_path / "reproduction.json").write_bytes(reproduction_bytes)
     return {
