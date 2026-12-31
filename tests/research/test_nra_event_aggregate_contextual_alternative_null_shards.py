@@ -132,3 +132,51 @@ def test_aggregator_rejects_wrong_feature_width_for_wide_null_shard(tmp_path):
     wide_path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="feature-count protocol mismatch"):
         aggregate(paths, bootstrap_replicates=1000)
+
+
+
+def test_aggregator_suppresses_tested_rate_ci_when_too_many_seed_bootstraps_are_undefined(tmp_path):
+    paths = _write_all(tmp_path)
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        row = data["results"][0]["per_seed"][0]
+        row.update({
+            "proposed": 0,
+            "abstained": 20,
+            "tested": 0,
+            "unavailable": 0,
+            "accepted": 0,
+            "train_reuse_tested": 0,
+            "train_reuse_accepted": 0,
+        })
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    target = next(path for path in paths if path.name == f"{EXPECTED_SEEDS[0]}-{FAMILIES[1]}.json")
+    data = json.loads(target.read_text(encoding="utf-8"))
+    row = data["results"][0]["per_seed"][0]
+    row.update({
+        "proposed": 10,
+        "abstained": 10,
+        "tested": 10,
+        "unavailable": 0,
+        "accepted": 1,
+    })
+    target.write_text(json.dumps(data), encoding="utf-8")
+
+    result = aggregate(paths, bootstrap_replicates=2000)
+    family = result["family_results"][FAMILIES[1]]
+    assert family["seeds_with_tested_proposals"] == 1
+    assert family["seed_cluster_bootstrap_valid_fraction_among_tested"] < 0.95
+    assert family["seed_cluster_bootstrap_95_ci"] is None
+    assert len(family["seed_cluster_bootstrap_95_ci_among_requested"]) == 2
+
+
+def test_aggregator_rejects_boolean_seed_even_though_bool_is_an_int_subclass(tmp_path):
+    paths = _write_all(tmp_path)
+    data = json.loads(paths[0].read_text(encoding="utf-8"))
+    data["protocol"]["seeds"] = [True]
+    data["results"][0]["per_seed"][0]["seed"] = True
+    paths[0].write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="exactly one seed"):
+        aggregate(paths, bootstrap_replicates=1000)
