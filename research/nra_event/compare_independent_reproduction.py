@@ -24,6 +24,7 @@ def _sha256(path: Path) -> str:
 
 def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> dict[str, Any]:
     errors: list[str] = []
+    resolved_artifact_paths: dict[str, Path] = {}
     group = report.get("independent_group")
     if not isinstance(group, dict):
         errors.append("independent_group must be an object")
@@ -61,10 +62,16 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
                     errors.append(f"{label}.artifact_path escapes the report directory")
                 elif not target.is_file():
                     errors.append(f"{label}.artifact_path does not exist")
-                elif isinstance(digest, str) and len(digest) == 64:
-                    actual_digest = _sha256(target)
-                    if actual_digest != digest:
-                        errors.append(f"{label}.artifact_sha256 does not match artifact bytes")
+                else:
+                    resolved_artifact_paths[label] = target
+                    if isinstance(digest, str) and len(digest) == 64:
+                        try:
+                            actual_digest = _sha256(target)
+                        except OSError:
+                            errors.append(f"{label}.artifact_path could not be read")
+                        else:
+                            if actual_digest != digest:
+                                errors.append(f"{label}.artifact_sha256 does not match artifact bytes")
         metric = record.get("value")
         if isinstance(metric, bool) or not isinstance(metric, (int, float)) or not math.isfinite(metric):
             errors.append(f"{label}.value must be finite numeric")
@@ -77,7 +84,11 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
         errors.append("reference and reproduction must use the same frozen source commit")
     if reference.get("primary_metric") != reproduction.get("primary_metric"):
         errors.append("reference and reproduction primary_metric must match")
-    if reference.get("artifact_path") == reproduction.get("artifact_path"):
+    if reference.get("artifact_path") == reproduction.get("artifact_path") or (
+        "reference" in resolved_artifact_paths
+        and "reproduction" in resolved_artifact_paths
+        and resolved_artifact_paths["reference"] == resolved_artifact_paths["reproduction"]
+    ):
         errors.append("reference and reproduction must use distinct raw artifact files")
 
     reference_value = reference.get("value")
