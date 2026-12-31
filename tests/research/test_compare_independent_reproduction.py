@@ -130,3 +130,10 @@ def test_external_reproduction_rejects_missing_metric_json_pointer(tmp_path):
     result = compare_reports(report, tmp_path)
     assert not result["valid"]
     assert any("metric_json_pointer" in error for error in result["errors"])
+
+def test_external_reproduction_requires_metric_pointer_for_reproduction_artifact(tmp_path):
+    report = _report(tmp_path)
+    del report["reproduction"]["metric_json_pointer"]
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("reproduction.metric_json_pointer" in error for error in result["errors"])
