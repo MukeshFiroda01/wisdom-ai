@@ -64,9 +64,9 @@ After the external group completes, prepare a JSON report with the schema below 
 
 Required fields:
 - `independent_group.organization`, `public_contact_or_domain`, and `independence_attestation`;
-- reference and reproduction commit IDs, raw artifact SHA-256 values, identical primary metric name, and numeric point estimate;
+- matching reference and reproduction commit IDs, distinct raw artifact paths relative to the report directory, raw artifact SHA-256 values, identical primary metric name, and numeric point estimate;
 - `relative_tolerance` no larger than 0.20.
 
-The comparator rejects metric-name mismatches, missing/invalid checksums, non-finite values, zero reference values, and any relative difference above the declared tolerance. It explicitly reports independence as `declared_not_authenticated`: a project reviewer must verify the group's affiliation and clean-clone execution evidence. Passing this numerical comparator alone never marks G7 passed.
+The comparator verifies both raw artifact files against their declared SHA-256 values, rejects path traversal and symlink escapes, requires distinct artifact files and the same frozen source commit, and rejects metric-name mismatches, missing/invalid checksums, non-finite values, zero reference values, and any relative difference above the declared tolerance. Keep the report JSON beside both artifact files and use relative paths such as `reference.json` and `reproduction.json`. It explicitly reports independence as `declared_not_authenticated`: a project reviewer must verify the group's affiliation and clean-clone execution evidence. Passing this numerical comparator alone never marks G7 passed.
 
 The comparator assumes a positive-scale ratio metric whose relative difference is meaningful. For metrics with a meaningful zero or signed scale, preregister an appropriate absolute/normalized tolerance before seeing the external result; do not force the ratio formula onto such metrics.
