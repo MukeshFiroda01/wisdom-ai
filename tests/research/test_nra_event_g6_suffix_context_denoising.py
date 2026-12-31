@@ -275,3 +275,32 @@ def test_selective_denoiser_rejects_invalid_confidence_and_support():
         hierarchical_suffix_denoise_selective(
             [((0,), (0,))], context_length=0, min_parent_confidence=0.4
         )
+
+
+
+def test_selective_denoiser_reports_correction_coverage_and_abstention_reasons():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective_with_diagnostics,
+    )
+
+    examples = [((1, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    cleaned, diagnostics = hierarchical_suffix_denoise_selective_with_diagnostics(
+        examples, context_length=1, prior_strength=1.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+
+    assert cleaned[-1][1][1] == 0
+    assert diagnostics["total_positions"] == sum(len(outputs) for _, outputs in examples)
+    assert diagnostics["corrected_positions"] >= 1
+    assert diagnostics["singleton_or_unambiguous_context_abstentions"] >= 0
+    assert diagnostics["corrected_positions"] <= diagnostics["total_positions"]
+    assert sum(
+        diagnostics[key] for key in (
+            "corrected_positions",
+            "singleton_or_unambiguous_context_abstentions",
+            "insufficient_independent_support_abstentions",
+            "parent_confidence_abstentions",
+            "already_agreed_no_correction",
+        )
+    ) == diagnostics["total_positions"]
