@@ -40,3 +40,31 @@ def test_structural_coverage_diagnostic_separates_vocabulary_from_fit():
         target, {"learned_pair": ("reverse", "sort")}, max_depth=2
     )
     assert not _structurally_representable(target, {}, max_depth=2)
+
+
+
+def test_validation_demo_stream_is_disjoint_from_training_and_test_streams():
+    from research.nra_event.benchmark_g2_unseen_motif_families import _examples
+    from research.nra_event.program_induction import execute
+
+    program = ("reverse", "sort", "unique")
+    training, _ = _examples(program, 1001, 6, 8)
+    validation, _ = _examples(program, 90001, 2, 0)
+    _, heldout = _examples(program, 70001, 6, 8)
+    training_inputs = {tuple(x) for x, _ in training}
+    validation_inputs = {tuple(x) for x, _ in validation}
+    heldout_inputs = {tuple(x) for x, _ in heldout}
+
+    assert len(validation) == 2
+    assert training_inputs.isdisjoint(validation_inputs)
+    assert training_inputs.isdisjoint(heldout_inputs)
+    assert validation_inputs.isdisjoint(heldout_inputs)
+    assert all(execute(program, x) == y for x, y in validation)
+
+
+def test_g2_validation_diagnostic_rejects_zero_validation_examples_before_running():
+    import pytest
+    from research.nra_event.benchmark_g2_unseen_motif_families import run_many
+
+    with pytest.raises(ValueError, match="validation_examples"):
+        run_many([1, 2, 3, 4, 5], validation_examples=0)
