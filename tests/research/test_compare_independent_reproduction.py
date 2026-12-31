@@ -1,9 +1,15 @@
+import hashlib
+
 import pytest
 
 from research.nra_event.compare_independent_reproduction import compare_reports
 
 
-def _report(reference=100.0, reproduced=120.0):
+def _report(tmp_path, reference=100.0, reproduced=120.0):
+    reference_bytes = b'{"reference": true}\\n'
+    reproduction_bytes = b'{"reproduction": true}\\n'
+    (tmp_path / "reference.json").write_bytes(reference_bytes)
+    (tmp_path / "reproduction.json").write_bytes(reproduction_bytes)
     return {
         "independent_group": {
             "organization": "External Research Lab",
@@ -12,13 +18,15 @@ def _report(reference=100.0, reproduced=120.0):
         },
         "reference": {
             "commit": "a" * 40,
-            "artifact_sha256": "b" * 64,
+            "artifact_sha256": hashlib.sha256(reference_bytes).hexdigest(),
+            "artifact_path": "reference.json",
             "primary_metric": "exact_task_rate",
             "value": reference,
         },
         "reproduction": {
             "commit": "a" * 40,
-            "artifact_sha256": "c" * 64,
+            "artifact_sha256": hashlib.sha256(reproduction_bytes).hexdigest(),
+            "artifact_path": "reproduction.json",
             "primary_metric": "exact_task_rate",
             "value": reproduced,
         },
@@ -26,8 +34,8 @@ def _report(reference=100.0, reproduced=120.0):
     }
 
 
-def test_external_reproduction_accepts_exact_twenty_percent_boundary_but_not_claiming_authentication():
-    result = compare_reports(_report())
+def test_external_reproduction_accepts_exact_twenty_percent_boundary_but_not_claiming_authentication(tmp_path):
+    result = compare_reports(_report(tmp_path), tmp_path)
     assert result["valid"]
     assert result["numerical_pass"]
     assert result["relative_difference"] == pytest.approx(0.20)
@@ -35,27 +43,52 @@ def test_external_reproduction_accepts_exact_twenty_percent_boundary_but_not_cla
     assert not result["g7_pass"]
 
 
-def test_external_reproduction_rejects_metric_mismatch_and_over_tolerance():
-    report = _report(reproduced=120.01)
+def test_external_reproduction_rejects_metric_mismatch_and_over_tolerance(tmp_path):
+    report = _report(tmp_path, reproduced=120.01)
     report["reproduction"]["primary_metric"] = "different_metric"
-    result = compare_reports(report)
+    result = compare_reports(report, tmp_path)
     assert not result["valid"]
     assert not result["numerical_pass"]
     assert any("primary_metric" in error for error in result["errors"])
 
 
-def test_external_reproduction_rejects_zero_reference_and_relaxed_tolerance():
-    report = _report(reference=0.0, reproduced=0.0)
+def test_external_reproduction_rejects_zero_reference_and_relaxed_tolerance(tmp_path):
+    report = _report(tmp_path, reference=0.0, reproduced=0.0)
     report["relative_tolerance"] = 0.50
-    result = compare_reports(report)
+    result = compare_reports(report, tmp_path)
     assert not result["valid"]
     assert any("non-zero" in error for error in result["errors"])
     assert any("20%" in error for error in result["errors"])
 
 
-def test_external_reproduction_requires_independence_declaration():
-    report = _report()
+def test_external_reproduction_requires_independence_declaration(tmp_path):
+    report = _report(tmp_path)
     del report["independent_group"]["independence_attestation"]
-    result = compare_reports(report)
+    result = compare_reports(report, tmp_path)
     assert not result["valid"]
     assert not result["g7_pass"]
+
+
+
+def test_external_reproduction_verifies_artifact_bytes_and_distinct_paths(tmp_path):
+    report = _report(tmp_path)
+    (tmp_path / "reproduction.json").write_text('{"tampered": true}', encoding="utf-8")
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("does not match artifact bytes" in error for error in result["errors"])
+
+    report = _report(tmp_path)
+    report["reproduction"]["artifact_path"] = report["reference"]["artifact_path"]
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("distinct raw artifact files" in error for error in result["errors"])
+
+
+def test_external_reproduction_rejects_commit_mismatch_and_path_escape(tmp_path):
+    report = _report(tmp_path)
+    report["reproduction"]["commit"] = "d" * 40
+    report["reproduction"]["artifact_path"] = "../outside.json"
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("same frozen source commit" in error for error in result["errors"])
+    assert any("escapes the report directory" in error for error in result["errors"])
