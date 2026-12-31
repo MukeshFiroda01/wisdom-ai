@@ -65,7 +65,7 @@ def _structurally_representable(program: tuple[str, ...], library: dict, max_dep
     return False
 
 
-def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> dict:
+def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8, validation_examples: int = 2) -> dict:
     training_sets = []
     for index, program in enumerate(TRAIN_PROGRAMS):
         examples, _ = _examples(program, seed * 1009 + index, train_examples, heldout_examples)
@@ -81,6 +81,10 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
     library = discovery["library"]
     baseline_exact = library_exact = baseline_solved = library_solved = 0
     hybrid_exact = hybrid_solved = hybrid_fallbacks = 0
+    validated_baseline_exact = validated_library_exact = validated_hybrid_exact = 0
+    validated_baseline_solved = validated_library_solved = validated_hybrid_solved = 0
+    validation_rejected_original_candidates = 0
+    validated_baseline_nodes, validated_library_nodes = [], []
     baseline_details, library_details, hybrid_details = [], [], []
     library_solved_details = []
     structurally_representable = []
@@ -100,6 +104,49 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
         baseline_details.append(bool(base_exact))
 
         candidate = synthesize_with_library(examples, library, max_depth=2)
+        # Independent validation demonstrations use a separate RNG stream.
+        # They are disjoint from synthesis and untouched test examples and
+        # are not used for shared-library discovery.
+        validation, _ = _examples(
+            program, seed * 1000033 + 90000 + index, validation_examples, 0
+        )
+        training_inputs = {tuple(x) for x, _ in examples}
+        validation_inputs = {tuple(x) for x, _ in validation}
+        heldout_inputs = {tuple(x) for x, _ in heldout}
+        if (training_inputs & validation_inputs) or (training_inputs & heldout_inputs) or (validation_inputs & heldout_inputs):
+            raise AssertionError("G2 train/validation/test input overlap")
+        original_candidate_validated = (
+            candidate.program is not None
+            and all(candidate.apply(x, library) == y for x, y in validation)
+        )
+        if candidate.program is not None and not original_candidate_validated:
+            validation_rejected_original_candidates += 1
+
+        augmented_examples = tuple(examples) + tuple(validation)
+        validated_baseline = synthesize(augmented_examples, max_depth=3)
+        validated_baseline_nodes.append(validated_baseline.programs_examined)
+        validated_baseline_solved += int(validated_baseline.program is not None)
+        validated_baseline_is_exact = (
+            validated_baseline.program is not None
+            and all(validated_baseline.apply(x) == y for x, y in heldout)
+        )
+        validated_baseline_exact += int(validated_baseline_is_exact)
+
+        validated_candidate = synthesize_with_library(augmented_examples, library, max_depth=2)
+        validated_library_nodes.append(validated_candidate.programs_examined)
+        validated_library_solved += int(validated_candidate.program is not None)
+        validated_library_is_exact = (
+            validated_candidate.program is not None
+            and all(validated_candidate.apply(x, library) == y for x, y in heldout)
+        )
+        validated_library_exact += int(validated_library_is_exact)
+        if validated_candidate.program is not None:
+            validated_hybrid_solved += 1
+            validated_hybrid_exact += int(validated_library_is_exact)
+        else:
+            validated_hybrid_solved += int(validated_baseline.program is not None)
+            validated_hybrid_exact += int(validated_baseline_is_exact)
+
         lib_solved = candidate.program is not None
         lib_exact = lib_solved and all(candidate.apply(x, library) == y for x, y in heldout)
         library_nodes.append(candidate.programs_examined)
@@ -154,6 +201,31 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
             "per_task_exact": library_details,
             "per_task_solved": library_solved_details,
         },
+        "validation_augmented_equal_supervision": {
+            "validation_examples_per_task": validation_examples,
+            "validation_rejected_original_macro_candidates": validation_rejected_original_candidates,
+            "original_macro_candidate_validation_rejection_rate": (
+                validation_rejected_original_candidates / library_solved if library_solved else None
+            ),
+            "baseline": {
+                "solved": validated_baseline_solved,
+                "exact": validated_baseline_exact,
+                "exact_rate": validated_baseline_exact / len(HELDOUT_PROGRAMS),
+                "mean_search_nodes": mean(validated_baseline_nodes),
+            },
+            "shared_library_macro_only": {
+                "solved": validated_library_solved,
+                "exact": validated_library_exact,
+                "exact_rate": validated_library_exact / len(HELDOUT_PROGRAMS),
+                "mean_search_nodes": mean(validated_library_nodes),
+            },
+            "hybrid_macro_then_bfs_fallback": {
+                "solved": validated_hybrid_solved,
+                "exact": validated_hybrid_exact,
+                "exact_rate": validated_hybrid_exact / len(HELDOUT_PROGRAMS),
+                "fallback_tasks": len(HELDOUT_PROGRAMS) - validated_library_solved,
+            },
+        },
         "hybrid_macro_then_bfs_fallback": {
             "solved": hybrid_solved,
             "exact": hybrid_exact,
@@ -167,12 +239,14 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8) -> d
     }
 
 
-def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=10000):
+def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=10000, validation_examples=2):
     if len(seeds) < 5 or len(set(seeds)) != len(seeds):
         raise ValueError("at least five unique seeds required")
     if bootstrap_replicates < 1000:
         raise ValueError("at least 1000 bootstrap replicates required")
-    rows = [run_seed(seed, train_examples, heldout_examples) for seed in seeds]
+    if type(validation_examples) is not int or validation_examples < 1:
+        raise ValueError("validation_examples must be a positive integer")
+    rows = [run_seed(seed, train_examples, heldout_examples, validation_examples) for seed in seeds]
     baseline = np.asarray([r["baseline"]["exact_rate"] for r in rows])
     library = np.asarray([r["shared_library_macro_only"]["exact_rate"] for r in rows])
     hybrid = np.asarray([r["hybrid_macro_then_bfs_fallback"]["exact_rate"] for r in rows])
@@ -205,6 +279,8 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "hybrid_fallback": "if and only if macro search finds no training-consistent candidate, use conventional BFS depth 3; fallback decision uses training fit only",
             "selection_uses_heldout": False,
             "acceptance_floor": 0.95,
+            "validation_examples_per_heldout_task": validation_examples,
+            "validation_split": "independent input RNG stream; used only in the separate validation-augmented diagnostic; untouched heldout examples remain the test set",
             "bootstrap_unit": "independent seed",
             "bootstrap_replicates": bootstrap_replicates,
         },
@@ -228,6 +304,18 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             ])),
             "paired_delta_seed_cluster_95_ci": ci((library-baseline)[idx].mean(axis=1)),
             "seeds_at_or_above_95_percent": int(np.sum(library >= 0.95)),
+            "validation_augmented_baseline_mean_exact_rate": float(np.mean([
+                row["validation_augmented_equal_supervision"]["baseline"]["exact_rate"] for row in rows
+            ])),
+            "validation_augmented_library_mean_exact_rate": float(np.mean([
+                row["validation_augmented_equal_supervision"]["shared_library_macro_only"]["exact_rate"] for row in rows
+            ])),
+            "validation_augmented_hybrid_mean_exact_rate": float(np.mean([
+                row["validation_augmented_equal_supervision"]["hybrid_macro_then_bfs_fallback"]["exact_rate"] for row in rows
+            ])),
+            "original_macro_candidate_validation_rejection_rate": float(np.sum([
+                row["validation_augmented_equal_supervision"]["validation_rejected_original_candidates"] for row in rows
+            ]) / max(1, np.sum([row["shared_library_macro_only"]["solved"] for row in rows]))),
         },
         "per_seed": rows,
         "scope_warning": "A stricter within-DSL compositional generalisation test; not evidence of primitive invention or open-world synthesis.",
@@ -240,9 +328,13 @@ if __name__ == "__main__":
     parser.add_argument("--train-examples", type=int, default=6)
     parser.add_argument("--heldout-examples", type=int, default=8)
     parser.add_argument("--bootstrap-replicates", type=int, default=10000)
+    parser.add_argument("--validation-examples", type=int, default=2)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    result = run_many(args.seeds, args.train_examples, args.heldout_examples, args.bootstrap_replicates)
+    result = run_many(
+        args.seeds, args.train_examples, args.heldout_examples,
+        args.bootstrap_replicates, args.validation_examples,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps(result["summary"], indent=2))
