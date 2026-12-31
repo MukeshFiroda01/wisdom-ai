@@ -250,6 +250,15 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
     baseline = np.asarray([r["baseline"]["exact_rate"] for r in rows])
     library = np.asarray([r["shared_library_macro_only"]["exact_rate"] for r in rows])
     hybrid = np.asarray([r["hybrid_macro_then_bfs_fallback"]["exact_rate"] for r in rows])
+    validated_baseline = np.asarray([
+        r["validation_augmented_equal_supervision"]["baseline"]["exact_rate"] for r in rows
+    ])
+    validated_library = np.asarray([
+        r["validation_augmented_equal_supervision"]["shared_library_macro_only"]["exact_rate"] for r in rows
+    ])
+    validated_hybrid = np.asarray([
+        r["validation_augmented_equal_supervision"]["hybrid_macro_then_bfs_fallback"]["exact_rate"] for r in rows
+    ])
     rng = np.random.default_rng(20261229)
     idx = rng.integers(0, len(rows), size=(bootstrap_replicates, len(rows)))
     def ci(values):
@@ -316,6 +325,13 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "original_macro_candidate_validation_rejection_rate": float(np.sum([
                 row["validation_augmented_equal_supervision"]["validation_rejected_original_candidates"] for row in rows
             ]) / max(1, np.sum([row["shared_library_macro_only"]["solved"] for row in rows]))),
+            "validation_augmented_baseline_seed_cluster_95_ci": ci(validated_baseline[idx].mean(axis=1)),
+            "validation_augmented_library_seed_cluster_95_ci": ci(validated_library[idx].mean(axis=1)),
+            "validation_augmented_hybrid_seed_cluster_95_ci": ci(validated_hybrid[idx].mean(axis=1)),
+            "validation_augmented_hybrid_minus_baseline": float((validated_hybrid - validated_baseline).mean()),
+            "validation_augmented_hybrid_minus_baseline_paired_seed_cluster_95_ci": ci(
+                (validated_hybrid - validated_baseline)[idx].mean(axis=1)
+            ),
         },
         "per_seed": rows,
         "scope_warning": "A stricter within-DSL compositional generalisation test; not evidence of primitive invention or open-world synthesis.",
