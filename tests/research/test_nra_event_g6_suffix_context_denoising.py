@@ -179,6 +179,7 @@ def test_g6_tuning_selects_worst_case_lower_bound_not_best_single_noise_level():
         {
             "denoiser": "hierarchical",
             "configuration": {"context_length": 2, "prior_strength": 4.0},
+            "clean_advantage": {"seed_values": [0.10] * 10},
             "matched_budget": {
                 "0.01": {"retention_95_ci": [0.70, 0.80]},
                 "0.05": {"retention_95_ci": [0.10, 0.20]},
@@ -188,6 +189,7 @@ def test_g6_tuning_selects_worst_case_lower_bound_not_best_single_noise_level():
         {
             "denoiser": "hierarchical_leave_one_out",
             "configuration": {"context_length": 1, "prior_strength": 1.0},
+            "clean_advantage": {"seed_values": [0.20] * 10},
             "matched_budget": {
                 "0.01": {"retention_95_ci": [0.30, 0.50]},
                 "0.05": {"retention_95_ci": [0.40, 0.60]},
@@ -212,3 +214,93 @@ def test_g6_tuning_rejects_rows_with_missing_retention_interval():
         },
     }]
     assert _select_configuration(rows) is None
+
+
+def test_selective_denoiser_preserves_singleton_context_as_ambiguous():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    examples = [((0, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=1, prior_strength=4.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+    # A singleton suffix has no evidence to distinguish a rare true exception
+    # from one corrupted label, so selective denoising must abstain.
+    assert cleaned[-1][1][1] == 1
+
+
+def test_selective_denoiser_corrects_only_repeated_context_conflict_with_parent_support():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    examples = [((1, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=1, prior_strength=1.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+    assert cleaned[-1][1][1] == 0
+
+
+
+def test_selective_denoiser_does_not_count_repeated_positions_as_independent_traces():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    # The same context appears three times inside one trace with mixed labels.
+    # It must not manufacture three independent votes for a correction.
+    examples = [((1, 0, 1, 0, 1, 0), (0, 0, 0, 0, 0, 1))]
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=1, prior_strength=1.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+    assert cleaned == tuple((tuple(x), tuple(y)) for x, y in examples)
+
+
+def test_selective_denoiser_rejects_invalid_confidence_and_support():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    with pytest.raises(ValueError, match="min_alternative_support"):
+        hierarchical_suffix_denoise_selective(
+            [((0,), (0,))], context_length=0, min_alternative_support=0
+        )
+    with pytest.raises(ValueError, match="min_parent_confidence"):
+        hierarchical_suffix_denoise_selective(
+            [((0,), (0,))], context_length=0, min_parent_confidence=0.4
+        )
+
+
+
+def test_selective_denoiser_reports_correction_coverage_and_abstention_reasons():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective_with_diagnostics,
+    )
+
+    examples = [((1, 0), (0, 0)) for _ in range(20)]
+    examples.append(((1, 0), (0, 1)))
+    cleaned, diagnostics = hierarchical_suffix_denoise_selective_with_diagnostics(
+        examples, context_length=1, prior_strength=1.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+
+    assert cleaned[-1][1][1] == 0
+    assert diagnostics["total_positions"] == sum(len(outputs) for _, outputs in examples)
+    assert diagnostics["corrected_positions"] >= 1
+    assert diagnostics["singleton_or_unambiguous_context_abstentions"] >= 0
+    assert diagnostics["corrected_positions"] <= diagnostics["total_positions"]
+    assert sum(
+        diagnostics[key] for key in (
+            "corrected_positions",
+            "singleton_or_unambiguous_context_abstentions",
+            "insufficient_independent_support_abstentions",
+            "parent_confidence_abstentions",
+            "already_agreed_no_correction",
+        )
+    ) == diagnostics["total_positions"]

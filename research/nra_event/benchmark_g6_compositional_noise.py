@@ -15,6 +15,8 @@ from research.nra_event.stateful_suffix_noise_tolerant import (
     discover_suffix_denoised_edsm,
     discover_hierarchical_suffix_denoised_edsm,
     discover_hierarchical_suffix_leave_one_out_edsm,
+    discover_hierarchical_suffix_selective_edsm,
+    hierarchical_suffix_denoise_selective_with_diagnostics,
 )
 from research.nra_event.stateful_edsm import discover_edsm_mealy
 
@@ -114,6 +116,7 @@ def _safe_discover(
     suffix_context_length: int | None = None,
     denoiser: str = "majority",
     prior_strength: float = 4.0,
+    diagnostics_out: list[dict] | None = None,
 ):
     try:
         if denoiser == "majority":
@@ -122,7 +125,7 @@ def _safe_discover(
             return discover_suffix_denoised_edsm(
                 traces, context_length=suffix_context_length
             )
-        if denoiser in {"hierarchical", "hierarchical_leave_one_out"}:
+        if denoiser in {"hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"}:
             if suffix_context_length is None:
                 raise ValueError("hierarchical denoising requires a suffix context length")
             if denoiser == "hierarchical_leave_one_out":
@@ -130,11 +133,19 @@ def _safe_discover(
                     traces, context_length=suffix_context_length,
                     prior_strength=prior_strength,
                 )
+            if denoiser == "hierarchical_selective":
+                cleaned, diagnostics = hierarchical_suffix_denoise_selective_with_diagnostics(
+                    traces, context_length=suffix_context_length,
+                    prior_strength=prior_strength,
+                )
+                if diagnostics_out is not None:
+                    diagnostics_out.append(diagnostics)
+                return discover_edsm_mealy(cleaned)
             return discover_hierarchical_suffix_denoised_edsm(
                 traces, context_length=suffix_context_length,
                 prior_strength=prior_strength,
             )
-        raise ValueError("denoiser must be majority, hierarchical, or hierarchical_leave_one_out")
+        raise ValueError("denoiser must be majority, hierarchical, hierarchical_leave_one_out, or hierarchical_selective")
     except (ValueError, ArithmeticError):
         return None
 
@@ -212,13 +223,15 @@ def _seed_run(
         noise_rng = random.Random(seed ^ (noise_index * 0x9E3779B1) ^ 0x6A09E667)
         learned_first = []
         learned_second = []
+        selective_diagnostics = []
         for component_index, clean_traces in enumerate(component_clean):
             noisy = [
                 _flip_binary_trace(trace, noise_rng, rate)
                 for trace in clean_traces
             ]
             learned = _safe_discover(
-                noisy, suffix_context_length, denoiser, prior_strength
+                noisy, suffix_context_length, denoiser, prior_strength,
+                diagnostics_out=selective_diagnostics,
             )
             (learned_first if component_index < COMPONENTS_PER_SIDE else learned_second).append(learned)
 
@@ -296,6 +309,26 @@ def _seed_run(
                 "exact_composed_task_rate": float(np.mean([x[1] for x in direct_final_only_scores])),
                 "failed_direct_models": direct_final_only_failures,
             },
+            "selective_denoising_diagnostics": (
+                None if denoiser != "hierarchical_selective" else {
+                    "component_models_with_diagnostics": len(selective_diagnostics),
+                    "total_positions": sum(row["total_positions"] for row in selective_diagnostics),
+                    "corrected_positions": sum(row["corrected_positions"] for row in selective_diagnostics),
+                    "singleton_or_unambiguous_context_abstentions": sum(row["singleton_or_unambiguous_context_abstentions"] for row in selective_diagnostics),
+                    "insufficient_independent_support_abstentions": sum(row["insufficient_independent_support_abstentions"] for row in selective_diagnostics),
+                    "parent_confidence_abstentions": sum(row["parent_confidence_abstentions"] for row in selective_diagnostics),
+                    "already_agreed_no_correction": sum(row["already_agreed_no_correction"] for row in selective_diagnostics),
+                    "correction_coverage": (
+                        sum(row["corrected_positions"] for row in selective_diagnostics)
+                        / max(1, sum(row["total_positions"] for row in selective_diagnostics))
+                    ),
+                    "no_correction_rate": (
+                        1.0 - sum(row["corrected_positions"] for row in selective_diagnostics)
+                        / max(1, sum(row["total_positions"] for row in selective_diagnostics))
+                    ),
+                    "interpretation": "Correction coverage is the fraction of output positions changed by denoising; no-correction includes both abstentions and already-agreed labels and is not predictive-model coverage.",
+                }
+            ),
         })
     return {"seed": seed, "conditions": rows, "split_audit": {f"{i}-{j}": heldout_overlap[(i, j)] for i in range(COMPONENTS_PER_SIDE) for j in range(COMPONENTS_PER_SIDE)}}
 
@@ -337,9 +370,9 @@ def run(
     denoiser: str = "majority",
     prior_strength: float = 4.0,
 ) -> dict:
-    if denoiser not in {"majority", "hierarchical", "hierarchical_leave_one_out"}:
-        raise ValueError("denoiser must be majority, hierarchical, or hierarchical_leave_one_out")
-    if denoiser in {"hierarchical", "hierarchical_leave_one_out"} and suffix_context_length is None:
+    if denoiser not in {"majority", "hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"}:
+        raise ValueError("denoiser must be majority, hierarchical, hierarchical_leave_one_out, or hierarchical_selective")
+    if denoiser in {"hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"} and suffix_context_length is None:
         raise ValueError("hierarchical denoising requires suffix_context_length")
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique seeds required")
@@ -464,7 +497,7 @@ def run(
             ),
             "suffix_context_length": suffix_context_length,
             "denoiser": denoiser,
-            "prior_strength": prior_strength if denoiser in {"hierarchical", "hierarchical_leave_one_out"} else None,
+            "prior_strength": prior_strength if denoiser in {"hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"} else None,
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",
@@ -489,7 +522,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--denoiser", choices=("majority", "hierarchical", "hierarchical_leave_one_out"), default="majority")
+    parser.add_argument("--denoiser", choices=("majority", "hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"), default="majority")
     parser.add_argument("--suffix-context-length", type=int, default=None)
     parser.add_argument("--prior-strength", type=float, default=4.0)
     args = parser.parse_args()
