@@ -1907,3 +1907,19 @@ No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5
 - No external group has submitted a clean-clone run. A valid comparator report can verify artifact integrity and numerical tolerance but cannot authenticate the group's independence. G7 remains open.
 
 No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5). No PR merged and no acceptance threshold changed.
+
+
+### 2026-12-31 G2 branch-divergence reconciliation
+
+- A direct comparison of PR #90's head against its base exposed a real regression risk: the newer base branch had candidate-selector ablations and flat-macro induction safeguards that were absent from the PR head because the branches had diverged. These were not visible in the PR's original changed-file list because they were introduced on the base side after the merge base.
+- Restored the missing work on the PR head rather than discarding it:
+  - `program_library.learn_library(..., allow_nested_primitives=False)` prevents newly learned macros from being built out of already learned macro symbols.
+  - `discover_joint_library` again exposes the predeclared `phrase_support` and `global_compression_cost` selectors, records selector evaluation counts, and applies the same flat/nested policy to the selector objective and final library.
+  - The 432-composition benchmark again exposes `--candidate-selector`, records the selected policy, and explicitly uses flat macro induction.
+  - Restored the flat-macro regression and the dedicated selector-ablation test file.
+  - The strict 234-task unseen-motif-family benchmark now explicitly fixes `allow_nested_primitives=False` and records the selector/policy in its protocol.
+  - The G2 workflow now runs both predeclared selectors on the 432-composition pilot, plus the 30-seed strict motif-family audit; regression includes the selector-ablation test.
+- Latest PR #90 head after this reconciliation: `a555464810836d00535c62947c20abc240483f76`. Dedicated workflow run 52892207073 is queued. The earlier run 52892182973 was cancelled because later branch commits changed the workflow while it was still queued. No benchmark artifact has completed and no G2 score is upgraded.
+- PR #90 remains mergeability-blocked. The reconciliation restores the missing base-branch behavior in the feature branch, but does not itself rebase or merge the PR. Preserve the original five-seed results as historical diagnostics; the new 30-seed workflow is the next decision-grade run.
+
+No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5).
