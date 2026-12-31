@@ -52,7 +52,7 @@ jobs:
             tests/research/test_nra_event_program_library_synthesis.py
 
   unseen-composition-audit:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 240
