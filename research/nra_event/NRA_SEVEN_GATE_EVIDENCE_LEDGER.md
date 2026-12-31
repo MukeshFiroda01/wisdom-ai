@@ -1923,3 +1923,20 @@ No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5
 - PR #90 remains mergeability-blocked. The reconciliation restores the missing base-branch behavior in the feature branch, but does not itself rebase or merge the PR. Preserve the original five-seed results as historical diagnostics; the new 30-seed workflow is the next decision-grade run.
 
 No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5).
+
+
+### 2026-12-31 clean-base PR recovery for G1 and G2
+
+#### G1 rebased draft PR #98
+- Created `research/g1-wide-null-selection-rebased-20261231` from current base commit `aff9bf46a095472aa880231d038c3be111457d61`.
+- Ported the six intended G1 wide-null files from PR #92 onto that base, preserving the base branch's common-random-number and existing sensitivity work. Git compare now reports the rebased branch directly ahead (7 commits, 0 behind); PR #98 is mergeable.
+- PR #98: https://github.com/MukeshFiroda01/wisdom-ai/pull/98
+- Dedicated 240-shard G1 workflow run 52892799637 and standard tests run 52892799625 are queued. The original PR #92 remains open pending successful verification of PR #98; do not merge either branch yet.
+
+#### G2 rebased draft PR #97
+- Created `research/g2-unseen-motif-family-holdout-rebased-20261231` from current base commit `1a86ef0a1b0acf350ddcc4997f7c0faf27996594`.
+- Ported the strict unseen-motif-family work onto the base. Four files already matched the base after restoring the candidate-selector/flat-macro work; only the workflow, candidate induction, and new motif-family implementation/tests remain as the effective diff. Git compare reports 6 commits ahead, 0 behind; PR #97 is mergeable.
+- PR #97: https://github.com/MukeshFiroda01/wisdom-ai/pull/97
+- Dedicated G2 audit run 52892668501, primitive-library control run 52892668565, standard tests run 52892668596, and primitive test run 52892668428 are queued. The original PR #90 remains open pending successful verification of PR #97; do not merge either branch yet.
+
+G6 PR #96 and G7 PR #91 remain mergeable drafts. Their current CI/experiment runs are still pending/queued. No gate status changed; no PR merged and no frozen threshold changed.
