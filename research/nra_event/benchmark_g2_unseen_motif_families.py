@@ -327,7 +327,7 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
                 row["validation_augmented_equal_supervision"]["hybrid_macro_then_bfs_fallback"]["exact_rate"] for row in rows
             ])),
             "original_macro_candidate_validation_rejection_rate": float(np.sum([
-                row["validation_augmented_equal_supervision"]["validation_rejected_original_candidates"] for row in rows
+                row["validation_augmented_equal_supervision"]["validation_rejected_original_macro_candidates"] for row in rows
             ]) / max(1, np.sum([row["shared_library_macro_only"]["solved"] for row in rows]))),
             "validation_augmented_baseline_seed_cluster_95_ci": ci(validated_baseline[idx].mean(axis=1)),
             "validation_augmented_library_seed_cluster_95_ci": ci(validated_library[idx].mean(axis=1)),
