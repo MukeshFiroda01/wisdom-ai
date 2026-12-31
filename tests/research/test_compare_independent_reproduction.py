@@ -30,6 +30,7 @@ def _report(tmp_path, reference=100.0, reproduced=120.0):
             "artifact_sha256": hashlib.sha256(reproduction_bytes).hexdigest(),
             "artifact_path": "reproduction.json",
             "primary_metric": "exact_task_rate",
+            "metric_json_pointer": "/summary/exact_task_rate",
             "value": reproduced,
         },
         "relative_tolerance": 0.20,
