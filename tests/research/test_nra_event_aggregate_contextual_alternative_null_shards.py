@@ -83,7 +83,7 @@ def test_aggregator_does_not_crash_when_one_seed_abstains_on_every_task(tmp_path
     first = paths[0]
     data = json.loads(first.read_text(encoding="utf-8"))
     row = data["results"][0]["per_seed"][0]
-    row.update({"proposed": 0, "abstained": 20, "tested": 0, "unavailable": 0, "accepted": 0})
+    row.update({"proposed": 0, "abstained": 20, "tested": 0, "unavailable": 0, "accepted": 0, "train_reuse_tested": 0, "train_reuse_accepted": 0})
     first.write_text(json.dumps(data), encoding="utf-8")
     result = aggregate(paths, bootstrap_replicates=1000)
     summary = result["family_results"][FAMILIES[0]]
@@ -111,7 +111,7 @@ def test_aggregator_rejects_verifier_counts_above_proposal_denominator(tmp_path)
     data["results"][0]["per_seed"][0]["tested"] = 11
     data["results"][0]["per_seed"][0]["unavailable"] = 0
     paths[0].write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ValueError, match="verifier counts exceed"):
+    with pytest.raises(ValueError, match="verifier counts do not sum to proposals"):
         aggregate(paths, bootstrap_replicates=1000)
 
 
