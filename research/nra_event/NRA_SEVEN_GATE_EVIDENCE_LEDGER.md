@@ -1877,3 +1877,33 @@ No gate status changed. No PR merged and no threshold modified.
 - No new G4 or G5 evidence was generated in this continuation; retain the prior bounded-only conclusions.
 
 No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5). No PR merged and no threshold changed.
+
+
+### 2026-12-31 extended continuation — G1/G2/G6/G7
+
+#### G1 — wide-null experiment is now wired to execute the full matrix
+- PR #92 latest head: `7df4442ab59e7fed10bf9551e5f9878ca78f61a7`. The 64-feature `wide_null_selection` family is kept distinct from the legacy 12-feature `high_dimensional_selection` family.
+- Added regression tests for sparse seed-level denominators: when fewer than 95% of seed-cluster bootstrap draws have a defined tested-proposal denominator, the tested-rate CI is explicitly `null`; the requested-task denominator interval remains reportable. Added a boolean-seed rejection test because Python booleans are integer subclasses.
+- Updated the G1 workflow push filter to include the wide-null branch. Dedicated run 52891229989 is queued; regression and workload-profile jobs are queued. The 240 family-seed shard matrix has not yet been confirmed launched or completed.
+- Correction to the earlier branch-reconciliation note: the 240-shard aggregator already includes requested-, proposed-, and tested-denominator estimates and seed-bootstrap valid fractions. Its intentional difference from the older 210-shard aggregator is that it suppresses an under-covered CI as `null` rather than failing the entire aggregate when fewer than 95% of bootstrap draws are defined. This is transparent missing-estimand handling, not a missing denominator safeguard. Preserve this behavior and its tests; do not silently convert undefined intervals to zero.
+
+#### G2 — separate validation demonstrations now test candidate selection failure
+- PR #90 latest head: `2c781a5655c5daad7cfeb9f66788732a9329917b`; still draft and mergeability-blocked.
+- Added a separate validation-augmented diagnostic to the strict unseen-motif-family benchmark. For each held-out task, two additional input/output demonstrations are generated from an independent RNG stream; train, validation, and untouched test inputs are explicitly checked for overlap. Shared-library discovery remains training-only.
+- The original six-demo baseline/library results remain intact. A separate equal-supervision diagnostic gives both conventional BFS and macro synthesis the same eight target-task demonstrations, measures how often the original training-fit macro candidate is rejected by validation, and reports validated baseline/library/hybrid exactness, search nodes, and seed-cluster confidence intervals. This is a diagnostic, not a replacement of the original result.
+- Updated the dedicated G2 workflow to run 30 independent seed clusters (234 held-out programs per seed), include the two validation examples, and allow a longer job timeout. Corrected the workflow event condition so the benchmark also runs on feature-branch pushes. The first run after that correction, 52891477905, is queued; its predecessor 52891216054 was cancelled by the subsequent workflow correction. No new accuracy result yet.
+
+#### G6 — explicit correction coverage and abstention accounting
+- PR #96 latest head: `c738ce172d6c5402a40ed047174a760910cc7831`; mergeable, still draft.
+- Refactored the selective denoiser to expose `hierarchical_suffix_denoise_selective_with_diagnostics`, preserving the original simple-return wrapper. Diagnostics account for every output position as corrected, singleton/unambiguous-context abstention, insufficient independent support, parent-confidence abstention, or already-agreed/no-correction.
+- Wired those counts into each noise-condition result in the G6 benchmark. Reports correction coverage separately from no-correction rate and explicitly warns that no-correction includes already-agreed labels; it is not predictive-model coverage. Added a regression test that the reason counts sum exactly to all processed positions.
+- Latest PR-triggered G6 robustness run 52891405150 and standard test runs 52891398156 / 52891405114 are queued. No tuning or disjoint confirmatory artifact has completed; no G6 pass is claimed.
+
+#### G7 — independent report now verifies raw bytes and the selected metric
+- PR #91 latest head: `891d0615ae9c0cfeb2defa286198b0ea5aae8ee7`; mergeable, still draft.
+- Strengthened `compare_independent_reproduction.py`: reference and reproduction must use the same 40-character frozen commit, distinct raw artifact files, relative paths contained within the report directory, matching SHA-256 checksums, and a JSON Pointer that selects the declared primary metric from each checksummed artifact. Symlink/path aliases resolving to the same file are rejected. Unreadable or tampered artifacts are errors.
+- Added tests for byte tampering, missing metric pointers, metric/value mismatch, commit mismatch, path traversal, aliased artifact paths, and missing report-directory verification. Updated the handoff document with the required report fields.
+- Fixed a test-fixture newline escaping issue before finalizing the latest test commit. Dedicated reproduction-package run 52891665031 and standard tests run 52891664982 are queued. Prior manifest/package CI success remains valid for the earlier validator version; this enhanced comparator still awaits CI.
+- No external group has submitted a clean-clone run. A valid comparator report can verify artifact integrity and numerical tolerance but cannot authenticate the group's independence. G7 remains open.
+
+No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5). No PR merged and no acceptance threshold changed.
