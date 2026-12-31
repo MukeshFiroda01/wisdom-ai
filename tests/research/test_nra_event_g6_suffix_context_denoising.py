@@ -246,6 +246,22 @@ def test_selective_denoiser_corrects_only_repeated_context_conflict_with_parent_
     assert cleaned[-1][1][1] == 0
 
 
+
+def test_selective_denoiser_does_not_count_repeated_positions_as_independent_traces():
+    from research.nra_event.stateful_suffix_noise_tolerant import (
+        hierarchical_suffix_denoise_selective,
+    )
+
+    # The same context appears three times inside one trace with mixed labels.
+    # It must not manufacture three independent votes for a correction.
+    examples = [((1, 0, 1, 0, 1, 0), (0, 0, 0, 0, 0, 1))]
+    cleaned = hierarchical_suffix_denoise_selective(
+        examples, context_length=1, prior_strength=1.0,
+        min_alternative_support=2, min_parent_confidence=0.90,
+    )
+    assert cleaned == tuple((tuple(x), tuple(y)) for x, y in examples)
+
+
 def test_selective_denoiser_rejects_invalid_confidence_and_support():
     from research.nra_event.stateful_suffix_noise_tolerant import (
         hierarchical_suffix_denoise_selective,
