@@ -291,14 +291,14 @@ def hierarchical_suffix_denoise_selective(
     examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
     min_alternative_support: int = 2, min_parent_confidence: float = 0.90,
 ) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
-    """Selective suffix denoising: preserve ambiguous observations by abstaining.
+    """Selective suffix denoising with trace-level, leave-one-trace-out evidence.
 
-    An observation is changed only when (1) its full suffix context has
-    conflicting labels, (2) after leave-one-out the alternative has at least
-    min_alternative_support independent occurrences in that same context,
-    and (3) the shorter-context parent assigns that alternative at least
-    min_parent_confidence. Singleton contexts are never rewritten. This is a
-    conservative diagnostic, not a guarantee that rare exceptions are noise.
+    A trace contributes at most one vote to a context/output pair. If the same
+    context has conflicting outputs within one trace, that trace contributes
+    no vote for that context. The target trace is excluded at every suffix
+    level before correction, preventing repeated positions or self-evidence
+    from masquerading as independent support. Singleton/ambiguous contexts
+    are preserved.
     """
     import math
 
@@ -312,12 +312,13 @@ def hierarchical_suffix_denoise_selective(
     if type(min_alternative_support) is not int or min_alternative_support < 1:
         raise ValueError("min_alternative_support must be a positive integer")
     if isinstance(min_parent_confidence, bool) or not isinstance(min_parent_confidence, (int, float)):
-        raise ValueError("min_parent_confidence must be in [0, 1]")
+        raise ValueError("min_parent_confidence must be in [0.5, 1]")
     confidence = float(min_parent_confidence)
     if not math.isfinite(confidence) or not 0.5 <= confidence <= 1.0:
         raise ValueError("min_parent_confidence must be in [0.5, 1]")
 
     normalized: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+    trace_votes: list[dict[tuple[tuple[int, ...], int], int]] = []
     counts: dict[tuple[tuple[int, ...], int], Counter[int]] = {}
     symbols: set[int] = set()
     for raw_events, raw_outputs in examples:
@@ -330,60 +331,82 @@ def hierarchical_suffix_denoise_selective(
             raise ValueError("each event trace must have one output per event")
         normalized.append((events, outputs))
         symbols.update(outputs)
+        within_trace: dict[tuple[tuple[int, ...], int], set[int]] = {}
         for index, output in enumerate(outputs):
             event = events[index]
             for length in range(min(context_length, index) + 1):
                 suffix = events[index-length:index]
-                counts.setdefault((suffix, event), Counter())[output] += 1
+                within_trace.setdefault((suffix, event), set()).add(output)
+        # A trace supplies one independent vote only when its label for a
+        # particular context is internally consistent.
+        votes = {
+            key: next(iter(labels))
+            for key, labels in within_trace.items()
+            if len(labels) == 1
+        }
+        trace_votes.append(votes)
+        for key, output in votes.items():
+            counts.setdefault(key, Counter())[output] += 1
 
     if not normalized or not symbols:
         return tuple((events, outputs) for events, outputs in normalized)
     alphabet = tuple(sorted(symbols))
 
-    def parent_distribution(suffix: tuple[int, ...], event: int) -> dict[int, float]:
+    def parent_distribution(
+        suffix: tuple[int, ...], event: int, excluded_trace: int
+    ) -> dict[int, float]:
         key = (suffix, event)
-        observed = counts.get(key, Counter())
+        observed = counts.get(key, Counter()).copy()
+        excluded = trace_votes[excluded_trace].get(key)
+        if excluded is not None:
+            observed[excluded] -= 1
+            if observed[excluded] <= 0:
+                del observed[excluded]
         if suffix and sum(observed.values()) < min_alternative_support:
-            return parent_distribution(suffix[1:], event)
+            return parent_distribution(suffix[1:], event, excluded_trace)
         if not suffix:
             total = sum(observed.values()) + strength * len(alphabet)
-            return {s: (observed.get(s, 0) + strength) / total for s in alphabet}
-        parent = parent_distribution(suffix[1:], event)
+            return {
+                symbol: (observed.get(symbol, 0) + strength) / total
+                for symbol in alphabet
+            }
+        parent = parent_distribution(suffix[1:], event, excluded_trace)
         total = sum(observed.values()) + strength
-        return {s: (observed.get(s, 0) + strength * parent[s]) / total for s in alphabet}
+        return {
+            symbol: (observed.get(symbol, 0) + strength * parent[symbol]) / total
+            for symbol in alphabet
+        }
 
     denoised = []
-    for events, outputs in normalized:
+    for trace_index, (events, outputs) in enumerate(normalized):
         corrected = []
         for index, target in enumerate(outputs):
             suffix = events[max(0, index-context_length):index]
-            local = counts.get((suffix, events[index]), Counter()).copy()
-            # A singleton context is observationally ambiguous: preserve it.
+            key = (suffix, events[index])
+            local = counts.get(key, Counter()).copy()
+            excluded = trace_votes[trace_index].get(key)
+            if excluded is not None:
+                local[excluded] -= 1
+                if local[excluded] <= 0:
+                    del local[excluded]
+            # Do not infer a correction from a single-label context.
             if len(local) <= 1:
                 corrected.append(target)
                 continue
-            local[target] -= 1
-            if local[target] <= 0:
-                del local[target]
-            if not local:
-                corrected.append(target)
-                continue
             alternative, support = min(
-                ((symbol, count) for symbol, count in local.items()),
-                key=lambda item: (-item[1], item[0]),
+                local.items(), key=lambda item: (-item[1], item[0])
             )
             if alternative == target or support < min_alternative_support:
                 corrected.append(target)
                 continue
             parent_suffix = suffix[1:] if suffix else ()
-            parent = parent_distribution(parent_suffix, events[index])
+            parent = parent_distribution(parent_suffix, events[index], trace_index)
             if parent.get(alternative, 0.0) >= confidence:
                 corrected.append(alternative)
             else:
                 corrected.append(target)
         denoised.append((events, tuple(corrected)))
     return tuple(denoised)
-
 
 def discover_hierarchical_suffix_selective_edsm(
     examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
