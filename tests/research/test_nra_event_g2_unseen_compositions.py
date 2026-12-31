@@ -30,6 +30,7 @@ def test_g2_has_432_unique_heldout_compositions_disjoint_from_training():
 def test_g2_one_seed_reports_baseline_and_library_against_same_heldout_programs():
     result = run_seed(20261217, train_examples=6, heldout_examples=4)
     assert result["heldout_unique_programs"] == 432
+    assert result["candidate_selector"] == "phrase_support"
     assert result["baseline"]["exact_heldout"] <= 432
     assert result["shared_library"]["exact_heldout"] <= 432
     assert len(result["baseline"]["per_task_exact"]) == 432
@@ -57,3 +58,29 @@ def test_g2_generator_audit_expands_nested_macros_and_counts_every_definition():
     assert audit["unintended_macro_bodies"] == [
         {"symbol": "learned_2", "expanded_body": [left, right, OP_NAMES[0]]}
     ]
+
+
+
+def test_g2_flat_macro_induction_never_builds_macros_from_macro_symbols():
+    from research.nra_event.program_library import learn_library
+
+    programs = [
+        ("add_one", "keep_even", "reverse"),
+        ("add_one", "keep_even", "sort"),
+        ("add_one", "keep_even", "unique"),
+        ("negate", "reverse", "sort"),
+        ("negate", "reverse", "unique"),
+        ("negate", "reverse", "rotate_left"),
+    ]
+    learned = learn_library(
+        programs,
+        min_frequency=2,
+        max_primitive_length=2,
+        max_primitives=8,
+        allow_nested_primitives=False,
+    )
+    assert learned.library
+    assert all(
+        not any(token in learned.library for token in body)
+        for body in learned.library.values()
+    )
