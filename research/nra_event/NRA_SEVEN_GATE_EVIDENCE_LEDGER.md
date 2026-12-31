@@ -1846,3 +1846,34 @@ No gate status changed. No PR merged and no threshold modified.
 - G1 PR #92: float comparison correction commit `9b07280e9e7552d91baac8fed39fc0bd3d373343`; push pytest run 52827000682 queued.
 - G7 PR #91: missing generator-path guard commit `e7dec1f8e6427cef38e27a7f765dd988b77b92e8`; push pytest and reproduction-package runs 52826556394 and 52826556389 queued.
 - PR #90 and PR #92 reported `mergeable=false` at inspection; do not merge. Resolve their base-branch conflicts only after preserving the exact experiment protocol and rerunning CI.
+
+
+
+### 2026-12-31 morning continuation — live CI and G6 selective redesign
+
+#### G6 — selective denoiser redesign in draft PR #96
+- Branch: `research/g6-selective-abstention-redesign-20261231`; latest commit `646b9cfb9566612663ed979a3cdca2ce5176e328`; draft PR #96 targets the exact parent branch `research/g6-leave-one-out-parent-backoff-20261229`.
+- Added a selective suffix denoiser that preserves singleton/ambiguous contexts and only changes a label when the full context is conflicting, alternative support remains after excluding the target trace, and the shorter-context parent supports that alternative at the predeclared confidence threshold.
+- Code review found and fixed two important methodological issues before claiming test success: (1) repeated positions within a single trace must not count as independent support, so each trace now contributes at most one vote per context and internally conflicting traces contribute no vote for that context; (2) context conflict must be checked before leave-one-trace-out, otherwise removing the target can collapse the remaining context to one label and incorrectly prevent all corrections.
+- Added tests for singleton preservation, repeated-context correction, invalid parameters, and within-trace pseudoreplication. Fixed the tuning selector test fixture to include the clean-advantage seed values required by the new eligibility rule. Added explicit validation that the selective denoiser requires a suffix context length.
+- PR #96 is mergeable and remains draft. Latest PR-triggered regression, primitive, and G6 robustness workflow runs are queued/pending (runs 52890246311, 52890246284, 52890246320). No G6 benchmark result or gate pass is claimed. The prior PR #89 candidate remains rejected by its negative clean-condition tuning evidence.
+
+#### G7 — provenance checks now CI-verified, independent reproduction still absent
+- PR #91 commit `e7dec1f8e6427cef38e27a7f765dd988b77b92e8` passed the standard tests workflow (run 52826556394) and the reproduction-package validation workflow (run 52826556389); the dedicated primitive test workflow also passed (run 52826567418).
+- These runs validate the manifest/path/checksum guard and package-validation tests. They do not constitute an independent clean-clone reproduction by a separate operator or group. G7 remains open.
+
+#### G2 — regression CI passed; strict audit result unchanged
+- PR #90 head `8c170ba723691fd8959c82e58c64bced2e197e1f` passed the standard repository tests workflow (run 52827547810).
+- The dedicated unseen-motif-family benchmark artifact was not produced by that run. Therefore the earlier five-seed point estimates and confidence intervals remain the only quantitative result; no new G2 accuracy claim or gate decision follows from the passing regression tests.
+- PR #90 remains mergeability-blocked by its diverged feature-branch base (15 commits ahead, 11 behind at comparison). Do not merge or change the frozen 95% criterion.
+
+#### G1 — 64-feature extension still lacks a completed full shard audit
+- PR #92's latest recorded full-suite push run 52827000682 was cancelled, not passed. The 30-seed × 8-family (240-shard) matrix and strict aggregate remain unverified.
+- The older sharded-audit branch still defines a 30-seed × 7-family (210-shard) run and lacks the 64-feature family; its aggregator also has additional denominator/bootstrap diagnostics not present verbatim in PR #92. These two lines of work must be reconciled rather than blindly overwriting one another. No G1 pass is claimed.
+- PR #92 remains diverged from its feature-branch base (21 commits ahead, 5 behind at comparison); preserve both the new wide-null family and the existing strict denominator/bootstrap safeguards during reconciliation.
+
+#### G3 / G4 / G5
+- G3 exhaustive finite-domain semantic-alias audit run 52759668604 completed successfully and uploaded artifact `nra-g3-finite-domain-semantic-classes` (SHA-256 `2876f9471456eb3a1b5371d18f70dcf1ad51a3c00a1f7f96df84e29847e75013`). This is finite-domain observational equivalence only; no global semantic-equivalence claim.
+- No new G4 or G5 evidence was generated in this continuation; retain the prior bounded-only conclusions.
+
+No gate status changed. Official scoreboard remains 3/7 bounded passes (G3/G4/G5). No PR merged and no threshold changed.
