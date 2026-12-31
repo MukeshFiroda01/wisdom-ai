@@ -345,7 +345,7 @@ def run(
 ) -> dict:
     if denoiser not in {"majority", "hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"}:
         raise ValueError("denoiser must be majority, hierarchical, hierarchical_leave_one_out, or hierarchical_selective")
-    if denoiser in {"hierarchical", "hierarchical_leave_one_out"} and suffix_context_length is None:
+    if denoiser in {"hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"} and suffix_context_length is None:
         raise ValueError("hierarchical denoising requires suffix_context_length")
     if len(seeds) < 10 or len(set(seeds)) != len(seeds):
         raise ValueError("at least ten unique seeds required")
