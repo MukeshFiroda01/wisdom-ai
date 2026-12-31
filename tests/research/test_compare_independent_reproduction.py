@@ -1,4 +1,5 @@
 import hashlib
+import json
 
 import pytest
 
@@ -6,8 +7,8 @@ from research.nra_event.compare_independent_reproduction import compare_reports
 
 
 def _report(tmp_path, reference=100.0, reproduced=120.0):
-    reference_bytes = b'{"reference": true}\\n'
-    reproduction_bytes = b'{"reproduction": true}\\n'
+    reference_bytes = (json.dumps({"summary": {"exact_task_rate": reference}}) + "\\n").encode()
+    reproduction_bytes = (json.dumps({"summary": {"exact_task_rate": reproduced}}) + "\\n").encode()
     (tmp_path / "reference.json").write_bytes(reference_bytes)
     (tmp_path / "reproduction.json").write_bytes(reproduction_bytes)
     return {
@@ -21,6 +22,7 @@ def _report(tmp_path, reference=100.0, reproduced=120.0):
             "artifact_sha256": hashlib.sha256(reference_bytes).hexdigest(),
             "artifact_path": "reference.json",
             "primary_metric": "exact_task_rate",
+            "metric_json_pointer": "/summary/exact_task_rate",
             "value": reference,
         },
         "reproduction": {
@@ -110,3 +112,20 @@ def test_external_reproduction_requires_artifact_bytes_to_be_available(tmp_path)
     result = compare_reports(report)
     assert not result["valid"]
     assert any("cannot be verified without a report directory" in error for error in result["errors"])
+
+
+
+def test_external_reproduction_binds_declared_metric_to_raw_json_value(tmp_path):
+    report = _report(tmp_path)
+    report["reproduction"]["value"] = 119.0
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("does not match the metric selected" in error for error in result["errors"])
+
+
+def test_external_reproduction_rejects_missing_metric_json_pointer(tmp_path):
+    report = _report(tmp_path)
+    del report["reference"]["metric_json_pointer"]
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("metric_json_pointer" in error for error in result["errors"])
