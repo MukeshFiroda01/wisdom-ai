@@ -68,3 +68,29 @@ def test_g2_validation_diagnostic_rejects_zero_validation_examples_before_runnin
 
     with pytest.raises(ValueError, match="validation_examples"):
         run_many([1, 2, 3, 4, 5], validation_examples=0)
+
+def test_run_many_aggregates_original_macro_validation_rejections(monkeypatch):
+    import research.nra_event.benchmark_g2_unseen_motif_families as benchmark
+
+    def fake_run_seed(seed, *args, **kwargs):
+        return {
+            "baseline": {"exact_rate": 1.0},
+            "shared_library_macro_only": {
+                "exact_rate": 0.8,
+                "solved": 2,
+                "per_task_solved": [True, False],
+            },
+            "hybrid_macro_then_bfs_fallback": {"exact_rate": 0.9},
+            "validation_augmented_equal_supervision": {
+                "validation_rejected_original_macro_candidates": 1,
+                "baseline": {"exact_rate": 1.0},
+                "shared_library_macro_only": {"exact_rate": 0.8},
+                "hybrid_macro_then_bfs_fallback": {"exact_rate": 0.9},
+            },
+            "library_structural_coverage_rate": 0.5,
+            "library_structural_coverage_per_task": [True, False],
+        }
+
+    monkeypatch.setattr(benchmark, "run_seed", fake_run_seed)
+    result = benchmark.run_many([1, 2, 3, 4, 5], bootstrap_replicates=1000)
+    assert result["summary"]["original_macro_candidate_validation_rejection_rate"] == 0.5
