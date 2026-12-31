@@ -118,6 +118,7 @@ def select_candidates_by_global_compression_cost(
     max_phrase_length: int = 3,
     min_task_support: int = 3,
     max_sweeps: int = 6,
+    allow_nested_primitives: bool = True,
 ) -> tuple[tuple[Program, ...], tuple[Program, ...], int]:
     """Coordinate-descent selection minimizing corpus description length.
 
@@ -144,6 +145,7 @@ def select_candidates_by_global_compression_cost(
             min_frequency=min_task_support,
             max_primitive_length=max_phrase_length,
             max_primitives=8,
+            allow_nested_primitives=allow_nested_primitives,
         )
         declaration_and_body_cost = sum(len(body) + 1 for body in learned.library.values())
         encoded_cost = sum(len(program) for program in learned.compressed_programs)
@@ -182,8 +184,17 @@ def discover_joint_library(
     max_phrase_length: int = 3,
     max_shared_phrases: int = 8,
     min_task_support: int = 3,
+    allow_nested_primitives: bool = True,
+    candidate_selector: str = "phrase_support",
+    selector_max_sweeps: int = 6,
 ) -> dict:
-    """Enumerate per-task exact-fit candidates and learn a shared library."""
+    """Enumerate exact-fit candidates and learn a shared library.
+
+    phrase_support is the original selector. global_compression_cost is a
+    predeclared ablation that selects candidates by coordinate descent on the
+    complete corpus description length. Both selectors use training examples
+    only; the alternative is diagnostic, not presumed better.
+    """
     candidate_sets = []
     examined_total = 0
     elapsed_total_ms = 0.0
@@ -197,22 +208,41 @@ def discover_joint_library(
         examined_total += examined
         elapsed_total_ms += elapsed_ms
 
-    chosen, selected_phrases = select_joint_candidates(
-        candidate_sets,
-        max_phrase_length=max_phrase_length,
-        max_shared_phrases=max_shared_phrases,
-        min_task_support=min_task_support,
-    )
+    selector_evaluations = 0
+    if candidate_selector == "phrase_support":
+        chosen, selected_phrases = select_joint_candidates(
+            candidate_sets,
+            max_phrase_length=max_phrase_length,
+            max_shared_phrases=max_shared_phrases,
+            min_task_support=min_task_support,
+        )
+    elif candidate_selector == "global_compression_cost":
+        chosen, selected_phrases, selector_evaluations = (
+            select_candidates_by_global_compression_cost(
+                candidate_sets,
+                max_phrase_length=max_phrase_length,
+                min_task_support=min_task_support,
+                max_sweeps=selector_max_sweeps,
+                allow_nested_primitives=allow_nested_primitives,
+            )
+        )
+    else:
+        raise ValueError(
+            "candidate_selector must be 'phrase_support' or 'global_compression_cost'"
+        )
     learned = learn_library(
         chosen,
         min_frequency=min_task_support,
         max_primitive_length=max_phrase_length,
         max_primitives=max_shared_phrases,
+        allow_nested_primitives=allow_nested_primitives,
     )
     return {
         "chosen_programs": chosen,
         "candidate_sets": tuple(candidate_sets),
         "selected_phrases": selected_phrases,
+        "candidate_selector": candidate_selector,
+        "selector_evaluations": selector_evaluations,
         "library": learned.library,
         "candidate_counts_per_task": [len(candidates) for candidates in candidate_sets],
         "candidates_examined_total": examined_total,
