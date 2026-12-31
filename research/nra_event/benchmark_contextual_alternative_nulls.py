@@ -25,6 +25,7 @@ FAMILIES = (
     "smooth_nonlinear",
     "heavy_tail_contamination",
     "high_dimensional_selection",
+    "wide_null_selection",
 )
 
 
@@ -72,7 +73,7 @@ def _sample(
         contaminated = rng.random(n) < 0.03
         eps[contaminated] *= 25.0
         y = base + noise * eps
-    elif family == "high_dimensional_selection":
+    elif family in {"high_dimensional_selection", "wide_null_selection"}:
         # Null response has no context switch; many correlated split candidates
         # create a deliberate feature/threshold selection challenge.
         y = 0.2 + 0.15 * x_core[:, 1] + noise * rng.standard_t(3, n) / sqrt(3.0)
@@ -97,6 +98,45 @@ def _wilson(k: int, n: int):
     return [max(0.0, c-r), min(1.0, c+r)]
 
 
+
+def _seed_cluster_interval(per_seed, *, tasks_per_seed: int, replicates: int, seed: int):
+    """Bootstrap independent seeds, preserving all within-seed task dependence."""
+    accepted = np.asarray([row["accepted"] for row in per_seed], dtype=np.float64)
+    proposed = np.asarray([row["proposed"] for row in per_seed], dtype=np.float64)
+    tested = np.asarray([row["tested"] for row in per_seed], dtype=np.float64)
+    requested = np.full(len(per_seed), float(tasks_per_seed))
+    rates = accepted / requested
+    rng = np.random.default_rng(seed)
+    indices = rng.integers(0, len(per_seed), size=(replicates, len(per_seed)))
+    all_task_draws = rates[indices].mean(axis=1)
+    proposed_totals = proposed[indices].sum(axis=1)
+    tested_totals = tested[indices].sum(axis=1)
+    accepted_totals = accepted[indices].sum(axis=1)
+    valid_proposed = proposed_totals > 0
+    valid_tested = tested_totals > 0
+    proposed_draws = accepted_totals[valid_proposed] / proposed_totals[valid_proposed]
+    tested_draws = accepted_totals[valid_tested] / tested_totals[valid_tested]
+    proposed_ci = (
+        [float(x) for x in np.quantile(proposed_draws, [0.025, 0.975])]
+        if valid_proposed.mean() >= 0.95 else None
+    )
+    tested_ci = (
+        [float(x) for x in np.quantile(tested_draws, [0.025, 0.975])]
+        if valid_tested.mean() >= 0.95 else None
+    )
+    return {
+        "all_requested_mean": float(rates.mean()),
+        "all_requested_95_ci": [float(x) for x in np.quantile(all_task_draws, [0.025, 0.975])],
+        "among_proposed_pooled": float(accepted.sum() / proposed.sum()) if proposed.sum() else None,
+        "among_proposed_95_ci": proposed_ci,
+        "among_proposed_valid_bootstrap_fraction": float(valid_proposed.mean()),
+        "among_tested_pooled": float(accepted.sum() / tested.sum()) if tested.sum() else None,
+        "among_tested_95_ci": tested_ci,
+        "among_tested_valid_bootstrap_fraction": float(valid_tested.mean()),
+    }
+
+
+
 def run(
     tasks_per_family: int = 20,
     seeds: tuple[int, ...] = tuple(range(20261231, 20261261)),
@@ -105,11 +145,14 @@ def run(
     noise: float = 0.04,
     alpha: float = 0.05,
     families: tuple[str, ...] = FAMILIES,
+    bootstrap_replicates: int = 10_000,
 ):
     if tasks_per_family < 1 or not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("positive task count and unique seeds required")
     if train_size < 60 or validation_size < 40 or noise <= 0 or not 0 < alpha < 1:
         raise ValueError("invalid sample sizes, noise, or alpha")
+    if type(bootstrap_replicates) is not int or bootstrap_replicates < 1000:
+        raise ValueError("bootstrap_replicates must be an integer >= 1000")
     if not families or len(set(families)) != len(families) or any(name not in FAMILIES for name in families):
         raise ValueError("families must be a non-empty unique subset of the predeclared families")
     results = []
@@ -125,8 +168,9 @@ def run(
                       "train_reuse_tested": 0, "train_reuse_accepted": 0}
             seed_reasons = {}
             for _ in range(tasks_per_family):
-                xt, yt = _sample(rng, family, train_size, noise)
-                xv, yv = _sample(rng, family, validation_size, noise)
+                feature_count = 64 if family == "wide_null_selection" else 12
+                xt, yt = _sample(rng, family, train_size, noise, feature_count=feature_count)
+                xv, yv = _sample(rng, family, validation_size, noise, feature_count=feature_count)
                 examples = [(row, (float(target),)) for row, target in zip(xt, yt)]
                 candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
                     examples, max_features=2, minimum_improvement_bic=6.0
@@ -170,6 +214,11 @@ def run(
                     pass
             per_seed.append({"seed": seed, **counts, "abstention_reasons": seed_reasons})
         requested = tasks_per_family * len(seeds)
+        cluster_interval = _seed_cluster_interval(
+            per_seed, tasks_per_seed=tasks_per_family,
+            replicates=bootstrap_replicates,
+            seed=2026122900 + FAMILIES.index(family),
+        )
         results.append({
             "family": family,
             "is_null_control": family != "true_switch",
@@ -182,8 +231,24 @@ def run(
             "p_values_unavailable": unavailable,
             "independent_verifier_accepts": accepted,
             "independent_acceptance_rate_among_proposed": accepted / proposed if proposed else None,
+            "independent_acceptance_rate_among_tested": accepted / tested if tested else None,
+            "independent_acceptance_wilson95_among_tested": _wilson(accepted, tested),
             "independent_acceptance_wilson95_among_proposed": _wilson(accepted, proposed),
-            "independent_false_accept_rate_among_requested": accepted / requested,
+            "independent_acceptance_rate_among_requested": accepted / requested,
+            "independent_false_accept_rate_among_requested": (
+                accepted / requested if family != "true_switch" else None
+            ),
+            "independent_false_accept_rate_among_tested": (
+                accepted / tested if family != "true_switch" and tested else None
+            ),
+            "independent_acceptance_seed_cluster_mean_all_requested": cluster_interval["all_requested_mean"],
+            "independent_acceptance_seed_cluster_95_ci_all_requested": cluster_interval["all_requested_95_ci"],
+            "independent_acceptance_seed_cluster_acceptance_among_proposed": cluster_interval["among_proposed_pooled"],
+            "independent_acceptance_seed_cluster_95_ci_among_proposed": cluster_interval["among_proposed_95_ci"],
+            "independent_acceptance_seed_cluster_valid_fraction_among_proposed": cluster_interval["among_proposed_valid_bootstrap_fraction"],
+            "independent_acceptance_seed_cluster_acceptance_among_tested": cluster_interval["among_tested_pooled"],
+            "independent_acceptance_seed_cluster_95_ci_among_tested": cluster_interval["among_tested_95_ci"],
+            "independent_acceptance_seed_cluster_valid_fraction_among_tested": cluster_interval["among_tested_valid_bootstrap_fraction"],
             "invalid_train_reuse_accepts": train_reuse_accepted,
             "invalid_train_reuse_tested": train_reuse_tested,
             "invalid_train_reuse_acceptance_rate": (
@@ -201,14 +266,17 @@ def run(
             "primary_verification_uses_independent_validation": True,
             "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
             "correlation_x0_x5": 0.95, "correlation_x1_x6": 0.90,
+            "feature_count_by_family": {name: (64 if name == "wide_null_selection" else 12) for name in families},
+            "seed_cluster_bootstrap_unit": "independent seed; all tasks from a seed resampled together",
+            "seed_cluster_bootstrap_replicates": bootstrap_replicates,
             "no_frozen_threshold_or_gate_floor_changed": True,
         },
         "results": results,
         "limitations": [
             "Synthetic stress mechanisms; no claim of broad real-world null coverage.",
-            "Task-level Wilson intervals do not account for seed clustering.",
+            "Wilson intervals are task-level descriptive intervals; seed-cluster intervals are the primary uncertainty summary.",
             "The leaked train-reuse comparator is intentionally invalid and is not a performance result.",
-            "The high-dimensional family remains 12-dimensional with max_features=2.",
+            "The legacy high_dimensional_selection family remains 12-dimensional; wide_null_selection is the separate 64-dimensional family.",
             "This is exploratory and does not establish G1 passage.",
         ],
     }
@@ -223,7 +291,8 @@ if __name__ == "__main__":
     parser.add_argument("--noise", type=float, default=0.04)
     parser.add_argument("--alpha", type=float, default=0.05)
     parser.add_argument("--families", nargs="+", choices=FAMILIES, default=list(FAMILIES))
+    parser.add_argument("--bootstrap-replicates", type=int, default=10_000)
     args = parser.parse_args()
     print(json.dumps(run(args.tasks_per_family, tuple(args.seeds), args.train_size,
                          args.validation_size, args.noise, args.alpha,
-                         tuple(args.families)), indent=2))
+                         tuple(args.families), args.bootstrap_replicates), indent=2))

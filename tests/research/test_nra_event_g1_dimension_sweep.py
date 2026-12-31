@@ -55,6 +55,7 @@ def test_dimension_sweep_reports_predeclared_null_task_counts():
         "smooth_nonlinear",
         "heavy_tail_contamination",
         "high_dimensional_selection",
+        "wide_null_selection",
     ],
 )
 def test_dimension_sweep_uses_common_random_numbers_for_core_and_response(family):
@@ -67,3 +68,42 @@ def test_dimension_sweep_uses_common_random_numbers_for_core_and_response(family
     np.testing.assert_array_equal(x12, x48[:, :12])
     np.testing.assert_array_equal(y12, y48)
     assert x48.shape == (80, 48)
+
+
+def test_wide_null_selection_family_is_actually_64_dimensional():
+    from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES
+
+    assert "wide_null_selection" in FAMILIES
+    x, y = _sample(
+        np.random.default_rng(2201), "wide_null_selection", 100, 0.04,
+        feature_count=64,
+    )
+    assert x.shape == (100, 64)
+    assert y.shape == (100,)
+
+
+def test_g1_alternative_null_interval_resamples_independent_seed_clusters():
+    from research.nra_event.benchmark_contextual_alternative_nulls import (
+        _seed_cluster_interval,
+    )
+
+    rows = [
+        {"seed": 1, "accepted": 0, "proposed": 5, "tested": 4},
+        {"seed": 2, "accepted": 1, "proposed": 10, "tested": 8},
+        {"seed": 3, "accepted": 0, "proposed": 0, "tested": 0},
+        {"seed": 4, "accepted": 1, "proposed": 5, "tested": 5},
+    ]
+    result = _seed_cluster_interval(
+        rows, tasks_per_seed=10, replicates=2000, seed=12345
+    )
+    estimate = result["all_requested_mean"]
+    interval = result["all_requested_95_ci"]
+    assert estimate == pytest.approx(0.05)
+    assert len(interval) == 2
+    assert 0.0 <= interval[0] <= estimate <= interval[1] <= 1.0
+    assert result["among_proposed_pooled"] == pytest.approx(2 / 20)
+    assert len(result["among_proposed_95_ci"]) == 2
+    assert result["among_proposed_valid_bootstrap_fraction"] >= 0.95
+    assert result["among_tested_pooled"] == pytest.approx(2 / 17)
+    assert len(result["among_tested_95_ci"]) == 2
+    assert result["among_tested_valid_bootstrap_fraction"] >= 0.95

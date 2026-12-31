@@ -1,3 +1,5 @@
+import pytest
+
 from research.nra_event import benchmark_contextual_global_baseline_sensitivity as sensitivity
 from types import SimpleNamespace
 
@@ -272,5 +274,5 @@ def test_null_sensitivity_aggregator_computes_seed_clustered_rates(tmp_path):
     assert result["seed_count"] == 30
     assert family["strict"]["counts"]["accepted"] == 0
     assert family["minimum_bic_global_baseline"]["counts"]["accepted"] == 30
-    assert abs(family["diagnostic_minus_strict_verifier_acceptance_rate"] - 0.05) < 1e-12
+    assert family["diagnostic_minus_strict_verifier_acceptance_rate"] == pytest.approx(0.05, abs=1e-12)
     assert result["gate_pass_claimed"] is False
