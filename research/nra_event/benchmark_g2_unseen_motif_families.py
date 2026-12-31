@@ -77,6 +77,8 @@ def run_seed(seed: int, train_examples: int = 6, heldout_examples: int = 8, vali
         max_phrase_length=2,
         max_shared_phrases=len(ALL_MOTIFS),
         min_task_support=3,
+        allow_nested_primitives=False,
+        candidate_selector="phrase_support",
     )
     library = discovery["library"]
     baseline_exact = library_exact = baseline_solved = library_solved = 0
@@ -284,7 +286,9 @@ def run_many(seeds, train_examples=6, heldout_examples=8, bootstrap_replicates=1
             "dsl_operator_count": len(OP_NAMES),
             "primitive_semantics": "supplied identically to both methods",
             "baseline": "conventional breadth-first enumerative synthesis, depth 3",
-            "library_method": "training-only joint macro discovery then synthesis to depth 2; macro-only score reported separately from hybrid fallback",
+            "library_method": "training-only joint macro discovery with flat non-nested learned macros then synthesis to depth 2; macro-only score reported separately from hybrid fallback",
+            "allow_nested_primitives": False,
+            "candidate_selector": "phrase_support",
             "hybrid_fallback": "if and only if macro search finds no training-consistent candidate, use conventional BFS depth 3; fallback decision uses training fit only",
             "selection_uses_heldout": False,
             "acceptance_floor": 0.95,
