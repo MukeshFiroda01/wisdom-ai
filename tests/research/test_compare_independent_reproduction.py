@@ -92,3 +92,21 @@ def test_external_reproduction_rejects_commit_mismatch_and_path_escape(tmp_path)
     assert not result["valid"]
     assert any("same frozen source commit" in error for error in result["errors"])
     assert any("escapes the report directory" in error for error in result["errors"])
+
+
+
+def test_external_reproduction_rejects_distinct_names_resolving_to_same_file(tmp_path):
+    report = _report(tmp_path)
+    (tmp_path / "sub").mkdir()
+    report["reproduction"]["artifact_path"] = "sub/../reference.json"
+    report["reproduction"]["artifact_sha256"] = report["reference"]["artifact_sha256"]
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("distinct raw artifact files" in error for error in result["errors"])
+
+
+def test_external_reproduction_requires_artifact_bytes_to_be_available(tmp_path):
+    report = _report(tmp_path)
+    result = compare_reports(report)
+    assert not result["valid"]
+    assert any("cannot be verified without a report directory" in error for error in result["errors"])
