@@ -287,18 +287,21 @@ def discover_hierarchical_suffix_leave_one_out_edsm(
     return discover_edsm_mealy(cleaned)
 
 
-def hierarchical_suffix_denoise_selective(
+def hierarchical_suffix_denoise_selective_with_diagnostics(
     examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
     min_alternative_support: int = 2, min_parent_confidence: float = 0.90,
-) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
-    """Selective suffix denoising with trace-level, leave-one-trace-out evidence.
+) -> tuple[
+    tuple[tuple[tuple[int, ...], tuple[int, ...]], ...],
+    dict[str, int],
+]:
+    """Return selectively denoised traces and explicit correction/abstention counts.
 
     A trace contributes at most one vote to a context/output pair. If the same
     context has conflicting outputs within one trace, that trace contributes
     no vote for that context. The target trace is excluded at every suffix
     level before correction, preventing repeated positions or self-evidence
     from masquerading as independent support. Singleton/ambiguous contexts
-    are preserved.
+    are preserved and counted as no-correction abstentions.
     """
     import math
 
@@ -317,6 +320,14 @@ def hierarchical_suffix_denoise_selective(
     if not math.isfinite(confidence) or not 0.5 <= confidence <= 1.0:
         raise ValueError("min_parent_confidence must be in [0.5, 1]")
 
+    diagnostics = {
+        "total_positions": 0,
+        "corrected_positions": 0,
+        "singleton_or_unambiguous_context_abstentions": 0,
+        "insufficient_independent_support_abstentions": 0,
+        "parent_confidence_abstentions": 0,
+        "already_agreed_no_correction": 0,
+    }
     normalized: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
     trace_votes: list[dict[tuple[tuple[int, ...], int], int]] = []
     counts: dict[tuple[tuple[int, ...], int], Counter[int]] = {}
@@ -337,8 +348,6 @@ def hierarchical_suffix_denoise_selective(
             for length in range(min(context_length, index) + 1):
                 suffix = events[index-length:index]
                 within_trace.setdefault((suffix, event), set()).add(output)
-        # A trace supplies one independent vote only when its label for a
-        # particular context is internally consistent.
         votes = {
             key: next(iter(labels))
             for key, labels in within_trace.items()
@@ -348,8 +357,9 @@ def hierarchical_suffix_denoise_selective(
         for key, output in votes.items():
             counts.setdefault(key, Counter())[output] += 1
 
+    diagnostics["total_positions"] = sum(len(outputs) for _, outputs in normalized)
     if not normalized or not symbols:
-        return tuple((events, outputs) for events, outputs in normalized)
+        return tuple((events, outputs) for events, outputs in normalized), diagnostics
     alphabet = tuple(sorted(symbols))
 
     def parent_distribution(
@@ -384,9 +394,8 @@ def hierarchical_suffix_denoise_selective(
             suffix = events[max(0, index-context_length):index]
             key = (suffix, events[index])
             full_context = counts.get(key, Counter())
-            # Conflict is assessed before leave-one-trace-out. After exclusion,
-            # the remaining evidence is expected to favor one alternative.
             if len(full_context) <= 1:
+                diagnostics["singleton_or_unambiguous_context_abstentions"] += 1
                 corrected.append(target)
                 continue
             local = full_context.copy()
@@ -395,20 +404,43 @@ def hierarchical_suffix_denoise_selective(
                 local[excluded] -= 1
                 if local[excluded] <= 0:
                     del local[excluded]
+            if not local:
+                diagnostics["insufficient_independent_support_abstentions"] += 1
+                corrected.append(target)
+                continue
             alternative, support = min(
                 local.items(), key=lambda item: (-item[1], item[0])
             )
-            if alternative == target or support < min_alternative_support:
+            if alternative == target:
+                diagnostics["already_agreed_no_correction"] += 1
+                corrected.append(target)
+                continue
+            if support < min_alternative_support:
+                diagnostics["insufficient_independent_support_abstentions"] += 1
                 corrected.append(target)
                 continue
             parent_suffix = suffix[1:] if suffix else ()
             parent = parent_distribution(parent_suffix, events[index], trace_index)
             if parent.get(alternative, 0.0) >= confidence:
+                diagnostics["corrected_positions"] += 1
                 corrected.append(alternative)
             else:
+                diagnostics["parent_confidence_abstentions"] += 1
                 corrected.append(target)
         denoised.append((events, tuple(corrected)))
-    return tuple(denoised)
+    return tuple(denoised), diagnostics
+
+
+def hierarchical_suffix_denoise_selective(
+    examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
+    min_alternative_support: int = 2, min_parent_confidence: float = 0.90,
+) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
+    cleaned, _ = hierarchical_suffix_denoise_selective_with_diagnostics(
+        examples, context_length=context_length, prior_strength=prior_strength,
+        min_alternative_support=min_alternative_support,
+        min_parent_confidence=min_parent_confidence,
+    )
+    return cleaned
 
 def discover_hierarchical_suffix_selective_edsm(
     examples: Sequence[Trace], *, context_length: int, prior_strength: float = 4.0,
