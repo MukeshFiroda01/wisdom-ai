@@ -30,6 +30,10 @@ on:
       - "tests/research/test_nra_event_aggregate_contextual_alternative_null_shards.py"
       - ".github/workflows/nra-g1-alternative-null-audit.yml"
 
+concurrency:
+  group: g1-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
