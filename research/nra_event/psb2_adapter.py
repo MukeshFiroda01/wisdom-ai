@@ -27,10 +27,11 @@ PSB2_PROBLEMS = (
     "solve-boolean", "spin-words", "square-digits", "substitution-cipher",
     "twitter", "vector-distance",
 )
-# Dataset-level license declared on the Zenodo record. This is distinct from
-# the EPL-2.0 license of the optional psb2-python sampling library.
+# The Zenodo record page exposes a Rights/License heading but the retrieved
+# metadata does not expose a license value. Do not infer a dataset license from
+# the optional psb2-python library's EPL-2.0 license.
 PSB2_DATASET_VERSION = "1.0.1"
-PSB2_DATASET_LICENSE = "MIT"
+PSB2_DATASET_LICENSE = "UNVERIFIED"
 PSB2_DATASET_DOI = "10.5281/zenodo.5084812"
 PSB2_DATASET_RECORD_URL = "https://zenodo.org/records/5084812"
 _BASE_URL = "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets"
@@ -187,9 +188,10 @@ def load_psb2_split(
     using one local RNG. The random pool is streamed once; memory use is
     O(n_train+n_test), not O(dataset size).
 
-    The Zenodo dataset record declares MIT for version 1.0.1. The optional
+    The Zenodo record identifies dataset version 1.0.1, but its retrieved
+    Rights/License metadata does not expose a license value. The optional
     psb2-python sampling library has a separate EPL-2.0 license; this adapter
-    does not import that library.
+    does not import that library. Dataset reuse terms remain unverified.
     """
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
