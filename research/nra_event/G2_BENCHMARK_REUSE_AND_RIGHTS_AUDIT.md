@@ -16,9 +16,9 @@
 | Candidate | Reuse classification | Fit | Blocking issues / conditions |
 |---|---|---|---|
 | PSB2 v1.0.1 | Adapt (adapter exists), currently blocked | 25 general program-synthesis problem families; edge and random examples; recommended all-edge training protocol | Dataset rights are not stated in retrieved Zenodo metadata; do not download or run until confirmed. |
-| SyGuS-Org/benchmarks | Existing collection, not yet authorized | Formal SyGuS tasks and public competition history | No root LICENSE found; README warns of duplicates/errors; audit each selected file and track. |
-| DreamCoder `ellisk42/ec` | Adapt / isolate | Actual wake-sleep library learning; can disable neural recognition model and test symbolic library learning | MIT notice's copyright-holder mismatch; OCaml 4.06.1-era toolchain, git submodules, old Python stack, high integration and maintenance cost. Do not vendor into NRA. |
-| `shack/synth` | Integrate as isolated comparator after task-fit audit | MIT; Python >=3.12; Z3-based CEGIS and shortest loop-free synthesis; non-neural; benchmark harness included | Formal specs rather than raw demonstrations; loop-free scope; task/benchmark provenance and license must be checked per source. No direct GCD/loop support assumed. |
+| SyGuS-Org/benchmarks (`13c8deb68a873635879c9a69bc78caebd340f646`) | Existing collection, not yet authorized | Formal SyGuS tasks and public competition history | No root LICENSE found; README warns of duplicates/errors; audit each selected file and track. |
+| DreamCoder `ellisk42/ec` (`cb0e63f5c33cd2de360b791038b0f5272750270e`) | Adapt / isolate | Actual wake-sleep library learning; can disable neural recognition model and test symbolic library learning | MIT notice's copyright-holder mismatch; OCaml 4.06.1-era toolchain, git submodules, old Python stack, high integration and maintenance cost. Do not vendor into NRA. |
+| `shack/synth` (`556b529433d0f4b73c9cd5c05671528fa48458ed`) | Integrate as isolated comparator after task-fit audit | MIT; Python >=3.12; Z3-based CEGIS and shortest loop-free synthesis; non-neural; benchmark harness included | Formal specs rather than raw demonstrations; loop-free scope; task/benchmark provenance and license must be checked per source. No direct GCD/loop support assumed. |
 | Existing NRA bounded-loop synthesizer | Existing | Uses the current demonstration/task interface for the PSB2 GCD pilot | One task family only; no evidence yet for shared-library selection or 200 unseen task families. |
 
 ## Fair-comparison requirements
