@@ -89,3 +89,34 @@ def test_aggregator_rejects_protocol_mismatch(tmp_path):
     paths[0].write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="protocol mismatch"):
         aggregate(paths, bootstrap_replicates=1000)
+
+
+def test_aggregator_reports_fdr_among_proposals_and_keeps_zero_proposal_seed(tmp_path):
+    paths = _write_all(tmp_path)
+    zero_seed = EXPECTED_SEEDS[0]
+    for path in paths:
+        if not path.name.startswith(f"{zero_seed}-"):
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        row = data["results"][0]["per_seed"][0]
+        row.update({
+            "proposed": 0,
+            "abstained": 20,
+            "tested": 0,
+            "unavailable": 0,
+            "accepted": 0,
+            "train_reuse_tested": 0,
+            "train_reuse_accepted": 0,
+        })
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    result = aggregate(paths, bootstrap_replicates=1000)
+    nulls = result["combined_nulls"]
+    assert nulls["false_discovery_rate_among_proposed_pooled"] == pytest.approx(0.10)
+    assert len(nulls["wilson95_false_discovery_rate_among_proposed_descriptive"]) == 2
+    assert len(nulls["seed_cluster_bootstrap_95_ci_false_discovery_rate_among_proposed"]) == 2
+    assert nulls["seed_count_with_proposed_candidates"] == 29
+    assert nulls["seed_count_with_tested_proposals"] == 29
+    zero_seed_row = next(row for row in nulls["per_seed"] if row["seed"] == zero_seed)
+    assert zero_seed_row["false_discovery_rate_among_proposed"] is None
+    assert zero_seed_row["verifier_acceptance_rate_among_tested"] is None
