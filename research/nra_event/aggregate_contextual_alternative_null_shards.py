@@ -220,7 +220,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             "verifier_acceptance_rate_among_proposed_pooled": (
                 pooled_accepted / pooled_proposed if pooled_proposed else None
             ),
-            "wilson95_false_discovery_rate_among_proposed_descriptive": _wilson(
+            "wilson95_verifier_acceptance_rate_among_proposed_descriptive": _wilson(
                 pooled_accepted, pooled_proposed
             ),
             "mean_seed_verifier_acceptance_rate_among_proposed": float(np.mean([
@@ -260,6 +260,9 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     )
     combined_nulls["false_discovery_rate_among_proposed_95_ci"] = (
         combined_nulls["seed_cluster_bootstrap_95_ci_verifier_acceptance_rate_among_proposed"]
+    )
+    combined_nulls["false_discovery_rate_among_proposed_wilson95_descriptive"] = (
+        combined_nulls["wilson95_verifier_acceptance_rate_among_proposed_descriptive"]
     )
     combined_nulls["per_seed_false_discovery_rate_among_proposed"] = [
         {
