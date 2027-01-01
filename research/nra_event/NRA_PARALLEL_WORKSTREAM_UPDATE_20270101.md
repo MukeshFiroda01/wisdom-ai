@@ -492,3 +492,27 @@ All four PRs remain open, draft, unmerged. No threshold changed, no gate promote
 3. For G2, execute the corrected shack/synth smoke and keep PSB2 blocked until rights are resolved; build diverse unseen task families and a fair reusable-library baseline.
 4. For G6, inspect the selective tuning artifact once available; only execute disjoint 30-seed confirmation if the frozen selector chooses an eligible candidate.
 5. For G7, continue internal package validation and exact clean-clone work; do not label internal execution as unaffiliated independence.
+## 2027-01-01 continuation — G6 confirmation workflow activation and latest-head CI
+
+### G6 workflow correction
+
+Inspection of the G6 workflow showed the tuning job was explicitly restricted to push events, while the pull-request event only ran regression. This meant the active PR validation could never produce the tuning artifact needed to evaluate the frozen selector. Removed the push-only condition from the tuning job and removed the push-only condition from confirmatory; confirmation remains strictly conditional on the tuning job's frozen `has_candidate == true` output. The tuning and confirmation seed sets remain disjoint, and the exact tuning artifact SHA-256 is still passed into confirmation.
+
+Commit: 0908bfbd66ee3fc5fc673e3cfb75f9cfc81e5372 on PR #99. A new PR run `53109938997` was created with regression job queued; tuning/confirmation are downstream and will only be scheduled after their dependencies resolve. A push run `53109935396` was also created. No tuning or confirmatory artifact exists yet. This is workflow activation correction, not a scientific result.
+
+### G1 fit-cost workflow
+
+Added per-ref concurrency to `.github/workflows/nra-g1-fit-cost-profiler.yml` in commit `84597d59df8bcb69576e5e80f37bae45c20dfd1e` on PR #85. The workflow already contains paired legacy-vs-reused-global-fit profiling and tests. Existing code reuses the global fit produced by contextual discovery rather than repeating a caller-side global fit; the test asserts identical candidate/reason/global model and exactly 22 fewer support-fit attempts for a small fixed example. This is a bounded implementation optimization, not evidence of a large end-to-end speedup. The dedicated profiler workflow did not appear in the latest commit's run list, so no profiler artifact is claimed.
+
+### Latest PR heads and relevant workflow runs
+
+- PR #85 head `84597d59df8bcb69576e5e80f37bae45c20dfd1e`, open/draft/unmerged. Latest G1 runs include primitive tests `53109865771` (correlation sweep, global-abstention regression, primitive tests, high-dimensional null sweep queued), alternative-null PR regression `53109865774` queued (workload-profile skipped on PR by design), and push alternative-null run `53109224194` queued (regression and workload profile; matrix shards depend on regression completion). The three commits after `fa658d86601596313d1f097419f4d170ba73cb32` changed only workflow concurrency and the workload audit note; the discovery implementation remained unchanged. The push run is therefore code-relevant, but no shard artifact yet.
+- PR #100 head `0bd5636907ee213e7617bff4f61d3663164140b8`, open/draft/unmerged. Current smoke run `53109445708`, PSB2 pilot `53109445774`, primitive tests `53109445716`, and general tests `53109445718` queued. PSB2 external-data job remains rights-gated; regression can run.
+- PR #99 head `0908bfbd66ee3fc5fc673e3cfb75f9cfc81e5372`, open/draft/unmerged. G6 tuning run `53109938997` (PR) and `53109935396` (push) queued. New PR workflow should schedule tuning after regression; confirmatory is conditional on selector eligibility. No new output yet.
+- PR #91 head `0f9ca57aa4f3f2e284285f3f6300b3fd796e0e94`, open/draft/unmerged. G7 package validation run `53109250784` queued; no artifact yet.
+
+### Execution limits and next action
+
+Current connector can inspect and rerun failed/cancelled jobs but exposes no workflow-dispatch or queued-job-start action. Do not claim control over GitHub runner scheduling. The workflow commits now create appropriate runs, but their jobs remain queued/pending. Avoid more commits to these branches until current jobs finish, because each commit creates/cancels additional runs and adds queue churn.
+
+Next: poll the exact run IDs above; once completed, download raw artifacts, verify hashes/schema/seed coverage and independently recalculate critical summaries. Preserve PSB2 rights gate. If G6 selector finds no eligible configuration, report no candidate and do not run confirmation. No PR merged, no thresholds changed, no gate promoted, no external disclosure.
