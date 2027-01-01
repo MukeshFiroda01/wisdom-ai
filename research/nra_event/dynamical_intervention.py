@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from research.nra_event.g4_shared_estimator import fit_linear_with_intercept
+
 FloatArray = NDArray[np.float64]
 
 
@@ -94,15 +96,11 @@ def generate_transitions(
 
 
 def fit_transition_model(data: TransitionData) -> TransitionModel:
-    design = np.column_stack((data.state, data.control, np.ones(data.state.size)))
-    if design.ndim != 2 or design.shape[0] < 4 or not np.all(np.isfinite(design)):
-        raise ValueError("invalid transition design")
+    features = np.column_stack((data.state, data.control))
     if data.next_state.shape != data.state.shape or not np.all(np.isfinite(data.next_state)):
         raise ValueError("invalid next-state values")
-    solution, _, _, _ = np.linalg.lstsq(design, data.next_state, rcond=None)
-    if not np.all(np.isfinite(solution)):
-        raise ValueError("non-finite transition fit")
-    return TransitionModel(solution[:2].astype(np.float64), float(solution[2]))
+    coefficients, intercept = fit_linear_with_intercept(features, data.next_state)
+    return TransitionModel(coefficients, intercept)
 
 
 def rmse(predicted: FloatArray, actual: FloatArray) -> float:

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from research.nra_event.g4_shared_estimator import fit_linear_with_intercept
+
 SEEDS = tuple(range(20270151, 20270181))
 INTERVENTION_SIZES = (250, 1000, 4000)
 OBSERVATIONAL_SIZE = 4000
@@ -58,11 +60,11 @@ def _fit_arm_models(x, arm, observed):
         mask = arm == arm_value
         if int(mask.sum()) < 3:
             raise ValueError("each server needs at least three observed assignments")
-        design = np.column_stack((np.ones(int(mask.sum())), x[mask]))
-        coef, *_ = np.linalg.lstsq(design, observed[mask], rcond=None)
-        if not np.isfinite(coef).all():
-            raise FloatingPointError("non-finite fitted coefficients")
-        models.append(coef)
+        feature_coef, intercept = fit_linear_with_intercept(
+            x[mask].reshape(-1, 1), observed[mask]
+        )
+        # Preserve the domain's [intercept, slope] representation.
+        models.append(np.asarray([intercept, feature_coef[0]], dtype=np.float64))
     # models[0] is server B; models[1] is server A.
     return models[1], models[0]
 

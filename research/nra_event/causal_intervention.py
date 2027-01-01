@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from research.nra_event.g4_shared_estimator import fit_linear_with_intercept
+
 FloatArray = NDArray[np.float64]
 
 
@@ -82,9 +84,8 @@ def fit_linear_mechanism(features: FloatArray, target: FloatArray) -> LinearMech
         raise ValueError("incompatible features/target or insufficient samples")
     if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
         raise ValueError("training data must be finite")
-    design = np.column_stack((x, np.ones(x.shape[0])))
-    solution, _, _, _ = np.linalg.lstsq(design, y, rcond=None)
-    return LinearMechanism(solution[:-1].astype(np.float64), float(solution[-1]))
+    coefficients, intercept = fit_linear_with_intercept(x, y)
+    return LinearMechanism(coefficients, intercept)
 
 
 def rmse(predicted: FloatArray, actual: FloatArray) -> float:
