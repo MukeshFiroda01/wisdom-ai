@@ -28,5 +28,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install pytest
+      - run: python -m pip install pytest==9.0.2
       - run: python -m pytest -q tests/research/test_compare_independent_reproduction.py tests/research/test_nra_event_reproduction_manifest.py
