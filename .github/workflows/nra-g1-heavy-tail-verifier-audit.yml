@@ -22,6 +22,10 @@ on:
       - "tests/research/test_nra_event_contextual_welch_heavy_tail.py"
       - ".github/workflows/nra-g1-heavy-tail-verifier-audit.yml"
 
+concurrency:
+  group: g1-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
