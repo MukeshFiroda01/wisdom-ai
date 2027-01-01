@@ -348,3 +348,59 @@ Added `research/nra_event/G7_EXTERNAL_REPRODUCTION_INVITATION.md` to PR #91, com
 - G7 requires a real unaffiliated group to run and submit the experiment. The repository owner must invite/identify that group and later authenticate independence.
 
 No thresholds were changed, no PR was merged, and no gate promotion is claimed. Bounded milestone scoreboard remains 3/7.
+
+
+## 2027-01-01 follow-up — user continuity request, live CI recheck, and IP disclosure audit
+
+### User direction and collaboration boundary
+
+The user asked that all NRA project context be retained: technologies, tools, concepts, ideas, methods, progress, remaining work, and blockers. This has been saved as a durable project memory; this repository checkpoint remains the detailed technical source of truth. Refresh live GitHub state before future status claims.
+
+The user has no known unaffiliated researcher and is concerned about theft of unpublished work. The user prefers internal technical progress before external disclosure. No email has been sent, no researcher has been contacted, and no new material has been shared. Do not contact anyone or disclose additional unpublished material without renewed explicit approval.
+
+Internal reproduction can be performed and independently audited by the project team/assistant tooling, but it cannot honestly satisfy the unaffiliated external-reproduction requirement of G7.
+
+### Live repository metadata and IP/disclosure first pass
+
+Checked 2027-01-01 using GitHub repository metadata:
+- Repository: `MukeshFiroda01/wisdom-ai`
+- Visibility: **public**
+- Default branch: `main`
+- Archived: no
+- Connected identity permissions: admin, maintain, push, pull
+- Repository size reported by GitHub: 9,444 KB (metadata field; not a complete source/artifact inventory).
+
+The public README describes WISDOM architecture and components, including FastAPI, browser frontend, optional local Windows agent, ChromaDB, SQLite, provider routing, privacy gateway, and NRA-X telemetry shadow. It includes setup instructions and public roadmap/state links. The README's clone URL still uses the former GitHub username; this is stale documentation.
+
+Checked for root `LICENSE`, `LICENSE.md`, `COPYING`, `NOTICE`, `NOTICE.md`, `CITATION.cff`, `SECURITY.md`, and `.github/SECURITY.md`; each returned 404. This is only a selected-path check, not proof that no license/notice exists elsewhere. Absence of a repository license does not itself grant reuse permission or establish ownership/patentability. Public repository contents, branches, PRs and commit history must be treated as disclosed; deleting later does not erase prior clones/forks/history.
+
+The first-pass audit was committed separately:
+- Branch: `research/nra-ip-disclosure-audit-20270101`
+- File: `research/nra_event/NRA_IP_AND_DISCLOSURE_AUDIT_20270101.md`
+- Commit: `5e542c8325c78516c8284a7ece56327fccfdc488`
+
+This is not a complete legal/IP or secret scan. Outstanding: full current-tree and Git-history secret scan; branches/tags/releases/forks/PR artifacts inventory; third-party code/data license review; authorship/contribution evidence; and qualified IP advice before any patent-sensitive disclosure. No license, visibility, history, or existing PR was changed. No external contact was made.
+
+### Live workflow recheck
+
+Rechecked the four currently tracked workflow runs and their artifacts:
+- G1 run `53106461028`: `regression-tests` and `workload-profile` both queued; zero artifacts.
+- G2 finite-demonstration smoke run `53107337878`: `finite-demonstration-smoke` queued; zero artifacts.
+- G6 tuning run `53106522342`: `regression` queued; zero artifacts.
+- G7 reproduction-package run `53106561087`: `reproduction-package` queued; zero artifacts.
+
+Queued is not a pass. No new experiment output exists in these four runs. The G2 PSB2 dataset-rights gate remains fail-closed. Do not bypass it.
+
+### Immediate next technical priorities
+
+1. Continue internal reproduction of the archived G6 negative result from its frozen source and artifact, if the exact artifact and source can be retrieved and executed in a clean environment. Record this as internal reproduction only.
+2. Recheck the current G1/G2/G6/G7 PR heads and all related workflow runs, not only the four historical run IDs above; inspect artifacts whenever a job completes.
+3. Diagnose why Actions jobs remain queued using available repository/workflow metadata. Do not claim to dispatch queued jobs unless an available, supported action can do so.
+4. Complete the G1 candidate-level p-value and selection-process audit when raw shards become available; current empirical CDF diagnostics are not a proof of super-uniformity.
+5. Keep PSB2 blocked until dataset reuse rights are verified; progress with license-cleared tasks and the isolated shack/synth smoke without pretending a single-task smoke is G2.
+6. Preserve the prior G6 negative result; only use the predeclared tuning selector and disjoint confirmation.
+7. Keep G7 external independence outstanding. Do not ask for access to the full private/unpublished research roadmap; if external validation becomes acceptable, prepare a minimum frozen reproduction package with written terms first.
+
+### Status boundary
+
+No thresholds changed, no PR merged, no gate promoted, and no external outreach performed. Bounded milestone scoreboard remains 3/7 as previously documented; strict gate completion must be reassessed from fresh experiment evidence, not inferred from this IP audit or queued CI.
