@@ -69,5 +69,5 @@ def test_psb2_gcd_pilot_reports_scope_and_split_integrity(monkeypatch, tmp_path)
     assert report["synthesis"]["evaluation_wall_ms"] >= 0.0
     assert report["synthesis"]["evaluation_cpu_ms"] >= 0.0
     assert report["synthesis"]["evaluation_peak_python_bytes"] >= 0
-    assert report["protocol"]["dataset_license"] == "UNVERIFIED" if "dataset_license" in report["protocol"] else report["protocol"]["dataset"] == "PSB2"
+    assert report["protocol"]["dataset_license"] == "UNVERIFIED"
     assert report["scope_warning"].startswith("One PSB2 problem family")
