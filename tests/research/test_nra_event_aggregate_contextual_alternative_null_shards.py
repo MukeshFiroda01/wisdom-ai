@@ -147,3 +147,41 @@ def test_true_switch_family_is_not_included_in_null_false_acceptance_summary(tmp
     assert combined_nulls["tasks_requested"] == 3000
     assert combined_nulls["false_acceptance_rate_among_proposed_pooled"] == pytest.approx(0.1)
     assert len(combined_nulls["false_acceptance_rate_among_proposed_95_ci"]) == 2
+
+
+def test_aggregator_applies_by_to_complete_predeclared_candidate_family(tmp_path):
+    paths = _write_all(tmp_path)
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        row = data["results"][0]["per_seed"][0]
+        row["accepted"] = 10
+        row["candidate_p_values"] = [
+            {"task_index": index, "p_value": 1.0e-10}
+            for index in range(10)
+        ]
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    result = aggregate(paths, bootstrap_replicates=1000)
+    diagnostic = result["multiple_testing_diagnostic"]
+    assert diagnostic["raw_p_values_included"] == 2100
+    assert diagnostic["adjusted_rejections_total"] == 2100
+    assert diagnostic["adjusted_rejections_in_strict_null_families"] == 1500
+    assert all(count == 300 for count in diagnostic["adjusted_rejections_by_generator_family"].values())
+
+
+def test_aggregator_rejects_missing_candidate_p_value_records(tmp_path):
+    paths = _write_all(tmp_path)
+    data = json.loads(paths[0].read_text(encoding="utf-8"))
+    data["results"][0]["per_seed"][0]["candidate_p_values"].pop()
+    paths[0].write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="candidate p-value records"):
+        aggregate(paths, bootstrap_replicates=1000)
+
+
+def test_aggregator_rejects_raw_acceptance_count_inconsistent_with_p_values(tmp_path):
+    paths = _write_all(tmp_path)
+    data = json.loads(paths[0].read_text(encoding="utf-8"))
+    data["results"][0]["per_seed"][0]["accepted"] = 0
+    paths[0].write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="accepted count disagrees"):
+        aggregate(paths, bootstrap_replicates=1000)
