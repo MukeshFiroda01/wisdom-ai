@@ -119,3 +119,27 @@ Files/commits:
 ### CI status at this checkpoint
 
 The latest observed general test run `53103208077` was cancelled by the workflow's same-ref concurrency policy while rapid sequential commits were being pushed. The G1 audit run `53103197871` had workload-profile and regression jobs queued. Neither is a pass. Re-run/inspect the final-head jobs before relying on the integration.
+
+
+### G1 follow-through — candidate-level evidence and multiplicity
+
+The verifier now uses SciPy's maintained Student-t survival function (see the earlier reuse pass). I extended that reuse to SciPy's `scipy.stats.false_discovery_control(method="by")` rather than implementing a custom multiple-testing procedure.
+
+The 210-shard protocol now:
+- Preserves each finite independent-validation p-value with its task index in the raw per-seed artifact.
+- Validates that p-value records match the tested count, task indices are unique and in-range, values are finite in [0,1], and the raw alpha=0.05 acceptance count agrees with the p-values.
+- Applies Benjamini–Yekutieli across all finite candidate p-values from all seven generator families and 30 seeds, at a predeclared q=0.01, as an additional test-level multiplicity diagnostic. Unadjusted alpha=0.05 results remain unchanged and separately reported.
+- Reports adjusted rejection counts by generator family and strict-null family.
+
+A second taxonomy correction was necessary: `smooth_nonlinear` has a real smooth conditional-mean effect, so it is not a statistical null for the current Welch conditional-mean-difference test. It is a non-switch structural alternative. The strict-null summary now contains only five families: homoskedastic correlated, heteroskedastic independent, heteroskedastic correlated, heavy-tail contamination, and high-dimensional selection. A six-family non-switch summary remains available separately.
+
+Important interpretation boundary: BY's test-level FDR guarantee depends on valid/super-uniform null p-values. It does not repair a misspecified Welch test, establish exact primitive recovery, or prove structural FDR for the abrupt-switch discovery target. The smooth alternative remains a structural-specificity challenge. The q=0.01 diagnostic is additional; original per-test alpha=0.05 and all frozen gate thresholds remain unchanged.
+
+Latest code/test/workflow commits:
+- Candidate p-value capture and family taxonomy: `31e569c8ad160eacffc7b2cb566fe2a86802419d`
+- SciPy BY aggregation: `faadda9690776acca447659b50d7f5560695f92d`
+- Aggregator regression tests: `05b107da59f74df4ad4ea1567743a7ce4be5df81`
+- Family taxonomy regression tests: `3019a07456eb32a7a0e3584a4711fa0afcb74c2a`
+- All G1 jobs now install pinned SciPy where needed: `c77e6fcffbbcf027d479977890b23d0833525459`
+
+Latest final-head G1 workflow run `53103473147` and general tests run `53103473263` were queued at inspection; the G1 workflow showed regression-tests and workload-profile queued. The 210 shards have not yet run on this new schema. No scientific result or gate pass is claimed.
