@@ -12,6 +12,8 @@ from research.nra_event.validate_reproduction_manifest import validate_manifest
 def _write_valid_manifest(tmp_path):
     artifact = tmp_path / "raw-results.json"
     artifact.write_text('{"tasks": 10}\n', encoding="utf-8")
+    generator = tmp_path / "generator.py"
+    generator.write_text("def generate(seed): return seed + 1\n", encoding="utf-8")
     lock = tmp_path / "requirements.lock"
     lock.write_text("numpy==2.4.6\nscipy==1.17.1\n", encoding="utf-8")
     manifest = {
@@ -21,8 +23,9 @@ def _write_valid_manifest(tmp_path):
         "code_commit": "a" * 40,
         "dataset": {
             "kind": "synthetic",
-            "generator_path": "research/nra_event/generator.py",
+            "generator_path": "generator.py",
             "generator_commit": "b" * 40,
+            "generator_sha256": hashlib.sha256(generator.read_bytes()).hexdigest(),
         },
         "protocol": {
             "seeds": [11, 22, 33],
@@ -64,6 +67,10 @@ def _write_valid_manifest(tmp_path):
             },
         },
         "artifacts": [
+            {
+                "path": "generator.py",
+                "sha256": hashlib.sha256(generator.read_bytes()).hexdigest(),
+            },
             {
                 "path": "raw-results.json",
                 "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
@@ -244,3 +251,129 @@ def test_manifest_rejects_duplicate_json_keys(tmp_path):
 
     assert len(errors) == 1
     assert "duplicate JSON object key" in errors[0]
+
+
+def test_schema_v2_synthetic_manifest_verifies_generator_source_checksum(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    generator = tmp_path / "generator.py"
+    generator.write_text("def generate(seed): return seed + 2\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_sha256 mismatch" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_rejects_generator_path_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-generator.py"
+    outside.write_text("def generate(seed): return seed\\n", encoding="utf-8")
+    manifest["dataset"]["generator_path"] = "../outside-generator.py"
+    manifest["dataset"]["generator_sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("dataset.generator_path escapes" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_requires_generator_in_artifacts(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["artifacts"] = [
+        item for item in manifest["artifacts"] if item["path"] != "generator.py"
+    ]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator source must be listed" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_reports_missing_generator_path_without_crashing(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    del manifest["dataset"]["generator_path"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_reports_unresolvable_generator_path(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["dataset"]["generator_path"] = "bad\u0000path.py"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path could not be resolved" in error for error in errors)
+
+
+def test_schema_v2_synthetic_manifest_rejects_generator_symlink_escape(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    outside = tmp_path.parent / "outside-generator-symlink.py"
+    outside.write_text("def generate(seed): return seed\n", encoding="utf-8")
+    link = tmp_path / "linked-generator.py"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    manifest["dataset"]["generator_path"] = link.name
+    manifest["dataset"]["generator_sha256"] = digest
+    manifest["artifacts"] = [
+        item for item in manifest["artifacts"] if item["path"] != "generator.py"
+    ] + [{"path": link.name, "sha256": digest}]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path escapes" in error for error in errors)
+
+def test_schema_v2_synthetic_manifest_reports_non_string_generator_path_without_crashing(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["dataset"]["generator_path"] = 123
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("generator_path" in error for error in errors)
+
+def test_manifest_reports_unresolvable_artifact_path_without_crashing(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["artifacts"][0]["path"] = "bad\u0000artifact.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("artifacts[0].path could not be resolved" in error for error in errors)
+
+
+def test_schema_v2_reports_unresolvable_dependency_lock_path_without_crashing(tmp_path):
+    manifest_path, manifest, _ = _write_valid_manifest(tmp_path)
+    manifest["execution"]["dependency_lock"]["path"] = "bad\u0000lock.txt"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = validate_manifest(manifest_path)
+
+    assert any("dependency_lock.path could not be resolved" in error for error in errors)
+
+
+
+
+def test_manifest_directory_resolution_errors_are_reported_without_crashing(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    manifest_path, _, _ = _write_valid_manifest(tmp_path)
+    original_resolve = Path.resolve
+
+    def fail_manifest_parent(self, *args, **kwargs):
+        if self == tmp_path:
+            raise RuntimeError("symlink loop")
+        return original_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", fail_manifest_parent)
+
+    errors = validate_manifest(manifest_path)
+
+    assert errors == ["manifest directory could not be resolved"]

@@ -1,0 +1,36 @@
+name: NRA G7 reproduction package validation
+on:
+  push:
+    branches: [research/g7-generator-source-integrity-20261229]
+    paths:
+      - "research/nra_event/compare_independent_reproduction.py"
+      - "research/nra_event/validate_reproduction_manifest.py"
+      - "research/nra_event/G7_EXTERNAL_REPRODUCTION_HANDOFF.md"
+      - "research/nra_event/G7_REPRODUCER_QUICKSTART.md"
+      - "tests/research/test_compare_independent_reproduction.py"
+      - "tests/research/test_nra_event_reproduction_manifest.py"
+      - ".github/workflows/nra-g7-reproduction.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/compare_independent_reproduction.py"
+      - "research/nra_event/validate_reproduction_manifest.py"
+      - "research/nra_event/G7_EXTERNAL_REPRODUCTION_HANDOFF.md"
+      - "tests/research/test_compare_independent_reproduction.py"
+      - "tests/research/test_nra_event_reproduction_manifest.py"
+      - ".github/workflows/nra-g7-reproduction.yml"
+concurrency:
+  group: nra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+jobs:
+  reproduction-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pytest==9.0.2
+      - run: python -m pytest -q tests/research/test_compare_independent_reproduction.py tests/research/test_nra_event_reproduction_manifest.py

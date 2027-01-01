@@ -54,6 +54,11 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
         return ["manifest root must be an object"]
 
     errors: list[str] = []
+    try:
+        root = path.parent.resolve()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return ["manifest directory could not be resolved"]
+
     required = (
         "schema_version", "gate", "repository", "code_commit",
         "dataset", "protocol", "environment", "artifacts",
@@ -83,6 +88,39 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
                 errors.append("synthetic dataset requires generator_path")
             if not isinstance(dataset.get("generator_commit"), str) or not _COMMIT.fullmatch(dataset.get("generator_commit", "")):
                 errors.append("synthetic dataset requires a 40-character generator_commit")
+            if manifest.get("schema_version") == 2:
+                generator_sha = dataset.get("generator_sha256")
+                if not isinstance(generator_sha, str) or not _SHA256.fullmatch(generator_sha):
+                    errors.append("schema_version 2 synthetic dataset requires a 64-character generator_sha256")
+                else:
+                    generator_path = dataset.get("generator_path")
+                    if _is_nonempty_string(generator_path):
+                        generator_target = None
+                        try:
+                            generator_target = (root / generator_path).resolve()
+                        except (OSError, RuntimeError, TypeError, ValueError):
+                            errors.append("dataset.generator_path could not be resolved")
+                        if generator_target is not None:
+                            if generator_target != root and root not in generator_target.parents:
+                                errors.append("dataset.generator_path escapes the manifest directory")
+                            elif not generator_target.is_file():
+                                errors.append("dataset.generator_path does not exist")
+                            else:
+                                try:
+                                    actual_generator_sha = _sha256(generator_target)
+                                except OSError:
+                                    errors.append("dataset.generator_path could not be read")
+                                else:
+                                    if actual_generator_sha != generator_sha:
+                                        errors.append("dataset.generator_sha256 mismatch")
+                        listed = any(
+                            isinstance(item, dict)
+                            and item.get("path") == generator_path
+                            and item.get("sha256") == generator_sha
+                            for item in (manifest.get("artifacts") if isinstance(manifest.get("artifacts"), list) else [])
+                        )
+                        if not listed:
+                            errors.append("synthetic generator source must be listed in artifacts with the same checksum")
         elif kind == "external":
             for key in ("source_url", "version", "license"):
                 if not _is_nonempty_string(dataset.get(key)):
@@ -195,7 +233,6 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
     if not isinstance(artifacts, list) or not artifacts:
         errors.append("artifacts must be a non-empty list")
     else:
-        root = path.parent.resolve()
         for index, artifact in enumerate(artifacts):
             prefix = f"artifacts[{index}]"
             if not isinstance(artifact, dict):
@@ -209,14 +246,22 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
             if not isinstance(expected, str) or not _SHA256.fullmatch(expected):
                 errors.append(f"{prefix}.sha256 must be a 64-character lowercase SHA-256")
                 continue
-            target = (root / relative).resolve()
+            try:
+                target = (root / relative).resolve()
+            except (OSError, RuntimeError, TypeError, ValueError):
+                errors.append(f"{prefix}.path could not be resolved")
+                continue
             if target != root and root not in target.parents:
                 errors.append(f"{prefix}.path escapes the manifest directory")
                 continue
             if not target.is_file():
                 errors.append(f"{prefix}.path does not exist: {relative}")
                 continue
-            actual = _sha256(target)
+            try:
+                actual = _sha256(target)
+            except OSError:
+                errors.append(f"{prefix}.path could not be read: {relative}")
+                continue
             if actual != expected:
                 errors.append(f"{prefix}.sha256 mismatch for {relative}")
 
@@ -224,14 +269,24 @@ def validate_manifest(manifest_path: str | Path) -> list[str]:
         execution = manifest.get("execution")
         lock = execution.get("dependency_lock") if isinstance(execution, dict) else None
         if isinstance(lock, dict) and _is_nonempty_string(lock.get("path")) and isinstance(lock.get("sha256"), str) and _SHA256.fullmatch(lock["sha256"]):
-            root = path.parent.resolve()
-            lock_target = (root / lock["path"]).resolve()
-            if lock_target != root and root not in lock_target.parents:
-                errors.append("execution.dependency_lock.path escapes the manifest directory")
-            elif not lock_target.is_file():
-                errors.append("execution.dependency_lock.path does not exist")
-            elif _sha256(lock_target) != lock["sha256"]:
-                errors.append("execution.dependency_lock.sha256 mismatch")
+            try:
+                lock_target = (root / lock["path"]).resolve()
+            except (OSError, RuntimeError, TypeError, ValueError):
+                lock_target = None
+                errors.append("execution.dependency_lock.path could not be resolved")
+            if lock_target is not None:
+                if lock_target != root and root not in lock_target.parents:
+                    errors.append("execution.dependency_lock.path escapes the manifest directory")
+                elif not lock_target.is_file():
+                    errors.append("execution.dependency_lock.path does not exist")
+                else:
+                    try:
+                        lock_actual = _sha256(lock_target)
+                    except OSError:
+                        errors.append("execution.dependency_lock.path could not be read")
+                    else:
+                        if lock_actual != lock["sha256"]:
+                            errors.append("execution.dependency_lock.sha256 mismatch")
             listed = any(
                 isinstance(item, dict)
                 and item.get("path") == lock.get("path")
