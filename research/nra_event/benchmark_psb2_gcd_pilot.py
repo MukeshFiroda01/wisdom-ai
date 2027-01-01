@@ -62,7 +62,24 @@ def run(*, cache_dir: str | Path, seed: int = 20270101,
     _, peak_python_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
+    # Time the conventional exact reference and synthesized-program
+    # evaluation separately from discovery. This is a specialized lower-bound
+    # baseline, not a like-for-like general synthesis competitor.
+    tracemalloc.start()
+    baseline_wall_start = time.perf_counter()
+    baseline_cpu_start = time.process_time()
+    baseline_correct = sum(
+        math.gcd(a, b) == expected for a, b, expected in test
+    )
+    baseline_cpu_ms = (time.process_time() - baseline_cpu_start) * 1000.0
+    baseline_wall_ms = (time.perf_counter() - baseline_wall_start) * 1000.0
+    _, baseline_peak_python_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
     correct = wrong = exceptions = 0
+    tracemalloc.start()
+    evaluation_wall_start = time.perf_counter()
+    evaluation_cpu_start = time.process_time()
     if result.program is None:
         exceptions = len(test)
     else:
@@ -76,6 +93,10 @@ def run(*, cache_dir: str | Path, seed: int = 20270101,
                 correct += 1
             else:
                 wrong += 1
+    evaluation_cpu_ms = (time.process_time() - evaluation_cpu_start) * 1000.0
+    evaluation_wall_ms = (time.perf_counter() - evaluation_wall_start) * 1000.0
+    _, evaluation_peak_python_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
 
     def stats(rows):
         pairs = [(a, b) for a, b, _ in rows]
@@ -115,10 +136,12 @@ def run(*, cache_dir: str | Path, seed: int = 20270101,
         "test_schema": stats(test),
         "conventional_reference": {
             "name": "math.gcd",
+            "role": "specialized exact lower-bound baseline, not a general synthesis competitor",
             "test_examples": len(test),
-            "exact_matches_to_PSB2_labels": sum(
-                math.gcd(a, b) == expected for a, b, expected in test
-            ),
+            "exact_matches_to_PSB2_labels": baseline_correct,
+            "wall_ms": baseline_wall_ms,
+            "cpu_ms": baseline_cpu_ms,
+            "peak_python_bytes": baseline_peak_python_bytes,
         },
         "synthesis": {
             "synthesized": result.program is not None,
@@ -127,6 +150,9 @@ def run(*, cache_dir: str | Path, seed: int = 20270101,
             "wall_ms": synthesis_wall_ms,
             "cpu_ms": synthesis_cpu_ms,
             "peak_python_bytes": peak_python_bytes,
+            "evaluation_wall_ms": evaluation_wall_ms,
+            "evaluation_cpu_ms": evaluation_cpu_ms,
+            "evaluation_peak_python_bytes": evaluation_peak_python_bytes,
             "test_examples": len(test),
             "correct": correct,
             "wrong_answers": wrong,
