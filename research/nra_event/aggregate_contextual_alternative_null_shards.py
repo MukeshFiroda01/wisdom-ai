@@ -141,6 +141,8 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                 ),
             })
         rates = [row["verifier_acceptance_rate_among_tested"] for row in per_seed]
+        requested_rates = [row["verifier_acceptance_rate_among_requested"] for row in per_seed]
+        coverage_rates = [row["tested"] / row["tasks_requested"] for row in per_seed]
         if any(rate is None for rate in rates):
             raise ValueError("at least one seed has no independently tested null proposals")
         pooled_tested = totals["tested"]
@@ -160,6 +162,16 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             "seed_cluster_bootstrap_95_ci": _bootstrap(
                 rates, bootstrap_replicates,
                 20261222 + sum(map(ord, "+".join(families))),
+            ),
+            "mean_seed_verifier_acceptance_rate_among_requested": float(np.mean(requested_rates)),
+            "seed_cluster_bootstrap_95_ci_among_requested": _bootstrap(
+                requested_rates, bootstrap_replicates,
+                20261223 + sum(map(ord, "+".join(families))),
+            ),
+            "mean_seed_independent_test_coverage": float(np.mean(coverage_rates)),
+            "seed_cluster_bootstrap_95_ci_test_coverage": _bootstrap(
+                coverage_rates, bootstrap_replicates,
+                20261224 + sum(map(ord, "+".join(families))),
             ),
             "per_seed": per_seed,
             "invalid_train_reuse_accepts": totals["train_reuse_accepted"],
