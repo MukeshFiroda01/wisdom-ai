@@ -38,7 +38,6 @@ jobs:
           tests/research/test_nra_event_g6_compositional_noise.py
           tests/research/test_nra_event_g6_suffix_context_denoising.py
   tuning:
-    if: github.event_name == 'push'
     needs: regression
     outputs:
       has_candidate: ${{ steps.select_candidate.outputs.has_candidate }}
@@ -91,7 +90,7 @@ jobs:
           if-no-files-found: warn
 
   confirmatory:
-    if: github.event_name == 'push' && needs.tuning.outputs.has_candidate == 'true'
+    if: needs.tuning.outputs.has_candidate == 'true'
     needs: tuning
     runs-on: ubuntu-latest
     timeout-minutes: 120
