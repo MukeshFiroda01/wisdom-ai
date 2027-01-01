@@ -15,6 +15,10 @@ on:
       - "research/nra_event/stateful_suffix_noise_tolerant.py"
       - "tests/research/test_nra_event_g6_suffix_context_denoising.py"
       - ".github/workflows/nra-g6-selective-abstention-audit.yml"
+concurrency:
+  group: nra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
