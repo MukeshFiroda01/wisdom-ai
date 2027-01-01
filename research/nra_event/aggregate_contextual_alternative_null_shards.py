@@ -192,7 +192,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             bootstrap_replicates,
             20261225 + sum(map(ord, "+".join(families))),
         )
-        fdr_ratio_bootstrap = _bootstrap_ratio(
+        false_acceptance_ratio_bootstrap = _bootstrap_ratio(
             [row["accepted"] for row in per_seed],
             [row["proposed"] for row in per_seed],
             bootstrap_replicates,
@@ -228,8 +228,8 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                 if row["verifier_acceptance_rate_among_proposed"] is not None
             ])) if pooled_proposed else None,
             "seed_count_with_proposed_candidates": sum(row["proposed"] > 0 for row in per_seed),
-            "seed_cluster_bootstrap_95_ci_verifier_acceptance_rate_among_proposed": fdr_ratio_bootstrap["ci"],
-            "seed_cluster_bootstrap_valid_fraction_verifier_acceptance_rate_among_proposed": fdr_ratio_bootstrap["valid_fraction"],
+            "seed_cluster_bootstrap_95_ci_verifier_acceptance_rate_among_proposed": false_acceptance_ratio_bootstrap["ci"],
+            "seed_cluster_bootstrap_valid_fraction_verifier_acceptance_rate_among_proposed": false_acceptance_ratio_bootstrap["valid_fraction"],
             "mean_seed_verifier_acceptance_rate_among_requested": float(np.mean(requested_rates)),
             "seed_cluster_bootstrap_95_ci_among_requested": _bootstrap(
                 requested_rates, bootstrap_replicates,
@@ -255,16 +255,16 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     null_families = tuple(f for f in FAMILIES if f != "true_switch")
     combined_nulls = summarize(null_families)
     # Only known-null mechanisms support the false-discovery interpretation.
-    combined_nulls["false_discovery_rate_among_proposed_pooled"] = (
+    combined_nulls["false_acceptance_rate_among_proposed_pooled"] = (
         combined_nulls["verifier_acceptance_rate_among_proposed_pooled"]
     )
-    combined_nulls["false_discovery_rate_among_proposed_95_ci"] = (
+    combined_nulls["false_acceptance_rate_among_proposed_95_ci"] = (
         combined_nulls["seed_cluster_bootstrap_95_ci_verifier_acceptance_rate_among_proposed"]
     )
-    combined_nulls["false_discovery_rate_among_proposed_wilson95_descriptive"] = (
+    combined_nulls["false_acceptance_rate_among_proposed_wilson95_descriptive"] = (
         combined_nulls["wilson95_verifier_acceptance_rate_among_proposed_descriptive"]
     )
-    combined_nulls["per_seed_false_discovery_rate_among_proposed"] = [
+    combined_nulls["per_seed_false_acceptance_rate_among_proposed"] = [
         {
             "seed": row["seed"],
             "rate": row["verifier_acceptance_rate_among_proposed"],
@@ -284,7 +284,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
         "interpretation": (
             "These synthetic alternative-null mechanisms are separate stress "
             "families. Report each family and the combined nulls; do not treat "
-            "the combined mixture as a universal FDR estimate. The leaked "
+            "the combined mixture as a universal false-acceptance estimate. The leaked "
             "training-reuse comparator is invalid and diagnostic only."
         ),
     }
