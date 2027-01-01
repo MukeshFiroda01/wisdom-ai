@@ -18,6 +18,10 @@ on:
       - "tests/research/test_compare_independent_reproduction.py"
       - "tests/research/test_nra_event_reproduction_manifest.py"
       - ".github/workflows/nra-g7-reproduction.yml"
+concurrency:
+  group: nra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
