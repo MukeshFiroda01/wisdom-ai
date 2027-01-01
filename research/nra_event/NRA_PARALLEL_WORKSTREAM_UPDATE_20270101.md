@@ -315,3 +315,36 @@ The finite-example encoding gives the solver no target equation or hidden postco
 
 ### Status
 The bounded milestone scoreboard remains 3/7. No thresholds changed, no PR merged, and no strict gate pass claimed. Work requiring Actions execution or an unaffiliated external researcher cannot be completed by repository edits alone; the outstanding dependencies are explicitly left open rather than fabricated.
+
+
+## 2027-01-01 completion attempt — blockers and external handoff
+
+### G1/G6/G2/G7 workflow execution
+Rechecked the latest available workflow jobs. The five main experiment jobs remained `queued` with no artifacts:
+- G1 run `53106461028`: regression-tests and workload-profile queued.
+- G2 PSB2 run `53106432590`: regression queued; PSB2 data job remains correctly gated off.
+- G2 `shack/synth` smoke run `53107337878`: finite-demonstration-smoke queued.
+- G6 run `53106522342`: regression queued; no tuning or confirmation artifact.
+- G7 run `53106561087`: reproduction-package queued; no independent reproduction artifact.
+
+The repository is public and the connected GitHub identity has admin/push permissions, but the available GitHub action surface in this session does not expose a workflow-dispatch operation or a supported way to start a queued job. Rerun operations are documented for failed/cancelled jobs, not queued jobs. No queued job was falsely reported as completed.
+
+### G2 — reuse existing internal evidence before adding more experiments
+Inspected `ACTIVE_VERSION_SPACE_SYNTHESIS_DESIGN.md`, `BEHAVIORAL_PRIMITIVE_DISCOVERY.md`, and `BEHAVIOR_NORMALIZED_VERSION_SPACE_MULTI_SEED_RESULTS.md` on the G2 branch.
+
+The existing version-space benchmark already contains 200 synthetic composition tasks at each of depths 4 and 5 (10 seeds × 20 tasks), with 4 training examples, 40 query inputs, 16 signature probes, and 100 held-out examples/task. Active selection achieved 200/200 held-out exact tasks at both depths, and reduced mean oracle queries versus fixed order by approximately 28.0% and 28.5%, respectively. These are genuine held-out task instances within one known nine-operator DSL, but they do not independently establish the frozen G2 gate: task-family/domain diversity is limited, the comparison is between query-selection policies rather than an independently implemented conventional synthesis baseline, and complete system-cost accounting is not available. Preserve this result as supporting bounded evidence; do not relabel it as a G2 pass.
+
+The new `shack/synth` smoke remains a separate adapter check. Its latest workflow is queued and has no artifact. PSB2 remains blocked on dataset rights.
+
+### G6 — no eligible confirmation evidence
+The tuning workflow is push-triggered and only runs confirmation when the predeclared tuning selector emits an eligible candidate. No tuning artifact exists; therefore no confirmation configuration can currently be justified. Do not manually select a configuration or bypass the selection job.
+
+### G7 — independent handoff prepared
+Added `research/nra_event/G7_EXTERNAL_REPRODUCTION_INVITATION.md` to PR #91, commit `3371723ee94be23ce015ab8fb4b192e220a76550`. It gives an invitation text, independence criteria, exact frozen artifact references, six comparison intervals, and the requirement to agree on an absolute/normalized tolerance before seeing the external result. It explicitly says that the invitation is not an independent reproduction.
+
+### What cannot be completed by repository changes alone
+- G1 and G6 require GitHub Actions runners to execute queued jobs and produce raw artifacts.
+- G2 requires the external smoke to execute, followed by a sufficiently diverse, fair baseline comparison.
+- G7 requires a real unaffiliated group to run and submit the experiment. The repository owner must invite/identify that group and later authenticate independence.
+
+No thresholds were changed, no PR was merged, and no gate promotion is claimed. Bounded milestone scoreboard remains 3/7.
