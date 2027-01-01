@@ -60,7 +60,7 @@ def test_psb2_split_keeps_edge_cases_and_disjoins_random_samples(tmp_path: Path)
     assert first.random_count == 100
     assert len(first.edge_sha256) == len(first.random_sha256) == 64
     assert first.dataset_version == PSB2_DATASET_VERSION == "1.0.1"
-    assert first.dataset_license == PSB2_DATASET_LICENSE == "UNVERIFIED"
+    assert first.dataset_license == PSB2_DATASET_LICENSE == "MIT"
     assert first.dataset_doi == PSB2_DATASET_DOI == "10.5281/zenodo.5084812"
 
 
@@ -247,7 +247,16 @@ def test_psb2_split_blocks_unverified_dataset_rights_before_download(tmp_path: P
     import research.nra_event.psb2_adapter as adapter
 
     calls = []
+    monkeypatch.setattr(adapter, "PSB2_DATASET_LICENSE", "UNVERIFIED")
     monkeypatch.setattr(adapter, "_ensure_dataset", lambda *args: calls.append(args))
     with pytest.raises(PermissionError, match="license is unverified"):
         adapter.load_psb2_split("gcd", tmp_path, n_train=2, n_test=2, seed=0)
     assert calls == []
+
+
+def test_psb2_dataset_license_is_pinned_to_the_zenodo_record():
+    from research.nra_event import psb2_adapter as adapter
+
+    assert adapter.PSB2_DATASET_VERSION == "1.0.1"
+    assert adapter.PSB2_DATASET_LICENSE == "MIT"
+    assert adapter.PSB2_DATASET_LICENSE_SOURCE == "https://zenodo.org/records/5084812"
