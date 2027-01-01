@@ -123,7 +123,7 @@ def test_aggregator_reports_false_acceptance_rate_among_proposals_and_keeps_zero
     assert zero_seed_row["verifier_acceptance_rate_among_tested"] is None
 
 
-def test_true_switch_family_is_not_mislabeled_as_false_discovery(tmp_path):
+def test_true_switch_family_is_not_included_in_null_false_acceptance_summary(tmp_path):
     result = aggregate(_write_all(tmp_path), bootstrap_replicates=1000)
     true_switch = result["family_results"]["true_switch"]
     combined_nulls = result["combined_nulls"]
