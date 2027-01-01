@@ -53,12 +53,15 @@ def run(
             selected_features: dict[str, int] = {}
             for task_index in range(tasks_per_seed):
                 task_seed = seed * 1_000_003 + task_index
-                rng = np.random.default_rng(task_seed)
+                # Separate deterministic streams keep train and validation
+                # common-random-number paired across feature-count conditions.
+                train_rng = np.random.default_rng(task_seed)
+                validation_rng = np.random.default_rng(task_seed + 0x5EED5EED)
                 xt, yt = _sample(
-                    rng, family, train_size, noise, feature_count=feature_count
+                    train_rng, family, train_size, noise, feature_count=feature_count
                 )
                 xv, yv = _sample(
-                    rng, family, validation_size, noise, feature_count=feature_count
+                    validation_rng, family, validation_size, noise, feature_count=feature_count
                 )
                 examples = [(row, (float(target),)) for row, target in zip(xt, yt)]
                 candidate, reason, global_model = _discover_contextual_sparse_affine_map_with_global_model(
@@ -113,7 +116,7 @@ def run(
             "alpha": alpha,
             "training_only_candidate_selection": True,
             "independent_validation_verification": True,
-            "paired_design": "same seed/task identifiers across dimensions; samples are independently regenerated per dimension",
+            "paired_design": "common random numbers: the 12 core predictors and response-noise draws are identical across dimensions for each seed/task; only independent nuisance predictors are added",
             "bootstrap_unit": "seed cluster",
             "frozen_track1_threshold_changed": False,
             "total_null_tasks": len(seeds) * tasks_per_seed * len(feature_counts),

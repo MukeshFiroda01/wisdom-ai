@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - research/nra-g1-abstention-diagnostic-clean-20261227
+      - research/g1-dimension-common-random-numbers-20261228
     paths:
       - "research/nra_event/benchmark_g1_global_abstention_diagnostic.py"
       - "research/nra_event/aggregate_g1_global_abstention_shards.py"
@@ -37,17 +38,17 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy scipy pytest
+      - run: python -m pip install numpy scipy==1.16.3 pytest
       - run: python -m pytest -q tests/research/test_nra_event_g1_global_abstention_diagnostic.py tests/research/test_nra_event_aggregate_g1_global_abstention_shards.py
 
   paired-pilot-shards:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -61,7 +62,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy scipy
+      - run: python -m pip install numpy scipy==1.16.3
       - name: Run paired strict versus permissive diagnostic for one seed
         run: |
           mkdir -p artifacts

@@ -26,6 +26,15 @@ FAMILIES = (
     "heavy_tail_contamination",
     "high_dimensional_selection",
 )
+NULL_FAMILIES = (
+    "homoskedastic_correlated",
+    "heteroskedastic_independent",
+    "heteroskedastic_correlated",
+    "heavy_tail_contamination",
+    "high_dimensional_selection",
+)
+MULTIPLICITY_METHOD = "by"
+MULTIPLICITY_Q = 0.01
 
 
 def _sample(
@@ -43,26 +52,30 @@ def _sample(
         raise ValueError("predictor correlations must be in [0, 1]")
     if type(feature_count) is not int or feature_count < 12:
         raise ValueError("feature_count must be an integer >= 12")
-    x = rng.normal(size=(n, feature_count))
-    x[:, 5] = correlation_x0_x5 * x[:, 0] + sqrt(1.0 - correlation_x0_x5**2) * x[:, 5]
-    x[:, 6] = correlation_x1_x6 * x[:, 1] + sqrt(1.0 - correlation_x1_x6**2) * x[:, 6]
-    base = 0.8 + 1.4 * x[:, 1] - 0.6 * x[:, 3]
+    # Draw the 12 core predictors and response noise before adding nuisance
+    # dimensions. Reusing the same task seed across p therefore gives common
+    # random numbers for all core features and labels, making dimension deltas
+    # genuinely paired rather than merely sharing seed identifiers.
+    x_core = rng.normal(size=(n, 12))
+    x_core[:, 5] = correlation_x0_x5 * x_core[:, 0] + sqrt(1.0 - correlation_x0_x5**2) * x_core[:, 5]
+    x_core[:, 6] = correlation_x1_x6 * x_core[:, 1] + sqrt(1.0 - correlation_x1_x6**2) * x_core[:, 6]
+    base = 0.8 + 1.4 * x_core[:, 1] - 0.6 * x_core[:, 3]
     if family == "true_switch":
-        lower = 1.2 + 2.0 * x[:, 1] - 0.5 * x[:, 3]
-        upper = -0.7 - 1.5 * x[:, 2] + 0.8 * x[:, 4]
-        mean = np.where(x[:, 0] <= 0.0, lower, upper)
+        lower = 1.2 + 2.0 * x_core[:, 1] - 0.5 * x_core[:, 3]
+        upper = -0.7 - 1.5 * x_core[:, 2] + 0.8 * x_core[:, 4]
+        mean = np.where(x_core[:, 0] <= 0.0, lower, upper)
         eps = rng.standard_t(3, n) / sqrt(3.0)
         y = mean + noise * eps
     elif family == "homoskedastic_correlated":
         y = base + noise * rng.normal(size=n)
     elif family == "heteroskedastic_independent":
-        scale = np.where(x[:, 0] <= 0.0, noise, noise * 8.0)
+        scale = np.where(x_core[:, 0] <= 0.0, noise, noise * 8.0)
         y = base + scale * rng.standard_t(3, n) / sqrt(3.0)
     elif family == "heteroskedastic_correlated":
-        scale = np.where(x[:, 5] <= 0.0, noise, noise * 8.0)
+        scale = np.where(x_core[:, 5] <= 0.0, noise, noise * 8.0)
         y = base + scale * rng.standard_t(3, n) / sqrt(3.0)
     elif family == "smooth_nonlinear":
-        y = base + 0.35 * np.tanh(1.5 * x[:, 0]) + noise * rng.standard_t(3, n) / sqrt(3.0)
+        y = base + 0.35 * np.tanh(1.5 * x_core[:, 0]) + noise * rng.standard_t(3, n) / sqrt(3.0)
     elif family == "heavy_tail_contamination":
         eps = rng.normal(size=n)
         contaminated = rng.random(n) < 0.03
@@ -71,9 +84,14 @@ def _sample(
     elif family == "high_dimensional_selection":
         # Null response has no context switch; many correlated split candidates
         # create a deliberate feature/threshold selection challenge.
-        y = 0.2 + 0.15 * x[:, 1] + noise * rng.standard_t(3, n) / sqrt(3.0)
+        y = 0.2 + 0.15 * x_core[:, 1] + noise * rng.standard_t(3, n) / sqrt(3.0)
     else:
         raise ValueError(f"unknown family: {family}")
+    if feature_count > 12:
+        nuisance = rng.normal(size=(n, feature_count - 12))
+        x = np.concatenate((x_core, nuisance), axis=1)
+    else:
+        x = x_core
     return x, y
 
 
@@ -115,7 +133,8 @@ def run(
                       "unavailable": 0, "accepted": 0,
                       "train_reuse_tested": 0, "train_reuse_accepted": 0}
             seed_reasons = {}
-            for _ in range(tasks_per_family):
+            candidate_p_values = []
+            for task_index in range(tasks_per_family):
                 xt, yt = _sample(rng, family, train_size, noise)
                 xv, yv = _sample(rng, family, validation_size, noise)
                 examples = [(row, (float(target),)) for row, target in zip(xt, yt)]
@@ -140,6 +159,10 @@ def run(
                 else:
                     tested += 1
                     counts["tested"] += 1
+                    candidate_p_values.append({
+                        "task_index": task_index,
+                        "p_value": float(p),
+                    })
                     if float(p) < alpha:
                         accepted += 1
                         counts["accepted"] += 1
@@ -159,11 +182,17 @@ def run(
                         "train_reuse_tested", "train_reuse_accepted"):
                 if key in counts:
                     pass
-            per_seed.append({"seed": seed, **counts, "abstention_reasons": seed_reasons})
+            per_seed.append({
+                "seed": seed,
+                **counts,
+                "abstention_reasons": seed_reasons,
+                "candidate_p_values": candidate_p_values,
+            })
         requested = tasks_per_family * len(seeds)
         results.append({
             "family": family,
-            "is_null_control": family != "true_switch",
+            "is_null_control": family in NULL_FAMILIES,
+            "is_smooth_non_switch_alternative": family == "smooth_nonlinear",
             "tasks_requested": requested,
             "candidate_proposed": proposed,
             "discovery_abstained": abstained,
@@ -191,12 +220,18 @@ def run(
             "candidate_selection_uses_training_only": True,
             "primary_verification_uses_independent_validation": True,
             "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
+            "multiplicity_method": MULTIPLICITY_METHOD,
+            "multiplicity_q_predeclared": MULTIPLICITY_Q,
+            "multiplicity_family": "all finite candidate p-values across all seven generator families and all 30 seeds",
             "correlation_x0_x5": 0.95, "correlation_x1_x6": 0.90,
             "no_frozen_threshold_or_gate_floor_changed": True,
         },
         "results": results,
         "limitations": [
             "Synthetic stress mechanisms; no claim of broad real-world null coverage.",
+            "smooth_nonlinear is a smooth mean-effect alternative, not a null for the verifier's conditional-mean-difference test; it is only a non-switch structural alternative.",
+            "BY-adjusted p-values concern the verifier's mean-difference nulls, not exact recovery of the intended abrupt-switch program structure.",
+            "FDR guarantees require valid super-uniform null p-values; BY does not repair model misspecification or invalid test calibration.",
             "Task-level Wilson intervals do not account for seed clustering.",
             "The leaked train-reuse comparator is intentionally invalid and is not a performance result.",
             "The high-dimensional family remains 12-dimensional with max_features=2.",

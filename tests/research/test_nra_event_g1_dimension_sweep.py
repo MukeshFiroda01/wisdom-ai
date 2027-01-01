@@ -43,3 +43,27 @@ def test_dimension_sweep_reports_predeclared_null_task_counts():
     assert [row["feature_count"] for row in result["results"]] == [12, 24]
     assert all(row["tasks_requested"] == 10 for row in result["results"])
     assert all(row["false_accept_rate_all_null_tasks"]["estimate"] is not None for row in result["results"])
+
+
+@pytest.mark.parametrize(
+    "family",
+    [
+        "true_switch",
+        "homoskedastic_correlated",
+        "heteroskedastic_independent",
+        "heteroskedastic_correlated",
+        "smooth_nonlinear",
+        "heavy_tail_contamination",
+        "high_dimensional_selection",
+    ],
+)
+def test_dimension_sweep_uses_common_random_numbers_for_core_and_response(family):
+    x12, y12 = _sample(
+        np.random.default_rng(9127), family, 80, 0.04, feature_count=12
+    )
+    x48, y48 = _sample(
+        np.random.default_rng(9127), family, 80, 0.04, feature_count=48
+    )
+    np.testing.assert_array_equal(x12, x48[:, :12])
+    np.testing.assert_array_equal(y12, y48)
+    assert x48.shape == (80, 48)

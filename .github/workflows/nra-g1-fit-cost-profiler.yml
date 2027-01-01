@@ -12,6 +12,10 @@ on:
       - ".github/workflows/nra-g1-fit-cost-profiler.yml"
   workflow_dispatch:
 
+concurrency:
+  group: nra-g1-fit-cost-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
