@@ -369,7 +369,14 @@ def run(
     suffix_context_length: int | None = None,
     denoiser: str = "majority",
     prior_strength: float = 4.0,
+    tuning_artifact_sha256: str | None = None,
 ) -> dict:
+    if tuning_artifact_sha256 is not None and (
+        not isinstance(tuning_artifact_sha256, str)
+        or len(tuning_artifact_sha256) != 64
+        or any(character not in "0123456789abcdef" for character in tuning_artifact_sha256)
+    ):
+        raise ValueError("tuning_artifact_sha256 must be a lowercase 64-character SHA-256")
     if denoiser not in {"majority", "hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"}:
         raise ValueError("denoiser must be majority, hierarchical, hierarchical_leave_one_out, or hierarchical_selective")
     if denoiser in {"hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"} and suffix_context_length is None:
@@ -498,6 +505,7 @@ def run(
             "suffix_context_length": suffix_context_length,
             "denoiser": denoiser,
             "prior_strength": prior_strength if denoiser in {"hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"} else None,
+            "tuning_artifact_sha256": tuning_artifact_sha256,
             "noise": "independent bit flips applied to both intermediate and final training output labels; held-out labels remain clean",
             "comparison": "Primary direct EDSM receives two supervised output bits per event, so the raw output-bit budgets are not matched: it has twice the aggregate component output-bit budget. An additional direct-final-only EDSM control uses the same direct episodes and input events but only the final output bit, matching the component route's aggregate output-bit budget.",
             "primary_metric": "exact composed-task rate",
@@ -525,12 +533,14 @@ if __name__ == "__main__":
     parser.add_argument("--denoiser", choices=("majority", "hierarchical", "hierarchical_leave_one_out", "hierarchical_selective"), default="majority")
     parser.add_argument("--suffix-context-length", type=int, default=None)
     parser.add_argument("--prior-strength", type=float, default=4.0)
+    parser.add_argument("--tuning-artifact-sha256", default=None)
     args = parser.parse_args()
     payload = run(
         tuple(args.seeds),
         suffix_context_length=args.suffix_context_length,
         denoiser=args.denoiser,
         prior_strength=args.prior_strength,
+        tuning_artifact_sha256=args.tuning_artifact_sha256,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
