@@ -137,3 +137,30 @@ def test_external_reproduction_requires_metric_pointer_for_reproduction_artifact
     result = compare_reports(report, tmp_path)
     assert not result["valid"]
     assert any("reproduction.metric_json_pointer" in error for error in result["errors"])
+
+
+def test_external_reproduction_rejects_negative_reference_for_relative_tolerance(tmp_path):
+    report = _report(tmp_path, reference=-100.0, reproduced=-100.0)
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert not result["numerical_pass"]
+    assert any("strictly positive" in error for error in result["errors"])
+
+
+def test_external_reproduction_rejects_duplicate_json_keys_in_metric_artifact(tmp_path):
+    report = _report(tmp_path)
+    raw = b'{"summary":{"exact_task_rate":100,"exact_task_rate":100}}\\n'
+    (tmp_path / "reference.json").write_bytes(raw)
+    report["reference"]["artifact_sha256"] = hashlib.sha256(raw).hexdigest()
+    result = compare_reports(report, tmp_path)
+    assert not result["valid"]
+    assert any("duplicate JSON object key" in error for error in result["errors"])
+
+
+def test_json_pointer_rejects_invalid_escape_and_noncanonical_array_index():
+    from research.nra_event.compare_independent_reproduction import _json_pointer_value
+
+    with pytest.raises(ValueError, match="invalid JSON Pointer escape"):
+        _json_pointer_value({"summary": {"x": 1}}, "/summary/~2")
+    with pytest.raises(ValueError, match="does not resolve"):
+        _json_pointer_value({"values": [1, 2]}, "/values/01")
