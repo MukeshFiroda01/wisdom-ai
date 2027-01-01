@@ -1,7 +1,7 @@
 """Finite-demonstration smoke test for the pinned external shack/synth baseline.
 
 This is an adapter compatibility check, not a G2 benchmark. It gives the
-baseline only finite I/O examples; the closed-form absolute-value function is
+baseline only finite I/O examples; the closed-form increment function is
 never supplied as a synthesis postcondition.
 """
 from __future__ import annotations
@@ -19,8 +19,8 @@ from synth.spec import Problem, Spec, synth_func_from_ops
 from synth.synth_n import LenCegis
 
 UPSTREAM_COMMIT = "556b529433d0f4b73c9cd5c05671528fa48458ed"
-TRAIN = ((-5, 5), (-3, 3), (-1, 1), (0, 0), (1, 1), (2, 2), (4, 4), (7, 7))
-HELDOUT = ((-100, 100), (-17, 17), (-6, 6), (3, 3), (8, 8), (31, 31), (256, 256))
+TRAIN = ((-5, -4), (-3, -2), (-1, 0), (0, 1), (1, 2), (2, 3), (4, 5), (7, 8))
+HELDOUT = ((-100, -99), (-17, -16), (-6, -5), (3, 4), (8, 9), (31, 32), (256, 257))
 
 
 def _constraints(rows: tuple[tuple[int, int], ...], x, y, name: str):
@@ -39,20 +39,20 @@ def _constraints(rows: tuple[tuple[int, int], ...], x, y, name: str):
 
 def run() -> dict:
     x, y = Int("demo_x"), Int("demo_y")
-    function_name = "demo_abs"
+    function_name = "demo_increment"
     constraints = _constraints(TRAIN, x, y, function_name)
-    grammar = [I.neg, I.add, I.sub, I.abs]
+    grammar = [I.add]
     function = synth_func_from_ops(
         in_types=[IntSort()],
         out_types=[IntSort()],
         ops=grammar,
-        const_map={},
-        max_const=0,
+        const_map={IntVal(1): None},
+        max_const=1,
     )
     problem = Problem(
         constraints=constraints,
         funcs={function_name: function},
-        name="finite_demonstration_absolute_value_smoke",
+        name="finite_demonstration_increment_smoke",
     )
 
     rss_before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
@@ -104,7 +104,7 @@ def run() -> dict:
         "heldout": heldout_results,
         "upstream_commit": UPSTREAM_COMMIT,
         "scope_warning": (
-            "Finite demonstrations only; one absolute-value task; no PSB2 data; "
+            "Finite demonstrations only; one increment task; no PSB2 data; "
             "not an unseen-task-family benchmark and not a G2 result."
         ),
     }
