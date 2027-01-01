@@ -15,6 +15,10 @@ on:
       - "research/nra_event/bounded_loop_synthesis.py"
       - "tests/research/test_nra_event_psb2_gcd_pilot.py"
       - ".github/workflows/nra-g2-psb2-gcd-pilot.yml"
+concurrency:
+  group: nra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
