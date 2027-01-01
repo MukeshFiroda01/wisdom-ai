@@ -95,6 +95,38 @@ def _bootstrap(values: list[float], replicates: int, seed: int) -> list[float]:
     return [float(low), float(high)]
 
 
+def _bootstrap_ratio(
+    numerators: list[int], denominators: list[int], replicates: int, seed: int
+) -> dict:
+    """Seed-cluster bootstrap for a ratio of totals; zero-denominator seeds remain in resamples."""
+    if len(numerators) != len(EXPECTED_SEEDS) or len(denominators) != len(EXPECTED_SEEDS) or replicates < 1000:
+        raise ValueError("expected 30 seed clusters and at least 1000 bootstrap replicates")
+    numerator = np.asarray(numerators, dtype=np.float64)
+    denominator = np.asarray(denominators, dtype=np.float64)
+    rng = np.random.default_rng(seed)
+    indices = rng.integers(0, len(numerator), size=(replicates, len(numerator)))
+    numerator_totals = numerator[indices].sum(axis=1)
+    denominator_totals = denominator[indices].sum(axis=1)
+    valid = denominator_totals > 0
+    if valid.mean() < 0.95:
+        return {"ci": None, "valid_fraction": float(valid.mean())}
+    ratios = numerator_totals[valid] / denominator_totals[valid]
+    low, high = np.quantile(ratios, [0.025, 0.975])
+    return {"ci": [float(low), float(high)], "valid_fraction": float(valid.mean())}
+
+
+def _wilson(successes: int, total: int) -> list[float] | None:
+    """Descriptive binomial interval; it does not replace seed-cluster inference."""
+    if total <= 0:
+        return None
+    z = 1.959963984540054
+    p = successes / total
+    denominator = 1.0 + z * z / total
+    center = (p + z * z / (2.0 * total)) / denominator
+    margin = z * np.sqrt(p * (1.0 - p) / total + z * z / (4.0 * total * total)) / denominator
+    return [float(max(0.0, center - margin)), float(min(1.0, center + margin))]
+
+
 def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     rows = [_load(path) for path in paths]
     keyed = {}
@@ -127,6 +159,10 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                 "abstained": sum(row["abstained"] for row in selected),
                 "tested": denominator,
                 "accepted": sum(row["accepted"] for row in selected),
+                "false_discovery_rate_among_proposed": (
+                    sum(row["accepted"] for row in selected) / sum(row["proposed"] for row in selected)
+                    if sum(row["proposed"] for row in selected) else None
+                ),
                 "verifier_acceptance_rate_among_tested": (
                     sum(row["accepted"] for row in selected) / denominator
                     if denominator else None
@@ -143,11 +179,25 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
         rates = [row["verifier_acceptance_rate_among_tested"] for row in per_seed]
         requested_rates = [row["verifier_acceptance_rate_among_requested"] for row in per_seed]
         coverage_rates = [row["tested"] / row["tasks_requested"] for row in per_seed]
-        if any(rate is None for rate in rates):
-            raise ValueError("at least one seed has no independently tested null proposals")
+        valid_tested_rates = [rate for rate in rates if rate is not None]
+        if not valid_tested_rates:
+            raise ValueError("no independently tested null proposals across all seed clusters")
         pooled_tested = totals["tested"]
         pooled_accepted = totals["accepted"]
+        pooled_proposed = totals["proposed"]
         requested = len(EXPECTED_SEEDS) * 20 * len(families)
+        tested_ratio_bootstrap = _bootstrap_ratio(
+            [row["accepted"] for row in per_seed],
+            [row["tested"] for row in per_seed],
+            bootstrap_replicates,
+            20261225 + sum(map(ord, "+".join(families))),
+        )
+        fdr_ratio_bootstrap = _bootstrap_ratio(
+            [row["accepted"] for row in per_seed],
+            [row["proposed"] for row in per_seed],
+            bootstrap_replicates,
+            20261226 + sum(map(ord, "+".join(families))),
+        )
         return {
             "families": list(families),
             "tasks_requested": requested,
@@ -157,12 +207,29 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
             "p_values_unavailable": totals["unavailable"],
             "independent_verifier_accepts": pooled_accepted,
             "verifier_acceptance_rate_among_tested_pooled": pooled_accepted / pooled_tested,
+            "seed_cluster_bootstrap_95_ci_ratio_of_tested_totals": tested_ratio_bootstrap["ci"],
+            "seed_cluster_bootstrap_valid_fraction_ratio_of_tested_totals": tested_ratio_bootstrap["valid_fraction"],
             "verifier_acceptance_rate_among_requested_pooled": pooled_accepted / requested,
-            "mean_seed_verifier_acceptance_rate_among_tested": float(np.mean(rates)),
-            "seed_cluster_bootstrap_95_ci": _bootstrap(
-                rates, bootstrap_replicates,
-                20261222 + sum(map(ord, "+".join(families))),
+            "mean_seed_verifier_acceptance_rate_among_tested": float(np.mean(valid_tested_rates)),
+            "seed_count_with_tested_proposals": len(valid_tested_rates),
+            "seed_cluster_bootstrap_95_ci": (
+                _bootstrap(rates, bootstrap_replicates,
+                           20261222 + sum(map(ord, "+".join(families))))
+                if all(rate is not None for rate in rates) else None
             ),
+            "false_discovery_rate_among_proposed_pooled": (
+                pooled_accepted / pooled_proposed if pooled_proposed else None
+            ),
+            "wilson95_false_discovery_rate_among_proposed_descriptive": _wilson(
+                pooled_accepted, pooled_proposed
+            ),
+            "mean_seed_false_discovery_rate_among_proposed": float(np.mean([
+                row["false_discovery_rate_among_proposed"] for row in per_seed
+                if row["false_discovery_rate_among_proposed"] is not None
+            ])) if pooled_proposed else None,
+            "seed_count_with_proposed_candidates": sum(row["proposed"] > 0 for row in per_seed),
+            "seed_cluster_bootstrap_95_ci_false_discovery_rate_among_proposed": fdr_ratio_bootstrap["ci"],
+            "seed_cluster_bootstrap_valid_fraction_false_discovery_rate_among_proposed": fdr_ratio_bootstrap["valid_fraction"],
             "mean_seed_verifier_acceptance_rate_among_requested": float(np.mean(requested_rates)),
             "seed_cluster_bootstrap_95_ci_among_requested": _bootstrap(
                 requested_rates, bootstrap_replicates,
