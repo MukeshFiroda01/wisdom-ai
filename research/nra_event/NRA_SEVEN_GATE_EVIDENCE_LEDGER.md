@@ -2123,3 +2123,20 @@ No new G3 benchmark was produced in this monitor. Retain the bounded nine-operat
 - G7: open — no independent external reproduction.
 
 No frozen threshold or acceptance criterion was changed.
+
+
+## 2027-01-01 evening monitor — remaining PR #64 artifact inventory
+
+The current-head PR #64 research run `52472117178` exposed ten artifacts. The primary paired-noise, strict-disjoint horizon-16 and structural-robustness artifacts are recorded above. The additional raw artifacts were also downloaded and parsed:
+
+| Artifact | ZIP SHA-256 | Raw JSON SHA-256 | Interpretation |
+|---|---|---|---|
+| `18125555327` strict-disjoint horizon 8 | `790ad3d8bb201fdd6abf1a6b3e4e9cdf70ae92bd2216e2f56e1fa2926b651bce` | `e39c6baeb5935c60ce739b77dc856c2c8a682af88adf8fb35debd97e6e2aab00` | Zero train/test sequence overlap; 8-state, budget-16 state-merging median exact rate 80.5% versus EDSM 96.0%; at budgets 32/64 both reached 100%. |
+| `18124242934` strict-disjoint horizon 12 | `baef5637933237d0d32718f23240d4b1c3beed286b76ea18aa6d2d51da166354` | `7e2174bd60beede90bf400831bd6554d3b48d6ee0ec4f92e8b586d08fd8a3084` | Zero overlap; 8-state, budget-16 state-merging median exact rate 77.5% versus EDSM 100%; at budgets 32/64 both 100%. |
+| `18123454221` prefix-truncation stress | `55ba5520f48eeb4cb38e5e040e526bdcc003d71b1fba4e625576ff3c747c914d` | `df60ddaa651d0b2b6e221c92a1fb184bbdb18df44cc1ff4ca09b27d284c67982` | Three seeds, 12 tasks/state-size/seed, 64 training episodes, 100 held-out sequences. For 8-state/budget-16, state-merging vs EDSM exact rates were 55.5% vs 51.0% at full prefix 8, 41.5% vs 38.0% at prefix 6, 18.0% vs 18.0% at prefix 4, and 3.0% vs 3.0% at prefix 2. Relative advantage retention from prefix 8 was 77.8% at prefix 6 and 0% at prefixes 4/2. These are seed medians/MAD, not bootstrap CIs; the result is negative for the 80% retention floor and the protocol does not claim strict-disjoint sequence splits. |
+| `18124251627` active version-space depth-2 | `00bdb81a4d8f4f407d0ee1a503bca4194c1c5c86a9574432bacc0a68c8ff841f` | `399b0f2ce4d5e57d059626df05f2a843cfa871225d6d2d2836fa6a52d6f2a5e1` | 100 synthetic tasks, depth 2, known nine-operator DSL; all four policies achieved 100/100 held-out exact tasks. Active used 0.20 queries/task versus fixed-order 0.26 (23.08% fewer) but measured 0.2941 ms/task versus 0.2749 ms/task (about 7.0% slower). One depth and 100 tasks do not satisfy the 200-composition G3 criterion or show G5 wall-time savings. |
+| `18124313529` bounded-loop GCD | `608103273d14257653f5e8adc20da1581910ff01779bbcf79d1008e76239284c` | `705698db81edd1576b4de0cf63b3da5af2bd26472751b3cb3734f3fcd95dce4b` | Five seeds, one synthetic numeric task: positive cohort 10,000/10,000 correct (Wilson 95% [99.9616%, 100%]); signed-zero boundary cohort 2,561/5,060 = 50.6126% (Wilson 95% [49.2351%, 51.9892%]); signed-zero-inclusive cohort 5,060/5,060 correct (Wilson 95% [99.9241%, 100%]). Not PSB2 and not 200 unseen tasks. |
+| `18123454183` stateful complexity sweep | `ee4f5452b1845eba6404f3a6c4e3cfdec85555fab96d4718b14a24fed67b188f` | `72842af111495798654f759e7c7dfe51e6bc6267c363e66f3f7efe4c61ccb5b7` | Synthetic deterministic Mealy-machine complexity sweep; 20 tasks/family/seed, horizon 8, 100 held-out sequences. It is not a clean-vs-stress retention test. |
+| `18124727017` stateful sweep smoke | `5a67bd0571edd686c340d5cb037d3941a4403fb725a0c38b76e0388ed5a1bdbd` | `58ddf20c9da206fa0364dc542baadab36595952a3609ec6a0e6fc2069932fe541` | Low-power smoke only: 2 tasks/family/seed and 5 held-out sequences; not gate evidence. |
+
+The horizon-8/12/16 strict-disjoint results show state-merging underperforming EDSM at the budget-16 condition, with both converging to 100% at larger budgets. The truncation stress does not retain 80% of its small clean advantage. These findings reinforce the G6 failure; they do not support a robustness pass. The depth-2 active version-space artifact and GCD artifact are bounded diagnostics only and do not change G2/G3/G5 status.
