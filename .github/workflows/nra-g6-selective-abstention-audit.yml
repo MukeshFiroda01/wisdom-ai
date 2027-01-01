@@ -41,6 +41,7 @@ jobs:
       denoiser: ${{ steps.select_candidate.outputs.denoiser }}
       context_length: ${{ steps.select_candidate.outputs.context_length }}
       prior_strength: ${{ steps.select_candidate.outputs.prior_strength }}
+      tuning_sha256: ${{ steps.select_candidate.outputs.tuning_sha256 }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -58,15 +59,19 @@ jobs:
         id: select_candidate
         run: |
           python - <<'PY'
-          import json, os
-          with open("artifacts/g6-selective-denoising-tuning.json", encoding="utf-8") as stream:
+          import hashlib, json, os
+          tuning_path = "artifacts/g6-selective-denoising-tuning.json"
+          with open(tuning_path, encoding="utf-8") as stream:
               payload = json.load(stream)
+          with open(tuning_path, "rb") as stream:
+              tuning_sha256 = hashlib.sha256(stream.read()).hexdigest()
           selected = payload.get("selected_configuration_for_disjoint_confirmation")
           values = {
               "has_candidate": "true" if selected else "false",
               "denoiser": selected["denoiser"] if selected else "",
               "context_length": str(selected["configuration"]["context_length"]) if selected else "",
               "prior_strength": str(selected["configuration"]["prior_strength"]) if selected else "",
+              "tuning_sha256": tuning_sha256,
           }
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               for key, value in values.items():
@@ -103,6 +108,7 @@ jobs:
             --denoiser "${{ needs.tuning.outputs.denoiser }}" \
             --suffix-context-length "${{ needs.tuning.outputs.context_length }}" \
             --prior-strength "${{ needs.tuning.outputs.prior_strength }}" \
+            --tuning-artifact-sha256 "${{ needs.tuning.outputs.tuning_sha256 }}" \
             --output artifacts/g6-selective-denoising-confirmatory.json
       - name: Upload raw confirmatory result
         if: always()
