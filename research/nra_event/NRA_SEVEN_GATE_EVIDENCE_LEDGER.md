@@ -2140,3 +2140,10 @@ The current-head PR #64 research run `52472117178` exposed ten artifacts. The pr
 | `18124727017` stateful sweep smoke | `5a67bd0571edd686c340d5cb037d3941a4403fb725a0c38b76e0388ed5a1bdbd` | `58ddf20c9da206fa0364dc542baadab36595952a3609ec6a0e6fc2069932fe541` | Low-power smoke only: 2 tasks/family/seed and 5 held-out sequences; not gate evidence. |
 
 The horizon-8/12/16 strict-disjoint results show state-merging underperforming EDSM at the budget-16 condition, with both converging to 100% at larger budgets. The truncation stress does not retain 80% of its small clean advantage. These findings reinforce the G6 failure; they do not support a robustness pass. The depth-2 active version-space artifact and GCD artifact are bounded diagnostics only and do not change G2/G3/G5 status.
+
+
+## 2027-01-01 post-update CI check
+
+After the ledger append, PR #39 head advanced to `b0f733678aa42fdb0cfad5e4d5edfd8d59e74094`; push test run `53146961002` is queued, and pull-request runs `53146966489` (tests) and `53146966545` (research tests) are pending/queued. No CI conclusion is available yet for this ledger commit.
+
+PR #98 remains at `c5a64fd4f2a1c8286b41368b0a137a2c78bbca7a`; push test run `53146261449` is pending and no new pull-request run is visible. PR #100 remains at `4067b9f63143c035f31e962edc3734b90a575f49`; its pull-request runs `53146537944` (PSB2 GCD pilot), `53146538041` (finite-demonstration smoke), `53146538076` (tests), and `53146537951` (research tests) are queued. The PR-event PSB2 workflow has a push-only data job, so the queued pull-request run is not a completed PSB2 benchmark. The only observed push run for the head is general tests `53146531623`; no push-triggered PSB2 data run or artifact has appeared. The available GitHub action surface does not expose workflow dispatch, so do not claim that the pilot was run.
