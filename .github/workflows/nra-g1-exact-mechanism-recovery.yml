@@ -1,5 +1,6 @@
 name: NRA G1 exact mechanism recovery
 on:
+  workflow_dispatch:
   push:
     branches:
       - research/nra-g1-exact-mechanism-recovery
