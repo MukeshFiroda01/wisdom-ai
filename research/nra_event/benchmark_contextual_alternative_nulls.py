@@ -26,6 +26,15 @@ FAMILIES = (
     "heavy_tail_contamination",
     "high_dimensional_selection",
 )
+NULL_FAMILIES = (
+    "homoskedastic_correlated",
+    "heteroskedastic_independent",
+    "heteroskedastic_correlated",
+    "heavy_tail_contamination",
+    "high_dimensional_selection",
+)
+MULTIPLICITY_METHOD = "by"
+MULTIPLICITY_Q = 0.01
 
 
 def _sample(
@@ -124,7 +133,8 @@ def run(
                       "unavailable": 0, "accepted": 0,
                       "train_reuse_tested": 0, "train_reuse_accepted": 0}
             seed_reasons = {}
-            for _ in range(tasks_per_family):
+            candidate_p_values = []
+            for task_index in range(tasks_per_family):
                 xt, yt = _sample(rng, family, train_size, noise)
                 xv, yv = _sample(rng, family, validation_size, noise)
                 examples = [(row, (float(target),)) for row, target in zip(xt, yt)]
@@ -149,6 +159,10 @@ def run(
                 else:
                     tested += 1
                     counts["tested"] += 1
+                    candidate_p_values.append({
+                        "task_index": task_index,
+                        "p_value": float(p),
+                    })
                     if float(p) < alpha:
                         accepted += 1
                         counts["accepted"] += 1
@@ -168,11 +182,17 @@ def run(
                         "train_reuse_tested", "train_reuse_accepted"):
                 if key in counts:
                     pass
-            per_seed.append({"seed": seed, **counts, "abstention_reasons": seed_reasons})
+            per_seed.append({
+                "seed": seed,
+                **counts,
+                "abstention_reasons": seed_reasons,
+                "candidate_p_values": candidate_p_values,
+            })
         requested = tasks_per_family * len(seeds)
         results.append({
             "family": family,
-            "is_null_control": family != "true_switch",
+            "is_null_control": family in NULL_FAMILIES,
+            "is_smooth_non_switch_alternative": family == "smooth_nonlinear",
             "tasks_requested": requested,
             "candidate_proposed": proposed,
             "discovery_abstained": abstained,
@@ -200,12 +220,18 @@ def run(
             "candidate_selection_uses_training_only": True,
             "primary_verification_uses_independent_validation": True,
             "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
+            "multiplicity_method": MULTIPLICITY_METHOD,
+            "multiplicity_q_predeclared": MULTIPLICITY_Q,
+            "multiplicity_family": "all finite candidate p-values across all seven generator families and all 30 seeds",
             "correlation_x0_x5": 0.95, "correlation_x1_x6": 0.90,
             "no_frozen_threshold_or_gate_floor_changed": True,
         },
         "results": results,
         "limitations": [
             "Synthetic stress mechanisms; no claim of broad real-world null coverage.",
+            "smooth_nonlinear is a smooth mean-effect alternative, not a null for the verifier's conditional-mean-difference test; it is only a non-switch structural alternative.",
+            "BY-adjusted p-values concern the verifier's mean-difference nulls, not exact recovery of the intended abrupt-switch program structure.",
+            "FDR guarantees require valid super-uniform null p-values; BY does not repair model misspecification or invalid test calibration.",
             "Task-level Wilson intervals do not account for seed clustering.",
             "The leaked train-reuse comparator is intentionally invalid and is not a performance result.",
             "The high-dimensional family remains 12-dimensional with max_features=2.",
