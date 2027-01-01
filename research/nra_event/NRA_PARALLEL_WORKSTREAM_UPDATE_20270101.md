@@ -224,3 +224,35 @@ Pinned the reviewed upstream source revisions in `G2_BENCHMARK_REUSE_AND_RIGHTS_
 - Audit document commit: `d04f3b956b170e2992538e181288890708ba94a9`
 
 The G2 general test workflow's first attempt was cancelled during rapid sequential pushes; the explicit retry was also cancelled. The G2 PR's data-pilot job remains gated off by the unset rights-confirmation variable. No dataset download or pilot execution occurred.
+
+
+## 2027-01-01 follow-up — live CI recheck and `shack/synth` source-level compatibility
+
+### Live repository state
+At this inspection:
+- PR #85: open, draft, mergeable, unmerged; head `d5a3ae86aae18966340a80945cb863b3a541fdcb`.
+- PR #100: open, draft, mergeable, unmerged; head advanced to `a0aed49f28768f145717d9c008b0a52a2b669a51`.
+- PR #99: open, draft, mergeable, unmerged; head `1097559dd077e062712eb2981c90000a2a46d47f`.
+- PR #91: open, draft, mergeable, unmerged; head `10ebf3777c50860c9b8e21d44adc902ed711982f`.
+
+Latest inspected run/job state:
+- G1 alternative-null run `53106461028`: regression-tests and workload-profile still queued; no artifacts.
+- G1 general tests `53106461022`: pytest still queued; no artifacts.
+- G2 alternative-null/PSB2 pilot run `53106432590`: regression still queued; no artifacts. The PSB2 data job remained absent under the rights gate.
+- G2 general tests `53106432597`: cancelled. A later test run `53106817462` was pending at the latest commit check.
+- G6 tuning run `53106522342`: regression still queued; no artifacts.
+- G6 general tests `53106522363`: queued; no artifacts.
+- G7 package validation `53106561087`: queued; no artifacts.
+- G7 general tests `53106561045`: queued; no artifacts.
+
+Queued, pending, and cancelled jobs are not passes. No raw scientific experiment artifact was available in this inspection. No gate status changes.
+
+### G2 — pinned `shack/synth` source-level spike
+Added `G2_SHACK_SYNTH_COMPATIBILITY_SPIKE.md` on PR #100 (commit `a0aed49f28768f145717d9c008b0a52a2b669a51`). Inspected the exact upstream commit `556b529433d0f4b73c9cd5c05671528fa48458ed`, including its MIT license, `Spec`/`Task` API, integer operator library, and CEGIS implementation.
+
+The note records a narrow potential route: encode each shared training demonstration as a separate constraint with a sample-specific precondition and output equality; keep held-out examples out of synthesis; restrict grammar and constants; measure solver, wall/CPU, and resident-memory costs; isolate the external dependency. Absolute value is proposed only as an adapter smoke test, not a G2 benchmark family. GCD is explicitly excluded as the first target because it is a loop-based algorithm and the candidate baseline is loop-free.
+
+**Evidence boundary:** this is source inspection and a compatibility design, not a working adapter or measured result. The next implementation step is a pinned CI smoke test that proves the finite-demonstration encoding under upstream verifier semantics. No third-party dependency has been added to NRA's runtime.
+
+### Gate interpretation
+The bounded milestone scoreboard remains 3/7. No gate promotion, threshold change, merge, or independent reproduction is claimed.
