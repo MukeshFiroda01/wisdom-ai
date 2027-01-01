@@ -256,3 +256,14 @@ The note records a narrow potential route: encode each shared training demonstra
 
 ### Gate interpretation
 The bounded milestone scoreboard remains 3/7. No gate promotion, threshold change, merge, or independent reproduction is claimed.
+
+
+### G2 — executable `shack/synth` finite-demonstration smoke added
+After the source-level compatibility review, added an isolated adapter spike and a dedicated CI workflow to PR #100:
+- `research/nra_event/shack_synth_demo_spike.py` — commit `46dbbf48a3c6a40257d8b0d046b0a5709b21d1ff`.
+- `.github/workflows/nra-g2-shack-synth-smoke.yml` — commit `5a2dfaba478a5a4540eba0c0956f4e206227c874`.
+- The workflow installs the exact upstream commit `556b529433d0f4b73c9cd5c05671528fa48458ed` in isolated Python 3.12 CI; no dependency is added to NRA's runtime.
+- The spike encodes each training I/O pair as its own sample-specific precondition plus output equality, supplies no closed-form absolute-value postcondition, and evaluates seven held-out examples separately using the upstream verifier. It records synthesis wall/CPU time, verifier time, and process peak RSS.
+- The only task is an adapter smoke test. It is not an unseen-task benchmark and cannot pass G2.
+
+The new workflow run `53107337878` was queued at the latest inspection; the general test run `53107337791` was pending/queued. No output artifact or successful execution is yet verified. If the pinned package or adapter fails, preserve the failure and diagnose it; do not silently change the upstream pin, grammar, task information, or timeout criteria.
