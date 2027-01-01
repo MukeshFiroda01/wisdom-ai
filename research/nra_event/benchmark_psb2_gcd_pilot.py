@@ -8,7 +8,6 @@ library selector has been evaluated on PSB2.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import time
