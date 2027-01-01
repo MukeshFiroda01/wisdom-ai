@@ -91,7 +91,7 @@ def test_aggregator_rejects_protocol_mismatch(tmp_path):
         aggregate(paths, bootstrap_replicates=1000)
 
 
-def test_aggregator_reports_fdr_among_proposals_and_keeps_zero_proposal_seed(tmp_path):
+def test_aggregator_reports_false_acceptance_rate_among_proposals_and_keeps_zero_proposal_seed(tmp_path):
     paths = _write_all(tmp_path)
     zero_seed = EXPECTED_SEEDS[0]
     for path in paths:
@@ -112,9 +112,10 @@ def test_aggregator_reports_fdr_among_proposals_and_keeps_zero_proposal_seed(tmp
 
     result = aggregate(paths, bootstrap_replicates=1000)
     nulls = result["combined_nulls"]
-    assert nulls["false_discovery_rate_among_proposed_pooled"] == pytest.approx(0.10)
-    assert len(nulls["false_discovery_rate_among_proposed_wilson95_descriptive"]) == 2
-    assert len(nulls["false_discovery_rate_among_proposed_95_ci"]) == 2
+    assert nulls["false_acceptance_rate_among_proposed_pooled"] == pytest.approx(0.10)
+    assert len(nulls["false_acceptance_rate_among_proposed_wilson95_descriptive"]) == 2
+    assert len(nulls["false_acceptance_rate_among_proposed_95_ci"]) == 2
+    assert not any("fdr" in key.lower() for key in nulls)
     assert nulls["seed_count_with_proposed_candidates"] == 29
     assert nulls["seed_count_with_tested_proposals"] == 29
     zero_seed_row = next(row for row in nulls["per_seed"] if row["seed"] == zero_seed)
@@ -126,7 +127,7 @@ def test_true_switch_family_is_not_mislabeled_as_false_discovery(tmp_path):
     result = aggregate(_write_all(tmp_path), bootstrap_replicates=1000)
     true_switch = result["family_results"]["true_switch"]
     combined_nulls = result["combined_nulls"]
-    assert "false_discovery_rate_among_proposed_pooled" not in true_switch
+    assert "false_acceptance_rate_among_proposed_pooled" not in true_switch
     assert "verifier_acceptance_rate_among_proposed_pooled" in true_switch
-    assert combined_nulls["false_discovery_rate_among_proposed_pooled"] == pytest.approx(0.1)
-    assert len(combined_nulls["false_discovery_rate_among_proposed_95_ci"]) == 2
+    assert combined_nulls["false_acceptance_rate_among_proposed_pooled"] == pytest.approx(0.1)
+    assert len(combined_nulls["false_acceptance_rate_among_proposed_95_ci"]) == 2
