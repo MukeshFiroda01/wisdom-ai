@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import false_discovery_control
 
 EXPECTED_SEEDS = (20261231, *range(20270101, 20270130))
 FAMILIES = (
@@ -22,6 +23,15 @@ FAMILIES = (
     "heavy_tail_contamination",
     "high_dimensional_selection",
 )
+NULL_FAMILIES = (
+    "homoskedastic_correlated",
+    "heteroskedastic_independent",
+    "heteroskedastic_correlated",
+    "heavy_tail_contamination",
+    "high_dimensional_selection",
+)
+MULTIPLICITY_METHOD = "by"
+MULTIPLICITY_Q = 0.01
 COUNT_FIELDS = (
     "proposed",
     "abstained",
@@ -42,6 +52,9 @@ EXPECTED_PROTOCOL = {
     "candidate_selection_uses_training_only": True,
     "primary_verification_uses_independent_validation": True,
     "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
+    "multiplicity_method": MULTIPLICITY_METHOD,
+    "multiplicity_q_predeclared": MULTIPLICITY_Q,
+    "multiplicity_family": "all finite candidate p-values across all seven generator families and all 30 seeds",
     "correlation_x0_x5": 0.95,
     "correlation_x1_x6": 0.90,
     "no_frozen_threshold_or_gate_floor_changed": True,
@@ -82,7 +95,35 @@ def _load(path: Path) -> dict:
         raise ValueError(f"{path}: verifier counts do not sum to proposals")
     if row["accepted"] > row["tested"] or row["train_reuse_accepted"] > row["train_reuse_tested"]:
         raise ValueError(f"{path}: accepted count exceeds tested count")
-    return {"seed": seeds[0], "family": families[0], "counts": row}
+    p_value_rows = row.get("candidate_p_values")
+    if not isinstance(p_value_rows, list) or len(p_value_rows) != row["tested"]:
+        raise ValueError(f"{path}: candidate p-value records must match tested count")
+    task_indices = []
+    p_values = []
+    for record in p_value_rows:
+        if not isinstance(record, dict):
+            raise ValueError(f"{path}: invalid candidate p-value record")
+        task_index = record.get("task_index")
+        p_value = record.get("p_value")
+        if isinstance(task_index, bool) or not isinstance(task_index, int) or not 0 <= task_index < 20:
+            raise ValueError(f"{path}: invalid p-value task index")
+        if isinstance(p_value, bool) or not isinstance(p_value, (int, float)) or not np.isfinite(p_value) or not 0.0 <= p_value <= 1.0:
+            raise ValueError(f"{path}: invalid candidate p-value")
+        task_indices.append(task_index)
+        p_values.append(float(p_value))
+    if len(set(task_indices)) != len(task_indices):
+        raise ValueError(f"{path}: duplicate candidate p-value task index")
+    if row["accepted"] != sum(p_value < EXPECTED_PROTOCOL["alpha_predeclared"] for p_value in p_values):
+        raise ValueError(f"{path}: accepted count disagrees with raw p-values")
+    return {
+        "seed": seeds[0],
+        "family": families[0],
+        "counts": row,
+        "candidate_p_values": [
+            {"task_index": task_index, "p_value": p_value}
+            for task_index, p_value in zip(task_indices, p_values)
+        ],
+    }
 
 
 def _bootstrap(values: list[float], replicates: int, seed: int) -> list[float]:
@@ -130,11 +171,20 @@ def _wilson(successes: int, total: int) -> list[float] | None:
 def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     rows = [_load(path) for path in paths]
     keyed = {}
+    p_values_by_family = {family: [] for family in FAMILIES}
     for row in rows:
         key = (row["seed"], row["family"])
         if key in keyed:
             raise ValueError(f"duplicate shard: {key}")
         keyed[key] = row["counts"]
+        p_values_by_family[row["family"]].extend(
+            {
+                "seed": row["seed"],
+                "task_index": record["task_index"],
+                "p_value": record["p_value"],
+            }
+            for record in row["candidate_p_values"]
+        )
 
     expected = {(seed, family) for seed in EXPECTED_SEEDS for family in FAMILIES}
     actual = set(keyed)
@@ -252,8 +302,52 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     family_results = {}
     for index, family in enumerate(FAMILIES):
         family_results[family] = summarize((family,))
-    null_families = tuple(f for f in FAMILIES if f != "true_switch")
+    null_families = NULL_FAMILIES
     combined_nulls = summarize(null_families)
+    combined_non_switch = summarize(tuple(f for f in FAMILIES if f != "true_switch"))
+
+    ordered_p_value_records = [
+        (family, record)
+        for family in FAMILIES
+        for record in sorted(
+            p_values_by_family[family],
+            key=lambda item: (item["seed"], item["task_index"]),
+        )
+    ]
+    raw_p_values = np.asarray(
+        [record["p_value"] for _, record in ordered_p_value_records],
+        dtype=np.float64,
+    )
+    adjusted_p_values = (
+        false_discovery_control(raw_p_values, method=MULTIPLICITY_METHOD)
+        if raw_p_values.size else np.asarray([], dtype=np.float64)
+    )
+    adjusted_rejections_by_family = {family: 0 for family in FAMILIES}
+    raw_tested_by_family = {family: 0 for family in FAMILIES}
+    for (family, _record), adjusted in zip(ordered_p_value_records, adjusted_p_values):
+        raw_tested_by_family[family] += 1
+        if float(adjusted) < MULTIPLICITY_Q:
+            adjusted_rejections_by_family[family] += 1
+    total_adjusted_rejections = int(np.sum(adjusted_p_values < MULTIPLICITY_Q))
+    null_adjusted_rejections = sum(
+        adjusted_rejections_by_family[family] for family in NULL_FAMILIES
+    )
+    multiple_testing_diagnostic = {
+        "method": "Benjamini-Yekutieli",
+        "scipy_method": MULTIPLICITY_METHOD,
+        "q_predeclared": MULTIPLICITY_Q,
+        "family_scope": EXPECTED_PROTOCOL["multiplicity_family"],
+        "raw_p_values_included": int(raw_p_values.size),
+        "adjusted_rejections_total": total_adjusted_rejections,
+        "adjusted_rejections_by_generator_family": adjusted_rejections_by_family,
+        "tested_p_values_by_generator_family": raw_tested_by_family,
+        "adjusted_rejections_in_strict_null_families": null_adjusted_rejections,
+        "interpretation_limit": (
+            "This controls test-level FDR only if every true-null p-value is valid. "
+            "It does not establish exact primitive recovery or structural FDR; "
+            "smooth_nonlinear is an alternative for the conditional-mean test."
+        ),
+    }
     # Only known-null mechanisms support the false-acceptance interpretation.
     combined_nulls["false_acceptance_rate_among_proposed_pooled"] = (
         combined_nulls["verifier_acceptance_rate_among_proposed_pooled"]
@@ -280,11 +374,14 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
         "bootstrap_unit": "seed; tasks within seed remain clustered",
         "family_results": family_results,
         "combined_nulls": combined_nulls,
+        "combined_non_switch": combined_non_switch,
+        "multiple_testing_diagnostic": multiple_testing_diagnostic,
         "true_switch": family_results["true_switch"],
         "interpretation": (
             "These synthetic alternative-null mechanisms are separate stress "
-            "families. Report each family and the combined nulls; do not treat "
-            "the combined mixture as a universal false-acceptance estimate. The leaked "
+            "families. The strict null summary excludes smooth_nonlinear, which is a "
+            "non-switch mean-effect alternative rather than a null for the verifier. "
+            "Report the non-switch mixture separately. The leaked "
             "training-reuse comparator is invalid and diagnostic only."
         ),
     }
