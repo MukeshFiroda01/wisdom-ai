@@ -168,6 +168,62 @@ def _wilson(successes: int, total: int) -> list[float] | None:
     return [float(max(0.0, center - margin)), float(min(1.0, center + margin))]
 
 
+
+def _p_value_calibration(
+    p_values_by_family: dict[str, list[dict]],
+    families: tuple[str, ...],
+    bootstrap_replicates: int,
+) -> dict:
+    """Describe null p-value super-uniformity using seed-cluster uncertainty."""
+    thresholds = (0.001, 0.01, 0.025, 0.05, 0.10, 0.50)
+    rows = []
+    for threshold_index, threshold in enumerate(thresholds):
+        numerators = []
+        denominators = []
+        for seed in EXPECTED_SEEDS:
+            selected = [
+                record["p_value"]
+                for family in families
+                for record in p_values_by_family[family]
+                if record["seed"] == seed
+            ]
+            numerators.append(sum(value <= threshold for value in selected))
+            denominators.append(len(selected))
+        total_tests = sum(denominators)
+        false_rejections = sum(numerators)
+        ratio_ci = (
+            _bootstrap_ratio(
+                numerators,
+                denominators,
+                bootstrap_replicates,
+                20270101 + threshold_index + sum(map(ord, "+".join(families))),
+            )
+            if total_tests else {"ci": None, "valid_fraction": 0.0}
+        )
+        rows.append({
+            "nominal_threshold": threshold,
+            "tests": total_tests,
+            "p_values_at_or_below_threshold": false_rejections,
+            "empirical_cdf": false_rejections / total_tests if total_tests else None,
+            "empirical_minus_nominal": (
+                false_rejections / total_tests - threshold if total_tests else None
+            ),
+            "descriptive_wilson95": _wilson(false_rejections, total_tests),
+            "seed_cluster_bootstrap95_ratio_of_totals": ratio_ci["ci"],
+            "bootstrap_valid_fraction": ratio_ci["valid_fraction"],
+            "seed_count_with_tested_p_values": sum(value > 0 for value in denominators),
+        })
+    return {
+        "families": list(families),
+        "interpretation": (
+            "Calibration diagnostic only. For valid super-uniform null p-values, "
+            "the population CDF should not exceed the nominal threshold. These "
+            "finite-sample intervals do not certify validity or establish a gate pass."
+        ),
+        "thresholds": rows,
+    }
+
+
 def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     rows = [_load(path) for path in paths]
     keyed = {}
@@ -342,10 +398,19 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
         "adjusted_rejections_by_generator_family": adjusted_rejections_by_family,
         "tested_p_values_by_generator_family": raw_tested_by_family,
         "adjusted_rejections_in_strict_null_families": null_adjusted_rejections,
+        "strict_null_p_value_calibration": {
+            family: _p_value_calibration(p_values_by_family, (family,), 20000)
+            for family in NULL_FAMILIES
+        },
+        "combined_strict_null_p_value_calibration": _p_value_calibration(
+            p_values_by_family, NULL_FAMILIES, 20000
+        ),
         "interpretation_limit": (
-            "This controls test-level FDR only if every true-null p-value is valid. "
-            "It does not establish exact primitive recovery or structural FDR; "
-            "smooth_nonlinear is an alternative for the conditional-mean test."
+            "BY controls test-level FDR only if every true-null p-value is valid. "
+            "The family-specific empirical CDF diagnostics are descriptive and do "
+            "not certify super-uniformity. BY does not establish exact primitive "
+            "recovery or structural FDR; smooth_nonlinear is an alternative for "
+            "the conditional-mean test."
         ),
     }
     # Only known-null mechanisms support the false-acceptance interpretation.
