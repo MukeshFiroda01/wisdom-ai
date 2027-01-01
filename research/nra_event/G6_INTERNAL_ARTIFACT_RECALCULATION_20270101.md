@@ -78,3 +78,23 @@ The result remains a negative G6 finding for this frozen synthetic protocol. Do 
 ## Next step
 
 Perform a fresh clean-clone rerun from the frozen source commit, after reconstructing the exact Python/dependency environment and validating all required source files. Compare the new raw artifact to the archived one at the per-seed/per-task level, not only by aggregate means. Keep this separate from any new selective-abstention tuning experiment.
+
+
+## Additional seed-level diagnostic — stress degradation distribution
+
+A second pass computed descriptive sign counts and means directly from the same 30 paired seed-level advantages. These are descriptive summaries, not additional hypothesis tests and not a replacement for the predeclared bootstrap estimand.
+
+| Comparator | Condition | Mean paired advantage | Positive seeds | Negative seeds | Zero seeds |
+|---|---|---:|---:|---:|---:|
+| Primary direct EDSM | Clean | 0.366667 | 30 | 0 | 0 |
+| Primary direct EDSM | 1% noise | 0.075000 | 19 | 10 | 1 |
+| Primary direct EDSM | 5% noise | 0.006250 | 3 | 0 | 27 |
+| Primary direct EDSM | 10% noise | 0.000000 | 0 | 0 | 30 |
+| Output-bit-matched direct-final-only | Clean | 0.427083 | 30 | 0 | 0 |
+| Output-bit-matched direct-final-only | 1% noise | -0.072917 | 8 | 17 | 5 |
+| Output-bit-matched direct-final-only | 5% noise | 0.004167 | 2 | 0 | 28 |
+| Output-bit-matched direct-final-only | 10% noise | 0.000000 | 0 | 0 | 30 |
+
+Interpretation: the clean-condition advantage is present in every seed, but it largely collapses under noise. At 5% noise, 27/30 primary-comparator seeds and 28/30 bit-budget-matched seeds have exactly zero advantage; at 10%, every seed has zero advantage for both. The bit-budget-matched comparator is already negative on average at 1% noise. This clarifies that the aggregate failure is not driven by one or two outlier seeds; however, the seed-level observations are still paired outputs from this single synthetic protocol and do not establish real-world robustness.
+
+No new benchmark execution occurred. No acceptance criterion changed.
