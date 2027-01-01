@@ -404,3 +404,22 @@ Queued is not a pass. No new experiment output exists in these four runs. The G2
 ### Status boundary
 
 No thresholds changed, no PR merged, no gate promoted, and no external outreach performed. Bounded milestone scoreboard remains 3/7 as previously documented; strict gate completion must be reassessed from fresh experiment evidence, not inferred from this IP audit or queued CI.
+
+
+### G6 — archived raw artifact recalculated internally
+
+Downloaded the original archived workflow artifact `18278225257` from run `52754011349` and verified:
+- ZIP SHA-256: `d169c81934d133af7766fc2cf8aca72c3c4a5d4cf5f190165724ac0f0e1795e2`.
+- Extracted JSON SHA-256: `098a4f446220dfc5ed8bda184ca1789e45180b21538b11f9a3b73133ab6209a3` (matches the previously recorded digest).
+- Frozen benchmark source at commit `167f6f85f243f96105a4031a4c91e4b957ffdf14`, blob SHA `969c9e91cf41c8b5e3ad841f3eb0c3b9d2f6d24e`.
+
+An independent local recalculation from the raw per-seed JSON verified 30 seeds, 16 tasks/seed, 480 split audit rows, zero train/test input overlap in all rows, 100 held-out sequences/task, and exact reproduction (absolute tolerance 1e-12) of all six 20,000-resample seed-cluster bootstrap summaries and intervals using the frozen source's seed offsets. It also rechecked the supervised output-bit budget arithmetic: primary direct EDSM has 2× the component aggregate output-bit budget; direct-final-only comparator is exactly bit-budget matched.
+
+The recalc confirms the archived negative finding:
+- Primary comparator retention lower 95% bounds: 0.023529, 0, 0 at 1%, 5%, 10% noise.
+- Bit-budget-matched comparator lower bounds: -0.369565, 0, 0.
+- Frozen >=0.80 lower-bound criterion fails at all three stress levels for both comparators.
+
+Durable report: `research/nra_event/G6_INTERNAL_ARTIFACT_RECALCULATION_20270101.md`, commit `90ee7afae4261530267be74ba5e11823345ef907`, branch `research/nra-ip-disclosure-audit-20270101`.
+
+**Boundary:** this is an internal raw-artifact recalculation, not a fresh benchmark rerun or an unaffiliated external reproduction. G6 remains failed for this frozen configuration/protocol; G7 remains unpassed. Next step is a clean-clone rerun from the frozen source with exact environment reconstruction, then per-seed/per-task comparison. No threshold change or tuning of the archived result.
