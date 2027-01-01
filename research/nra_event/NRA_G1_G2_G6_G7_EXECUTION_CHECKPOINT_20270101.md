@@ -65,3 +65,34 @@ This checkpoint records work performed after the priority correction. G1, G2, G6
 ## Decision
 
 Official bounded milestone scoreboard remains 3/7 (G3, G4, G5). G1, G2 and G6 remain unpassed; G7 remains open. The new G2 pilot and G6 selective-denoiser sweep are not results until their workflows complete and raw artifacts are inspected. No merge, no threshold change, and no evidence promotion based solely on code, documentation, or CI regression tests.
+
+
+## Later same-day execution update
+
+### G1 statistical correction
+
+- PR #85 now includes commit `68ebc46a1e1e6c5030250810b97ba0ba72fd54a0` (aggregator) and `b1483ea71fd1b848af6c05a16a13bcb4349c81b2` (tests).
+- The aggregate now reports the actual false-discovery denominator: accepted null proposals / all proposed null candidates, separately from accepted/tested and accepted/requested.
+- It adds a seed-cluster bootstrap of the ratio of cluster totals, a descriptive pooled Wilson interval, and explicit valid-seed counts.
+- A seed with zero proposals or zero tested proposals no longer blocks requested-denominator and coverage analysis; the conditional metrics retain missingness rather than treating abstention as a successful prediction.
+- New push runs: `53098853408` (G1 audit) and `53098853428` (tests). Both were queued/pending at the latest check; no result or artifact yet.
+- Frozen thresholds remain unchanged.
+
+### G2 workflow correction/status
+
+- PR #100 final head is `a5a1b905b9391dcbf3e59304f2973fcedfe40b42`; the JSON artifact terminator was corrected to a real newline.
+- Final-head push runs: `53098701562` (PSB2 GCD pilot) and `53098701198` (tests), both queued.
+- PR-triggered checks also queued: `53098705724`, `53098705729`, `53098705725`.
+- No PSB2 data has yet been downloaded by the workflow and no benchmark result exists.
+
+### G6 selective tuning/status
+
+- PR #99 remains open/draft/unmerged, head `62b5e5e8f1c2aad87a3c1a9bb863ef4d1f0bdd88`.
+- Push runs `53098573517` (tuning) and `53098573384` (tests), plus PR runs `53098615766` and `53098615846`, remained queued.
+- The prior 30-seed negative result remains the only completed confirmatory evidence.
+
+### G7 status
+
+- PR #91 now includes commits `4e2f5c612d6df225dd4522298b2801de243541e2` and `0eee566bbd7a300e5605b576b8f31b69b0c58a4d) for the G6 negative-result clean-clone handoff and signed-metric tolerance clarification.
+- Push validation run `53098748870` and PR checks `53098756199`, `53098756604`, `53098756264` remained queued.
+- No independent reproduction has been received; G7 remains open.
