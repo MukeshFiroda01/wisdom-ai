@@ -8,7 +8,14 @@ def test_alternative_null_audit_accounts_for_every_task_and_keeps_primary_holdou
     assert result["protocol"]["primary_verification_uses_independent_validation"]
     assert result["protocol"]["train_reuse_is_invalid_selection_bias_diagnostic_only"]
     assert len(result["results"]) == len(FAMILIES)
+    strict_nulls = {"homoskedastic_correlated", "heteroskedastic_independent",
+                    "heteroskedastic_correlated", "heavy_tail_contamination",
+                    "high_dimensional_selection"}
     for family in result["results"]:
+        assert family["is_null_control"] == (family["family"] in strict_nulls)
+        assert family["is_smooth_non_switch_alternative"] == (family["family"] == "smooth_nonlinear")
+        for seed_row in family["per_seed"]:
+            assert len(seed_row["candidate_p_values"]) == seed_row["tested"]
         assert family["tasks_requested"] == 4
         assert family["candidate_proposed"] + family["discovery_abstained"] == 4
         assert family["independent_verifier_accepts"] <= family["p_values_tested"]
