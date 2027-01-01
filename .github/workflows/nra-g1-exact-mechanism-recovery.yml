@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy pytest
+      - run: python -m pip install numpy scipy==1.16.3 pytest
       - run: python -m pytest -q tests/research/test_nra_event_contextual_mechanism_recovery.py tests/research/test_nra_event_aggregate_contextual_mechanism_recovery.py tests/research/test_nra_event_global_baseline_sensitivity.py
   mechanism-recovery-shards:
     needs: regression-tests
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy
+      - run: python -m pip install numpy scipy==1.16.3
       - name: Measure exact mechanism recovery for this seed
         run: |
           mkdir -p artifacts
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy
+      - run: python -m pip install numpy scipy==1.16.3
       - name: Compare strict and diagnostic global-baseline handling on paired tasks
         run: |
           mkdir -p artifacts
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy
+      - run: python -m pip install numpy scipy==1.16.3
       - name: Compare strict and diagnostic discovery on paired null controls
         run: |
           mkdir -p artifacts
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy
+      - run: python -m pip install numpy scipy==1.16.3
       - uses: actions/download-artifact@v4
         with:
           pattern: nra-g1-global-baseline-null-sensitivity-*
@@ -164,7 +164,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy
+      - run: python -m pip install numpy scipy==1.16.3
       - name: Download all 30 paired sensitivity shards
         uses: actions/download-artifact@v4
         with:
@@ -192,7 +192,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install numpy
+      - run: python -m pip install numpy scipy==1.16.3
       - name: Download all 30 seed artifacts
         uses: actions/download-artifact@v4
         with:
