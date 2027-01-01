@@ -213,3 +213,14 @@ The comparator now rejects duplicate JSON keys in raw metric artifacts, malforme
 ### Shared status and interpretation
 
 All four PRs remain open, draft, mergeable and unmerged. No frozen gate threshold changed. GitHub Actions jobs remained queued at the last inspection; queued is not passed. No new scientific gate result is claimed. G1's 210-shard experiment, G2's rights-cleared external benchmark and compatible baseline, G6's tuning plus disjoint confirmation, and G7's genuinely unaffiliated external execution remain outstanding.
+
+
+### G2 reuse audit — upstream sources pinned
+
+Pinned the reviewed upstream source revisions in `G2_BENCHMARK_REUSE_AND_RIGHTS_AUDIT.md` so future baseline evaluation does not silently drift with default branches:
+- SyGuS-Org/benchmarks: `13c8deb68a873635879c9a69bc78caebd340f646`
+- DreamCoder `ellisk42/ec`: `cb0e63f5c33cd2de360b791038b0f5272750270e`
+- `shack/synth`: `556b529433d0f4b73c9cd5c05671528fa48458ed`
+- Audit document commit: `d04f3b956b170e2992538e181288890708ba94a9`
+
+The G2 general test workflow's first attempt was cancelled during rapid sequential pushes; the explicit retry was also cancelled. The G2 PR's data-pilot job remains gated off by the unset rights-confirmation variable. No dataset download or pilot execution occurred.
