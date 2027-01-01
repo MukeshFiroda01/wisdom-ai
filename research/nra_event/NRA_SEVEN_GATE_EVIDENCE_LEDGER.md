@@ -2014,3 +2014,112 @@ No scientific gate status changed. The repository's bounded milestone scoreboard
 - PR #91 added a second regression test that explicitly removes the reproduction-side metric pointer and verifies rejection, in commit `430cbec8f2272616b35e9e1d72d42534d7839057`. This remains test coverage, not independent replication.
 
 - Second five-seed G2 pilot artifact `18318255413` (run `52892668501`) raw JSON SHA-256: phrase-support `d23e489b770b8ae0e6f179d68f2de494e6c5295de91bfb997df5699d4eb4000c`; global-compression `99dd853febe3dd1b8356442352bdd91b3aaf6118fe6f31747eac6d5564e692af`. Both raw files reproduce the same negative point estimates and seed-bootstrap intervals as artifact `18317071844`.
+
+
+## 2027-01-01 evening monitor — current-head recheck and raw-artifact reconciliation
+
+### Pull requests and CI
+
+All listed research PRs remain open, draft and unmerged. No PR was merged or closed.
+
+| PR | Current observed head | Pull-request CI | Push CI |
+|---|---|---|---|
+| #39 | `3919fc4144cd186545b3d8461ea4cd6fa9204406` | Runs `53107927222` (tests) and `53107927229` (research tests) queued | `53108503851` cancelled; `53107922467` queued |
+| #54 | `9f272b7cb3118590e6a8279ff2b2ad1a0f2acfc8` | `51359023645`, `51359023606` success | `51358974315` success |
+| #55 | `2914f66201a98a95bb116fe703c77cc86f0466f2` | `51886360386`, `51886360408` success | `53098644100` cancelled; earlier `51886357266` success |
+| #56 | `3b8b0316380950e8a8e757d90b16e82b2c5aaa58` | `51703989276`, `51703989271`, null-calibration smoke `51703989228` success | `51703983992` success |
+| #57 | `2a5d3c9a88dd0a212109028c19309801aa47afb2` | `52130538068`, `52130537980` success | `52580882167` and `52151820516` cancelled; `52130530671` success |
+| #58 | `fd42d5af138f097a12922b686352dab31b0ae0a7` | `51712043775`, `51712043783` success | `51712039176` success |
+| #59 | `3950296613f16d81aafc68d26116db5e34494ec2` | `51369595819`, `51369595445`, `51369595468` success | `51369582737` success |
+| #64 | `2a616ec6df6b139dc20e779a94eb5e5b340d0bdf` | `52472117178`, `52472117101` success | `52472111535` success |
+| #65 | `28ef56f71b7a5af63afe92a3454995f30a66bb44` | G4 runs `53098160651`, `53098160711` queued; `53098160728` was regression-only success with no artifact | `53098156731` success |
+| #66 | `ea7e67074b7721c11dfafdef78b44aa0146cf722` | G5 confirmatory run `53098163690` queued; tests/research tests success | `53098159605` success |
+| #85 | `84597d59df8bcb69576e5e80f37bae45c20dfd1e` | G1 experiment jobs queued/pending; no new result artifact | tests queued/pending |
+| #91 | `0f9ca57aa4f3f2e284285f3f6300b3fd796e0e94` | G7 package validation `53109250784` queued | G7/package tests queued |
+| #98 | `c5a64fd4f2a1c8286b41368b0a137a2c78bbca7a` | New PR run not yet visible | tests run `53146261449` pending |
+| #99 | `0908bfbd66ee3fc5fc673e3cfb75f9cfc81e5372` | G6 tuning and compositional-noise runs queued | tuning/tests queued |
+| #100 | `4067b9f63143c035f31e962edc3734b90a575f49` | PSB2 and finite-demo smoke runs queued; no result artifact | tests queued |
+
+A green test workflow is infrastructure evidence only. It does not promote a gate.
+
+### G1 — family-scope regression fixed; full calibration still incomplete
+
+PR #98's pooled-global abstention diagnostic run `52975146035` failed because the newer eight-family alternative-null generator silently expanded a seven-family paired-pilot protocol. The failure log showed the diagnostic returning 8 families where its aggregator and tests expected 7, plus a direct aggregator/generator schema mismatch.
+
+Fixed on the existing PR #98 branch:
+- `435aef2475ec581b9f879d5897acf8bf18c8671c`: make the paired pilot's original seven-family scope explicit and exclude `wide_null_selection`, which belongs to the separate 64-dimensional alternative-null audit.
+- `deb3cb2284badad5864a2ffd32ab24f95cbbcffe`: make the diagnostic tests assert the frozen seven-family scope and explicitly test the exclusion.
+- `c5a64fd4f2a1c8286b41368b0a137a2c78bbca7a`: update the aggregator schema regression test to require the explicit seven-of-eight relationship.
+
+This is a protocol-consistency/test fix, not new G1 scientific evidence. Push test run `53146261449` is pending; the pull-request run has not yet appeared.
+
+The separate alternative-null run `52975146040` remains queued/incomplete. Its declared matrix is 30 seeds × 8 families = 240 family-seed shards; the aggregate job cannot certify coverage until all 240 valid files exist. The first returned job page had 23 successful and 5 cancelled shards; the artifact listing was also only a partial page and contained no aggregate result. Raw spot checks:
+- True-switch seed 20270108, artifact `18395539345`: ZIP SHA-256 `0a21fe18fb12fd6d3255b1f9566849f7a3aa5370cb729994d61acf3902ee41d4`; JSON SHA-256 `4193aa45c9815a9b104e52bdb5470fcc925874a33f8f407a85f8de36b718f40c`. This one-seed/20-task shard proposed 19 candidates and independently accepted 19; it is not a 99% calibration.
+- Heavy-tail seed 20270107, artifact `18394341984`: ZIP SHA-256 `70c6e9d56bf136e1959c7ed5fe470945550aa1a4b8ed5daece5ef79d77a21f4a`; JSON SHA-256 `264407cb352f79150310065bb61a82679d52ee33c759b879507ec60e02084ac9`. One of 20 null tasks was independently accepted (5% requested-task false-accept rate; Wilson 95% interval among 14 proposed/tested candidates [1.27%, 31.47%]). This is one seed only.
+- Wide-null seed 20270107, artifact `18395273571`: ZIP SHA-256 `0d218b818cbd8e5efd3f5dbd500f9deb5f4618a13d5d979ec0c48d9b0cb1ee55`; its JSON member is zero bytes (SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`). The corresponding wide-null job log shows cancellation after the 20-minute job timeout; upload was configured with `if: always()` and `if-no-files-found: warn`, so an empty artifact is not a completed shard and must not be aggregated.
+- Workload profile artifact `18341911851`: ZIP SHA-256 `0362946c901a791e25777f15019d543fa98f17ad45e3e6258a2d07b1d2713d35`; JSON SHA-256 `ec8961d3833fecaaa71745e38319d4aa1ba2586f5ccde3fd7ae6fe1aa5847087`. One 12-dimensional true-switch task required 816,544 support-fit attempts and 29.121 seconds. The 64-dimensional family has 2,081 candidate supports versus 79 at 12 dimensions before task multiplicity; its 20-task shards are being cancelled at the 20-minute timeout. This is a concrete search-cost bottleneck, not a result about discovery accuracy.
+
+The previous full-cohort negatives remain controlling: true-switch recovery 551/600 = 91.83%; heavy-tail false accepts 8.09%; constructed stress-mixture false accepts 11.22%. The 20-task/family smoke and partial one-seed shards cannot establish the frozen 99% exactness / <=1% false-discovery thresholds. G1 remains failed.
+
+### G4 — shared estimator evidence rechecked
+
+PR #65 artifact run `52121382119`, artifact `17980991231`, was downloaded and verified:
+- ZIP SHA-256 `b4b03aede019098d5de78e7d5cfafbcb0bf85db3804395656a1abe9ad74aba75`.
+- `g4-dispatch-shared-core.json` SHA-256 `e1efe7a49b89c3e70c45db4939d677beab39344141d6df243b5679bd76c02173`.
+- `g4-static-shared-core.json` SHA-256 `fcdb40b92c3e307922846d0bcbe7c1756b6d9c66fe03a2a42a98af2886eef98f`.
+- `g4-temporal-shared-core.json` SHA-256 `40c90cf928a86a87b53a121482d2fadc4b50bedc6f218ce47a45e3f98521c642`.
+
+The 30-seed synthetic dispatch experiment reported mean held-out regret reductions of 90.56%, 98.53%, and 99.45% at intervention sizes 250, 1,000, and 4,000; the corresponding seed-bootstrap 95% CIs were [85.88%, 94.61%], [97.74%, 99.23%], and [99.00%, 99.74%], with all 30 seeds positive. The 30-seed static shared-core experiment covered 12 conditions with relative RMSE reductions from 38.76% to 77.84%. The temporal matched-sample experiment reported 43.49%–43.64% relative RMSE reduction; its three seed-bootstrap 95% CIs were [43.12%, 43.85%], [43.25%, 43.95%], and [43.29%, 43.98%].
+
+The shared OLS-with-intercept estimator and the three domain adapters have identical Git blob SHAs at the earlier benchmark commit and current PR #65 head: estimator `113397f4096cd5875d007f79266885d359d47984`, static adapter `3e3aaf1a1378f4e37dbe11a6dfcc28ce357ede04`, temporal adapter `e8e6f55c427d7d8b7eb6abc34ba931e9e423444e`, dispatch adapter `4daf981fb96a3b1949b334a4ace4d1760dd554e9`. Current-head G4 experiment runs `53098160651` and `53098160711` are queued and have no artifacts; run `53098160728` was regression-only and produced no artifact.
+
+This supports the bounded three-domain synthetic shared-estimator milestone only. It is not real-world domain transfer or evidence that NRA discovered and reused one general primitive from demonstrations.
+
+### G5 — later bounded prefix-cache result verified
+
+PR #66 artifact from run `52122577196`, artifact `17981908335`, was downloaded and verified:
+- ZIP SHA-256 `858ae8c4b576734e343950d853cb747e41848426d1db8945ae00f9f4acc1e162`.
+- Raw JSON SHA-256 `eae6397d16ba30ba0dd2786ac30ed2dad204afca7e07b4ce8db51453c98d93f8`.
+
+Across 30 independent seeds and an equal-weight depth-2/3/4/5 mix, the bounded prefix-state enumeration workload saved 26.9763% wall time, seed-bootstrap 95% CI [26.4594%, 27.4658%]. Depth-specific savings/CIs were: depth 2, 6.64% [5.48%, 7.76%]; depth 3, 19.98% [18.83%, 21.04%]; depth 4, 34.25% [33.53%, 34.98%]; depth 5, 47.04% [46.49%, 47.57%]. Candidate and counter outputs were exactly equivalent in all rows. Peak Python allocations increased under caching at every depth; RSS and energy were not measured.
+
+The benchmark source, the shared version-space implementation, and its workflow have identical blob SHAs at the artifact commit and current PR #66 head. Current-head confirmatory run `53098163690` remains queued without a new artifact. This meets the frozen numerical floor for the bounded prefix-state enumeration subroutine only; the artifact explicitly excludes upstream primitive discovery/library learning, external oracle/network, process startup and full NRA lifecycle. The earlier PR #59 active-query benchmark remains a separate negative result (1.0623%, 0.1367%, 0.7255%, 0.9156% wall savings by depth). Do not average or replace the negative result with this narrower subroutine result.
+
+### G6 — current-head paired-noise and strict-disjoint artifacts
+
+PR #64 current-head research run `52472117178` completed successfully. Its paired-noise job succeeded, but the science result remains negative:
+- Paired-noise artifact `18123063572`: ZIP SHA-256 `8f3fda93a1d2619aa6c74f95d1e0f37c5e6407c727677bb8ebfc375072dd8be2`; JSON SHA-256 `92ca2b196e619e11c12b557ba8ca135e2f288f8148433dbd1612f2ef385010e5`.
+- All 18 state/budget/noise conditions had non-positive clean candidate advantage. Retention ratios and primary 95% intervals were undefined/null. The hierarchical bootstrap used 10,000 repetitions, but valid-bootstrap fractions were at most 0.0372. CI success does not turn this into robustness evidence.
+- Strict-disjoint horizon-16 artifact `18125625159`: ZIP SHA-256 `1b6b3386350cdb0df104f587ddc6ceaaabafad0e7ce6a9a10eea82fedc90e6f8`; JSON SHA-256 `ec9a7db5dabe8097416aea107cb9c453c3d82bf7f201afca4a84c6af6e9f563f`. The artifact reports zero train/test exact-sequence overlap. For 8-state random-Mealy tasks at budget 16, state-merging median exact rate was 69.5% (seed values 78.0%, 60.5%, 69.5%) versus EDSM 100%; at budgets 32 and 64 both were 100%.
+- Corrected structural-robustness artifact `18123509397`: ZIP SHA-256 `98ebb6fbbfa97d2c0f90faaee5d7791c0447aedae05cd83ca0e2e398e1014c62`; JSON SHA-256 `3fbd27871a18ca05ed2654181adf34f8d819559d9b8d2f2a75de75376d0ccf53`. The JSON parses successfully, unlike historical malformed artifact `17819672481`. This is a 3-seed structural-condition benchmark, not a positive clean-advantage/retention demonstration.
+
+PR #99's selective-denoising tuning and compositional-noise runs are still queued and have no tuning or confirmatory artifacts. The prior 30-seed retention-floor failure remains. G6 remains failed.
+
+### G2 — PSB2 dataset rights verified; one-family pilot unblocked
+
+The public Zenodo record for PSB2 DOI `10.5281/zenodo.5084812`, version 1.0.1, explicitly displays `MIT License` under Rights -> License. The earlier structured metadata lookup omitted a license value, but the rendered record page supplies the license link. The optional `thelmuth/psb2-python` helper remains EPL-2.0 software and is not imported by the adapter. Source: https://zenodo.org/records/5084812.
+
+On PR #100, updated the adapter to record the dataset license as MIT, updated fail-closed and pilot tests, removed the maintainer-only repository-variable gate, and corrected the rights audit:
+- `cc44db503ba19ab31f48af7b72e575f92f508977` adapter.
+- `82bd67029536f535ad659f3aaa8e3a940afb3eac` adapter tests.
+- `58bd82783dfd35cacaa18a3b1f15fe8bf7259081` pilot tests.
+- `7ffed97cd218a37aa5e9c19d5305fae431eed159` workflow gate.
+- `4067b9f63143c035f31e962edc3734b90a575f49` rights audit and current PR head.
+
+The current PR #100 PSB2 and finite-demonstration smoke workflows are queued and have no output artifacts yet. The planned GCD pilot is one external problem family; its `math.gcd` baseline is a specialized exact reference, not a fair general synthesis competitor. It cannot satisfy the 200-unseen-task G2 gate. The previous custom-DSL result remains negative (conventional 97.843%, shared-library selector 74.020%, paired delta -23.824 percentage points). G2 remains failed.
+
+### G3 and G7 status
+
+No new G3 benchmark was produced in this monitor. Retain the bounded nine-operator DSL qualification and the finite-probe/finite-domain limitation; do not infer global semantic equivalence. No independent G7 reproduction was produced. PR #91's package-validation run remains queued, and repository-side manifests/tests do not authenticate an independent group.
+
+### Overall gate status
+
+- G1: failed — incomplete/low-power calibration; partial wide-null shards are timing out and no complete aggregate exists.
+- G2: failed — PSB2 rights are now verified and a one-family pilot is unblocked, but no pilot artifact exists and 200 unseen tasks are not tested.
+- G3: passed only inside the bounded nine-operator DSL qualification.
+- G4: bounded synthetic three-domain shared-estimator milestone only; no real-world/general primitive-transfer claim.
+- G5: bounded prefix-state enumeration subroutine meets the numerical floor; full NRA lifecycle/end-to-end gate remains unproven and the earlier active-query benchmark remains negative.
+- G6: failed — clean advantage non-positive in all 18 paired-noise conditions; retention undefined.
+- G7: open — no independent external reproduction.
+
+No frozen threshold or acceptance criterion was changed.
