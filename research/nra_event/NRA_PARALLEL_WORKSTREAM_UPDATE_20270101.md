@@ -160,3 +160,56 @@ Propagated the SciPy dependency to all G1 CI paths that import the verifier indi
 - `nra-g1-exact-mechanism-recovery.yml`: `6a5743e1e044f8a0949fad7bb70e111069ae1143`
 
 The latest PR #85 head is `6a5743e1e044f8a0949fad7bb70e111069ae1143`. The latest observed general pytest job (run `53103599186`, job `164441934019`) was queued after a retry. The 210-shard G1 run `53103599196` still had regression-tests and workload-profile queued; the exact-mechanism workflow run `53103618913` had regression-tests queued. No completed CI pass or new scientific result is claimed.
+
+
+## 2027-01-01 continuation — four workstreams in parallel
+
+### G1 — null calibration, not just multiple-testing correction
+
+Added per-family empirical null p-value CDF diagnostics at nominal thresholds 0.001, 0.01, 0.025, 0.05, 0.10 and 0.50 for each of the five strict-null families and their combined set. Each threshold reports finite-test count, empirical CDF, empirical-minus-nominal difference, descriptive Wilson interval, and seed-cluster bootstrap interval for the ratio of totals. Zero-test seed clusters remain in bootstrap resampling. These diagnostics do not certify super-uniformity and do not pass G1.
+
+- Aggregator commit: `122a6efe0cb0043cd7011f5ec33e4e3da00fe734`
+- Regression tests commit: `d5a3ae86aae18966340a80945cb863b3a541fdcb`
+- PR #85 latest head: `d5a3ae86aae18966340a80945cb863b3a541fdcb`
+- New final-head G1 run: `53106461028`; general tests: `53106461022`. Both were queued at inspection; no shard artifacts exist yet.
+
+### G2 — block unlicensed data and evaluate reusable baselines
+
+Zenodo's PSB2 record identifies version 1.0.1 and DOI 10.5281/zenodo.5084812, but the retrieved Rights/License section has no license value. The adapter now raises `PermissionError` by default before cache reads or downloads while the dataset license is UNVERIFIED. Unit tests explicitly opt in only for local synthetic fixtures. The Actions data job additionally requires the maintainer-controlled repository variable `PSB2_DATASET_RIGHTS_CONFIRMED=true`; this alone is not a substitute for changing the adapter's recorded rights status after confirmation.
+
+Added `G2_BENCHMARK_REUSE_AND_RIGHTS_AUDIT.md`:
+- SyGuS-Org benchmarks: no root LICENSE file found; their own README warns about duplicates/errors.
+- Actual research DreamCoder is `ellisk42/ec`, not the unrelated desktop app with the same name. Its source includes a MIT text file but the copyright-holder line points to Google LLC / AngularJS; this is a licensing-provenance anomaly. It also uses a legacy Python/OCaml/submodule stack. The symbolic-only mode can disable the recognition network, so it remains a candidate for isolated evaluation after license/build checks.
+- `shack/synth` is a MIT-licensed, non-neural, Z3-based loop-free CEGIS synthesizer requiring Python >=3.12. It is a possible isolated comparator on a compatible loop-free subset, not a substitute for GCD or a library-learning baseline.
+
+No external dataset was downloaded and no third-party dependency was added to NRA.
+
+- Adapter guard commit: `c1159bdd46c6a61a95071a876f4bbb158a68e4a5`
+- Local-fixture / fail-closed tests: `0911fea4d6fcc59d8970a742e25be3c1ca32fd12`
+- Workflow rights gate: `e60530e51f08a4cc56334f40668fe188a3f1ed8c`
+- Baseline/rights audit: `e5ce56282302e1dbf7b363588dfd5570f2116a46`
+- PR #100 latest head: `e5ce56282302e1dbf7b363588dfd5570f2116a46`
+- New G2 workflow run: `53106432590` (regression queued; PSB2 data job correctly absent because the rights variable is not enabled); general tests: `53106432597` (queued).
+
+### G6 — bind confirmation to exact tuning evidence
+
+The disjoint confirmatory benchmark now accepts and validates the tuning artifact's SHA-256, and stores it in its protocol. The workflow computes the hash from the raw tuning JSON, exports it as a job output, and passes it into the 30-seed confirmatory run. This binds the selected denoiser/context/prior configuration to the exact tuning result that nominated it. Tuning seeds remain 20261231–20270109 (ten seeds); confirmatory seeds remain 20270110–20270208 (30 seeds), with no overlap.
+
+- Benchmark commit: `6c38ce77a873a63dc7477c3795fee820e4a73433`
+- Workflow commit: `1097559dd077e062712eb2981c90000a2a46d47f`
+- PR #99 latest head: `1097559dd077e062712eb2981c90000a2a46d47f`
+- New G6 run: `53106522342`; general tests: `53106522363`. Regression jobs were queued; no tuning or confirmatory artifacts exist yet.
+
+### G7 — harden metric artifact comparison
+
+The comparator now rejects duplicate JSON keys in raw metric artifacts, malformed JSON Pointer escapes, non-canonical array indices, and negative reference values for relative-tolerance comparison. The ±20% relative rule is restricted to positive-scale metrics; signed or near-zero metrics require a separately preregistered absolute/normalized tolerance. Independence remains explicitly unauthenticated by code.
+
+- Comparator commit: `18487c7b0cf560aa3b0c65566b76751de52bb13a`
+- Regression tests commit: `f365f392f553f20b2cef8ee852cab6c9f59fbc53`
+- Pinned G7 pytest environment: `10ebf3777c50860c9b8e21d44adc902ed711982f`
+- PR #91 latest head: `10ebf3777c50860c9b8e21d44adc902ed711982f`
+- New G7 workflow run: `53106561087`; general tests: `53106561045`. Both were queued at inspection.
+
+### Shared status and interpretation
+
+All four PRs remain open, draft, mergeable and unmerged. No frozen gate threshold changed. GitHub Actions jobs remained queued at the last inspection; queued is not passed. No new scientific gate result is claimed. G1's 210-shard experiment, G2's rights-cleared external benchmark and compatible baseline, G6's tuning plus disjoint confirmation, and G7's genuinely unaffiliated external execution remain outstanding.
