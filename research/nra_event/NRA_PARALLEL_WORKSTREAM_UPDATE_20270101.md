@@ -423,3 +423,25 @@ The recalc confirms the archived negative finding:
 Durable report: `research/nra_event/G6_INTERNAL_ARTIFACT_RECALCULATION_20270101.md`, commit `90ee7afae4261530267be74ba5e11823345ef907`, branch `research/nra-ip-disclosure-audit-20270101`.
 
 **Boundary:** this is an internal raw-artifact recalculation, not a fresh benchmark rerun or an unaffiliated external reproduction. G6 remains failed for this frozen configuration/protocol; G7 remains unpassed. Next step is a clean-clone rerun from the frozen source with exact environment reconstruction, then per-seed/per-task comparison. No threshold change or tuning of the archived result.
+
+
+### 2027-01-01 continuation — second G6 artifact analysis and live CI recheck
+
+Re-downloaded archived artifact `18278225257` from run `52754011349` into the current working runtime and independently rechecked the ZIP SHA-256 (`d169c81934d133af7766fc2cf8aca72c3c4a5d4cf5f190165724ac0f0e1795e2`). The archive contains exactly one JSON payload. This validates that the same archived bytes remain available; it is not a new experiment.
+
+A further descriptive seed-level analysis of the existing 30-seed artifact found:
+- Primary comparator: clean advantage positive in 30/30 seeds; at 1% noise 19 positive, 10 negative, 1 zero; at 5% noise 3 positive and 27 zero; at 10% noise all 30 zero.
+- Output-bit-matched comparator: clean advantage positive in 30/30; at 1% noise 8 positive, 17 negative, 5 zero; at 5% noise 2 positive and 28 zero; at 10% noise all 30 zero.
+- These are descriptive sign counts and means, not additional inferential tests. They show the original clean advantage collapses broadly across seeds rather than being explained by a few extreme seeds.
+
+Appended the analysis to `G6_INTERNAL_ARTIFACT_RECALCULATION_20270101.md` in commit `[new report commit recorded in Git history]`. No thresholds or protocols changed; no new run was executed.
+
+Live recheck of the four tracked jobs remains unchanged:
+- G1 `53106461028`: regression-tests and workload-profile queued; no artifacts.
+- G2 `53107337878`: finite-demonstration-smoke queued; no artifacts.
+- G6 `53106522342`: regression queued; no artifacts.
+- G7 `53106561087`: reproduction-package queued; no artifacts.
+
+PR #85, #100, #99 and #91 remain open, draft, unmerged, with unchanged recorded heads. No supported dispatch action is exposed in the current GitHub connector, and queued jobs cannot be rerun using the failed/cancelled-job rerun action. Do not claim the jobs were started or passed.
+
+Next: inspect repository Actions settings and run metadata for queue cause; reconstruct the exact G6 source/runtime from frozen commit and attempt a local clean environment only if all dependencies/source can be verified. Continue IP inventory (all branches, tags, releases, forks, PR refs/artifacts, full Git history and secret scanning) before any external disclosure. Keep the G6 internal reproduction label distinct from G7 external independence.
