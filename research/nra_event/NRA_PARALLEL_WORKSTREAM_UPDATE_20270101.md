@@ -434,7 +434,7 @@ A further descriptive seed-level analysis of the existing 30-seed artifact found
 - Output-bit-matched comparator: clean advantage positive in 30/30; at 1% noise 8 positive, 17 negative, 5 zero; at 5% noise 2 positive and 28 zero; at 10% noise all 30 zero.
 - These are descriptive sign counts and means, not additional inferential tests. They show the original clean advantage collapses broadly across seeds rather than being explained by a few extreme seeds.
 
-Appended the analysis to `G6_INTERNAL_ARTIFACT_RECALCULATION_20270101.md` in commit `[new report commit recorded in Git history]`. No thresholds or protocols changed; no new run was executed.
+Appended the analysis to `G6_INTERNAL_ARTIFACT_RECALCULATION_20270101.md` in commit `3ba283043e5cb6dd08c5e49f285ad6f554b194f`. No thresholds or protocols changed; no new run was executed.
 
 Live recheck of the four tracked jobs remains unchanged:
 - G1 `53106461028`: regression-tests and workload-profile queued; no artifacts.
@@ -445,3 +445,50 @@ Live recheck of the four tracked jobs remains unchanged:
 PR #85, #100, #99 and #91 remain open, draft, unmerged, with unchanged recorded heads. No supported dispatch action is exposed in the current GitHub connector, and queued jobs cannot be rerun using the failed/cancelled-job rerun action. Do not claim the jobs were started or passed.
 
 Next: inspect repository Actions settings and run metadata for queue cause; reconstruct the exact G6 source/runtime from frozen commit and attempt a local clean environment only if all dependencies/source can be verified. Continue IP inventory (all branches, tags, releases, forks, PR refs/artifacts, full Git history and secret scanning) before any external disclosure. Keep the G6 internal reproduction label distinct from G7 external independence.
+
+## 2027-01-01 continuation — G1 workload evidence, G2 bounded artifact, and Actions queue hygiene
+
+### G1 workload profile recovered and audited
+
+Artifact 18389322782 from workflow run 53094956482 was retrieved and hash-checked. ZIP SHA-256: da68986d2a713e7cdd83efc38506a5a29c1aa30b62b56855cd9c56a8f547a00. Extracted JSON SHA-256: 5265df52aa50a09c394e81c89c3cba5fe07c052f127e3a8325ab8172bbb3a0a6.
+
+The run's regression-tests and workload-profile jobs succeeded. The 210 matrix shards were queued, so no aggregate result exists from that run. Profile parameters: true_switch family, seed 20261231, 500 training rows, 12 dimensions, max support size 2, Python 3.11.18, NumPy 2.4.6. It recorded 816,544 support fits (10,336 size-0; 124,032 size-1; 682,176 size-2), 478 distinct region row counts, and 18.666 seconds. A candidate was accepted. The benchmark and sparse-affine implementation files used by this profile were unchanged between profile head d5a8493bba4bd5cabcf368b0a27d678b86371e3 and current G1 head at that audit 8cf493cccc17feeb959f03f3eda9c59d8a705b80, confirmed by commit comparison. This is one-task workload evidence, not G1 statistical acceptance.
+
+A separate workload note G1_WORKLOAD_PROFILE_AND_CI_QUEUE_AUDIT_20270101.md was added to PR #85 (commit dbaa52531946856194abe488b4f1a571e561924f). It records the search-cost bottleneck, an illustrative capacity projection only, and a numerically safe optimization hypothesis (region sufficient statistics plus rank/conditioning fallback). No algorithm optimization has been implemented yet.
+
+### G2 additional bounded version-space result
+
+Artifact 18389845922 from run 53094951383 (branch research/g5-bounded-prefix-confirmatory-20261227, head e9be7f04449e64710490a4ee792afea417bbd209) was downloaded and hash-checked. ZIP SHA-256: 9e30e222d317d9aa017230c9dd81a412460567c60b55579c13790b6ebd6f977e. Raw JSON SHA-256: d844f685a983696cfc211ead72c95350eea7e608a4d83231528d39e1f79ab908.
+
+This run covered 100 synthetic depth-2 tasks in a known nine-operator DSL, 2 demonstrations/task, query pool 40, 16 signature probes, and 100 held-out examples/task. All four policies had 100/100 held-out exact tasks. Active policy used 0.20 mean oracle queries/task vs 0.26 for fixed order (23.08% fewer) and 28,419 vs 29,209 program evaluations. But end-to-end wall time was 0.4993 ms/task active vs 0.4979 ms/task fixed, so no wall-time improvement was measured; heap profiling was disabled. This is bounded supporting evidence, not G2 and not an end-to-end cost win. Added to G2_BENCHMARK_REUSE_AND_RIGHTS_AUDIT.md on PR #100 (commit 0bd5636907ee213e7617bff4f61d3663164140b8). The broader workflow was still executing later steps when inspected.
+
+### CI queue investigation and corrective workflow configuration
+
+The repository Actions API reports 8,191 historical workflow runs. Recent branch-level run totals: G1 418, G2 77, G6 26, G7 162. Many runs are queued or cancelled because the same PR branches were updated repeatedly; the API does not expose a definitive queue-cause field. A broad nra-research.yml pull-request job also runs a large sequential test/benchmark sequence (56 steps); run 53094951383 had completed steps 1–27 and was on step 28 when inspected. It was left undisturbed.
+
+Added workflow-level concurrency groups with cancel-in-progress to the missing high-churn workflows:
+- G1 alternative-null: fa658d86601596313d1f097419f4d170ba73cb32
+- G1 heavy-tail: 8cf493cccc17feeb959f03f3eda9c59d8a705b80
+- G2 shack-synth smoke: ff89194e89fe63c24ec8d19c1ec1eb39ad252b16
+- G2 PSB2 pilot: bbc70d91e8c343cbb3651a370dfc3260ab87bf2a
+- G6 selective-denoising audit: 0989cc7e7079929740203102622834863d3281a9
+- G7 reproduction validation: 0f9ca57aa4f3f2e284285f3f6300b3fd796e0e94
+
+G1 exact-mechanism and global-abstention workflows already had concurrency groups; shared tests.yml also already had per-ref concurrency. This is CI queue hygiene, not scientific evidence. Historical runs created before the new groups are not retroactively cancelled. No Actions dispatch/cancel API is available through the current connector.
+
+### Latest PR heads and run state after these changes
+
+- PR #85 G1 head dbaa52531946856194abe488b4f1a571e561924f; current workflow/test runs queued. A contextual Welch verification run on prior head 8cf493cccc17feeb959f03f3eda9c59d8a705b80 was in progress. No G1 aggregate.
+- PR #100 G2 head 0bd5636907ee213e7617bff4f61d3663164140b8; current smoke, PSB2 pilot, primitive tests and general tests queued/pending. PSB2 remains blocked by unverified dataset rights.
+- PR #99 G6 head 0989cc7e7079929740203102622834863d3281a9; tuning and confirmatory workflows queued. No new tuning artifact.
+- PR #91 G7 head 0f9ca57aa4f3f2e284285f3f6300b3fd796e0e94; reproduction package validation and tests queued. No unaffiliated external reproduction.
+
+All four PRs remain open, draft, unmerged. No threshold changed, no gate promoted, and no external contact made. The previous G6 artifact recalculation and new G1/G2 artifacts are internal/author-run evidence only.
+
+### Next technical actions
+
+1. Let current Actions runs progress; inspect final-head regression, G1 shard and aggregate artifacts. Avoid further commits unless they fix a demonstrated issue, to reduce queue churn.
+2. Prototype G1 region-statistics support fitting on a separate branch, with differential tests against numpy.linalg.lstsq and exact selection/abstention checks before performance claims.
+3. For G2, execute the corrected shack/synth smoke and keep PSB2 blocked until rights are resolved; build diverse unseen task families and a fair reusable-library baseline.
+4. For G6, inspect the selective tuning artifact once available; only execute disjoint 30-seed confirmation if the frozen selector chooses an eligible candidate.
+5. For G7, continue internal package validation and exact clean-clone work; do not label internal execution as unaffiliated independence.
