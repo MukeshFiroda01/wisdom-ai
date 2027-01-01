@@ -254,7 +254,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
         family_results[family] = summarize((family,))
     null_families = tuple(f for f in FAMILIES if f != "true_switch")
     combined_nulls = summarize(null_families)
-    # Only known-null mechanisms support the false-discovery interpretation.
+    # Only known-null mechanisms support the false-acceptance interpretation.
     combined_nulls["false_acceptance_rate_among_proposed_pooled"] = (
         combined_nulls["verifier_acceptance_rate_among_proposed_pooled"]
     )
