@@ -63,6 +63,10 @@ def test_aggregator_requires_all_210_shards_and_reports_seed_bootstrap(tmp_path)
     assert result["combined_nulls"]["tasks_requested"] == 3600
     assert result["combined_nulls"]["independent_verifier_accepts"] == 180
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci"]) == 2
+    assert result["combined_nulls"]["mean_seed_verifier_acceptance_rate_among_requested"] == pytest.approx(0.05)
+    assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci_among_requested"]) == 2
+    assert result["combined_nulls"]["mean_seed_independent_test_coverage"] == pytest.approx(0.5)
+    assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci_test_coverage"]) == 2
     assert result["true_switch"]["tasks_requested"] == 600
 
 
