@@ -143,3 +143,20 @@ Latest code/test/workflow commits:
 - All G1 jobs now install pinned SciPy where needed: `c77e6fcffbbcf027d479977890b23d0833525459`
 
 Latest final-head G1 workflow run `53103473147` and general tests run `53103473263` were queued at inspection; the G1 workflow showed regression-tests and workload-profile queued. The 210 shards have not yet run on this new schema. No scientific result or gate pass is claimed.
+
+
+### G1 follow-up — validation coverage and dependency propagation
+
+Added three more aggregator regressions:
+- A complete 2,100-p-value test family with extremely small p-values must produce 2,100 BY rejections, including 1,500 in the five strict-null generator families.
+- Missing candidate p-value records must hard-fail.
+- Raw alpha=0.05 acceptance counts inconsistent with the stored p-values must hard-fail.
+
+Test commit: `fe024ba9773ef47701880f435c9668263c66a9df`.
+
+Propagated the SciPy dependency to all G1 CI paths that import the verifier indirectly as well as directly:
+- `nra-g1-heavy-tail-verifier-audit.yml`: `d38d1f0c85783752a00c4edd43b8314f4822b577`
+- `nra-g1-global-abstention-diagnostic.yml`: `23cf0b0f02b9ccf026f86e7cc91476b715016447`
+- `nra-g1-exact-mechanism-recovery.yml`: `6a5743e1e044f8a0949fad7bb70e111069ae1143`
+
+The latest PR #85 head is `6a5743e1e044f8a0949fad7bb70e111069ae1143`. The latest observed general pytest job (run `53103599186`, job `164441934019`) was queued after a retry. The 210-shard G1 run `53103599196` still had regression-tests and workload-profile queued; the exact-mechanism workflow run `53103618913` had regression-tests queued. No completed CI pass or new scientific result is claimed.
