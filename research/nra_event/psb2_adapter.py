@@ -178,6 +178,7 @@ def load_psb2_split(
     n_train: int = 200,
     n_test: int = 2000,
     seed: int = 0,
+    allow_unverified_dataset: bool = False,
 ) -> PSB2Split:
     """Load one PSB2 task with edge cases in train and disjoint random samples.
 
@@ -192,7 +193,16 @@ def load_psb2_split(
     Rights/License metadata does not expose a license value. The optional
     psb2-python sampling library has a separate EPL-2.0 license; this adapter
     does not import that library. Dataset reuse terms remain unverified.
+    The explicit allow_unverified_dataset override exists only for local
+    synthetic adapter tests; research runs must leave it false.
     """
+    if not isinstance(allow_unverified_dataset, bool):
+        raise TypeError("allow_unverified_dataset must be a boolean")
+    if PSB2_DATASET_LICENSE == "UNVERIFIED" and not allow_unverified_dataset:
+        raise PermissionError(
+            "PSB2 dataset reuse is blocked because its dataset license is unverified; "
+            "confirm the dataset rights and update the recorded license before use"
+        )
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
     if type(n_train) is not int or type(n_test) is not int or type(seed) is not int:
