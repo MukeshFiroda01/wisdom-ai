@@ -12,7 +12,21 @@ from pathlib import Path
 
 import numpy as np
 
-from research.nra_event.benchmark_contextual_alternative_nulls import FAMILIES, _sample
+from research.nra_event.benchmark_contextual_alternative_nulls import _sample
+
+# Keep this paired pilot's original seven-family scope explicit. The newer
+# 64-dimensional wide_null_selection stress family belongs to the separate
+# alternative-null audit; silently importing its expanded family list here
+# would change this pilot's protocol and desynchronise its strict aggregator.
+FAMILIES = (
+    "true_switch",
+    "homoskedastic_correlated",
+    "heteroskedastic_independent",
+    "heteroskedastic_correlated",
+    "smooth_nonlinear",
+    "heavy_tail_contamination",
+    "high_dimensional_selection",
+)
 from research.nra_event.benchmark_contextual_mechanism_recovery import mechanism_recovery
 from research.nra_event.contextual_mean_verification import verify_contextual_mean_change
 from research.nra_event.contextual_sparse_affine import (
