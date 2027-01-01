@@ -74,6 +74,19 @@ def test_aggregator_requires_all_210_shards_and_reports_seed_bootstrap(tmp_path)
     assert result["multiple_testing_diagnostic"]["q_predeclared"] == 0.01
     assert result["multiple_testing_diagnostic"]["raw_p_values_included"] == 2100
     assert result["multiple_testing_diagnostic"]["adjusted_rejections_total"] == 0
+    calibration = result["multiple_testing_diagnostic"]["combined_strict_null_p_value_calibration"]
+    assert calibration["families"] == [
+        "homoskedastic_correlated",
+        "heteroskedastic_independent",
+        "heteroskedastic_correlated",
+        "heavy_tail_contamination",
+        "high_dimensional_selection",
+    ]
+    assert len(calibration["thresholds"]) == 6
+    assert all(row["tests"] == 1500 for row in calibration["thresholds"])
+    assert all(row["seed_cluster_bootstrap95_ratio_of_totals"] is not None
+               for row in calibration["thresholds"])
+
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci"]) == 2
     assert result["combined_nulls"]["mean_seed_verifier_acceptance_rate_among_requested"] == pytest.approx(0.05)
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci_among_requested"]) == 2
@@ -185,3 +198,24 @@ def test_aggregator_rejects_raw_acceptance_count_inconsistent_with_p_values(tmp_
     paths[0].write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="accepted count disagrees"):
         aggregate(paths, bootstrap_replicates=1000)
+
+
+def test_p_value_calibration_diagnostic_preserves_zero_test_seed_clusters():
+    from research.nra_event.aggregate_contextual_alternative_null_shards import (
+        _p_value_calibration,
+    )
+
+    family = "homoskedastic_correlated"
+    records = [
+        {"seed": seed, "task_index": index, "p_value": 0.5}
+        for seed in EXPECTED_SEEDS[1:]
+        for index in range(2)
+    ]
+    result = _p_value_calibration(
+        {family: records}, (family,), bootstrap_replicates=1000
+    )
+    assert all(row["seed_count_with_tested_p_values"] == 29
+               for row in result["thresholds"])
+    assert all(row["bootstrap_valid_fraction"] == 1.0
+               for row in result["thresholds"])
+    assert all(row["tests"] == 58 for row in result["thresholds"])
