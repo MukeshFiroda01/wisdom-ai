@@ -76,3 +76,46 @@ PR #91 remains a provenance/reproduction handoff, not independent reproduction. 
 - No workflow job inspected in this pass had completed; queued/pending jobs are not test passes.
 - No scientific gate is promoted. No acceptance threshold or protocol floor was changed.
 - The 3/7 bounded milestone scoreboard remains distinct from strict end-to-end gate acceptance; the bounded G3/G4/G5 claims are not broadened by these changes.
+
+
+## Existing-tool reuse pass — 2027-01-01
+
+This pass follows a reuse-first rule: inspect mature existing tools, validate their fit and constraints, integrate when justified, and do not add dependencies just to appear modern.
+
+### Integrated: SciPy for Student-t inference (G1)
+
+The independent verifier contained a hand-written regularized incomplete-beta continued-fraction implementation solely to calculate two-sided Student-t probabilities. That is established numerical/statistical functionality and should not be maintained as custom NRA code.
+
+Replaced the custom beta implementation with `scipy.stats.t.sf`, retaining the verifier's explicit input validation, Welch-Satterthwaite degrees of freedom, zero-variance abstention, overflow handling, JSON-safe outputs, and existing public helper signature. The seeded reference-grid test now requires SciPy rather than silently skipping it.
+
+Pinned `scipy==1.16.3` in the CI test environments only; it supports the repository's Python 3.11 and 3.12 test interpreters and the current NumPy 2.4.x range. It was not added to production `requirements.txt`, so the application does not acquire an unrelated runtime dependency. SciPy is an established open-source scientific-computing library; this is reuse of a validated distribution implementation, not a change to the statistical test or its alpha threshold.
+
+Files/commits:
+- `research/nra_event/contextual_mean_verification.py` — `68362ceff11154abbdc8da09fae1accc20e5c833`
+- `tests/research/test_nra_event_contextual_mean_verification.py` — `b90bed4fbffba88aa0e29a2c8ea1ad0a03b5bbcb`
+- `.github/workflows/tests.yml` — `69edb18a711bc4c98cb7b9be661cba7cfa4fe6c9`
+- `.github/workflows/nra-g1-alternative-null-audit.yml` — `8f39b365a2db2fb09d4e7d3af5ce0def6df1670d`, then `308d75205f044063e8ee882c4098caf4224ebff1` to include the verifier regression test in the focused G1 job.
+
+### Evaluated and deliberately not integrated
+
+| Existing tool | Fit to NRA | Decision |
+|---|---|---|
+| SciPy `stats.t.sf` | Exact replacement for custom Student-t tail calculation | Integrated above. |
+| SciPy `stats.false_discovery_control` | Appropriate for batch-adjusting a complete family of valid candidate p-values; BY can handle arbitrary dependence conservatively | Next G1 candidate, but not yet integrated: current shard output stores counts, not candidate-level p-values or complete truth labels. First preserve task-level evidence and define the correction family; do not fabricate FDR from acceptance counts. |
+| Statsmodels | Mature statistical modelling and multiple-testing library | Not added: SciPy already provides the needed distribution function and FDR adjustment; duplicating statistical dependencies is unnecessary. |
+| PSB `program-synthesis-benchmarks` reader | Newer Parquet-oriented PSB1/PSB2 reader with schema metadata | Not adopted yet: its own README says it has no official release and should be used at one's own risk; its documented data path also remains JSONL while Parquet hosting is in progress. Current adapter already streams JSONL, preserves all edge cases, deduplicates with disk-backed SQLite, uses a single seeded disjoint reservoir sample, and records source hashes. Replacing it now would add risk without a demonstrated gain. |
+| `psb2-python` | Existing PSB2 helper | Not adopted: its documented sampling path uses process-global randomness and independent train/test sampling; that conflicts with this pilot's strict disjointness requirement. |
+| DreamCoder (`ellisk42/ec`) | Highly relevant research comparator: learns a reusable program library from solved tasks and uses a learned search policy | Not installed in the core environment: its historical pinned stack includes NumPy 1.16, SciPy 1.3, PyTorch 1.1 and other 2019-era dependencies. It deserves a separate pinned/isolated baseline adapter, not a blind dependency merge into the current Python 3.11/3.12 project. |
+| MAPIE | Conformal prediction and risk-control tooling | Not integrated into G6 yet: the current benchmark evaluates denoising advantage retention under specified corruptions, not calibrated prediction sets. First establish a valid score, calibration split, exchangeability assumptions and target risk; otherwise MAPIE would be methodologically decorative. |
+| MLflow | Experiment tracking and model registry | Not added: the current research uses GitHub Actions, immutable commit references, raw JSON artifacts and explicit hashes. A tracking server and its dependencies do not currently solve a demonstrated provenance gap. |
+
+### Next concrete reuse actions
+
+1. G1: extend shard outputs to preserve every proposed candidate's raw validation p-value, task identifier, seed, family and ground-truth status. Then use SciPy's `false_discovery_control(method="by")` as an additional predeclared batch diagnostic alongside the unadjusted alpha=0.05 results. The correction family and q-level must be fixed before rerunning; no existing threshold is changed.
+2. G2: after dataset reuse terms are verified, evaluate at least one independent program-synthesis baseline. DreamCoder is conceptually relevant to reusable-library discovery, but its environment must be isolated and its DSL/task mapping made explicit. Do not claim it is a plug-in PSB2 solver.
+3. G6: evaluate MAPIE only if the denoiser exposes a meaningful calibrated uncertainty score and a genuinely separate calibration set; otherwise keep the current direct stress-retention estimand.
+4. Keep GitHub Actions artifacts and raw hashes as the source of truth unless experiment scale demonstrates that a dedicated tracking service materially improves auditability.
+
+### CI status at this checkpoint
+
+The latest observed general test run `53103208077` was cancelled by the workflow's same-ref concurrency policy while rapid sequential commits were being pushed. The G1 audit run `53103197871` had workload-profile and regression jobs queued. Neither is a pass. Re-run/inspect the final-head jobs before relying on the integration.
