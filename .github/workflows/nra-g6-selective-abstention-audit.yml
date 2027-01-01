@@ -70,7 +70,7 @@ jobs:
           }
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               for key, value in values.items():
-                  output.write(f"{key}={value}\\n")
+                  output.write(f"{key}={value}\n")
           print(json.dumps(values, indent=2))
           PY
       - name: Upload raw tuning result
