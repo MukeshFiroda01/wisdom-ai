@@ -60,7 +60,7 @@ def test_external_reproduction_rejects_zero_reference_and_relaxed_tolerance(tmp_
     report["relative_tolerance"] = 0.50
     result = compare_reports(report, tmp_path)
     assert not result["valid"]
-    assert any("non-zero" in error for error in result["errors"])
+    assert any("strictly positive" in error for error in result["errors"])
     assert any("20%" in error for error in result["errors"])
 
 
