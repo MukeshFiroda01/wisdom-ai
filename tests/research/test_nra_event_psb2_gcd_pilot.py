@@ -43,7 +43,7 @@ def test_psb2_gcd_pilot_reports_scope_and_split_integrity(monkeypatch, tmp_path)
             {"input1": 0, "input2": 0, "output1": 0},
         )
         dataset_version = "1.0.1"
-        dataset_license = "MIT"
+        dataset_license = "UNVERIFIED"
         dataset_doi = "10.5281/zenodo.5084812"
         edge_sha256 = "a" * 64
         random_sha256 = "b" * 64
@@ -64,4 +64,10 @@ def test_psb2_gcd_pilot_reports_scope_and_split_integrity(monkeypatch, tmp_path)
     report = run(cache_dir=tmp_path, n_train=2, n_test=2)
     assert report["protocol"]["train_test_input_overlap"] == 0
     assert report["synthesis"]["exact_accuracy"] == 1.0
+    assert report["conventional_reference"]["exact_matches_to_PSB2_labels"] == 2
+    assert report["conventional_reference"]["wall_ms"] >= 0.0
+    assert report["synthesis"]["evaluation_wall_ms"] >= 0.0
+    assert report["synthesis"]["evaluation_cpu_ms"] >= 0.0
+    assert report["synthesis"]["evaluation_peak_python_bytes"] >= 0
+    assert report["protocol"]["dataset_license"] == "UNVERIFIED" if "dataset_license" in report["protocol"] else report["protocol"]["dataset"] == "PSB2"
     assert report["scope_warning"].startswith("One PSB2 problem family")
