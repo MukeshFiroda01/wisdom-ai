@@ -45,7 +45,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install numpy scipy==1.16.3 pytest
       - name: Run regression tests
-        run: python -m pytest -q tests/research/test_nra_event_contextual_alternative_nulls.py tests/research/test_nra_event_contextual_g1_workload.py tests/research/test_nra_event_aggregate_contextual_alternative_null_shards.py
+        run: python -m pytest -q tests/research/test_nra_event_contextual_mean_verification.py tests/research/test_nra_event_contextual_alternative_nulls.py tests/research/test_nra_event_contextual_g1_workload.py tests/research/test_nra_event_aggregate_contextual_alternative_null_shards.py
 
   workload-profile:
     if: github.event_name == 'push'
