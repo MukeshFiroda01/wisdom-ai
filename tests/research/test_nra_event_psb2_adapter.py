@@ -60,7 +60,7 @@ def test_psb2_split_keeps_edge_cases_and_disjoins_random_samples(tmp_path: Path)
     assert first.random_count == 100
     assert len(first.edge_sha256) == len(first.random_sha256) == 64
     assert first.dataset_version == PSB2_DATASET_VERSION == "1.0.1"
-    assert first.dataset_license == PSB2_DATASET_LICENSE == "MIT"
+    assert first.dataset_license == PSB2_DATASET_LICENSE == "UNVERIFIED"
     assert first.dataset_doi == PSB2_DATASET_DOI == "10.5281/zenodo.5084812"
 
 
