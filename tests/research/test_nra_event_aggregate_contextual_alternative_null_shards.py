@@ -20,6 +20,10 @@ def _artifact(seed, family, accepted=1):
         "accepted": accepted,
         "train_reuse_tested": 10,
         "train_reuse_accepted": 5,
+        "candidate_p_values": [
+            {"task_index": index, "p_value": 0.01 if index < accepted else 0.5}
+            for index in range(10)
+        ],
     }
     return {
         "protocol": {
@@ -35,6 +39,9 @@ def _artifact(seed, family, accepted=1):
             "candidate_selection_uses_training_only": True,
             "primary_verification_uses_independent_validation": True,
             "train_reuse_is_invalid_selection_bias_diagnostic_only": True,
+            "multiplicity_method": "by",
+            "multiplicity_q_predeclared": 0.01,
+            "multiplicity_family": "all finite candidate p-values across all seven generator families and all 30 seeds",
             "correlation_x0_x5": 0.95,
             "correlation_x1_x6": 0.90,
             "no_frozen_threshold_or_gate_floor_changed": True,
@@ -60,8 +67,13 @@ def _write_all(tmp_path):
 def test_aggregator_requires_all_210_shards_and_reports_seed_bootstrap(tmp_path):
     result = aggregate(_write_all(tmp_path), bootstrap_replicates=1000)
     assert result["shard_count"] == 210
-    assert result["combined_nulls"]["tasks_requested"] == 3600
-    assert result["combined_nulls"]["independent_verifier_accepts"] == 180
+    assert result["combined_nulls"]["tasks_requested"] == 3000
+    assert result["combined_nulls"]["independent_verifier_accepts"] == 150
+    assert result["combined_non_switch"]["tasks_requested"] == 3600
+    assert result["multiple_testing_diagnostic"]["method"] == "Benjamini-Yekutieli"
+    assert result["multiple_testing_diagnostic"]["q_predeclared"] == 0.01
+    assert result["multiple_testing_diagnostic"]["raw_p_values_included"] == 2100
+    assert result["multiple_testing_diagnostic"]["adjusted_rejections_total"] == 0
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci"]) == 2
     assert result["combined_nulls"]["mean_seed_verifier_acceptance_rate_among_requested"] == pytest.approx(0.05)
     assert len(result["combined_nulls"]["seed_cluster_bootstrap_95_ci_among_requested"]) == 2
@@ -105,6 +117,7 @@ def test_aggregator_reports_false_acceptance_rate_among_proposals_and_keeps_zero
             "tested": 0,
             "unavailable": 0,
             "accepted": 0,
+            "candidate_p_values": [],
             "train_reuse_tested": 0,
             "train_reuse_accepted": 0,
         })
@@ -129,5 +142,8 @@ def test_true_switch_family_is_not_included_in_null_false_acceptance_summary(tmp
     combined_nulls = result["combined_nulls"]
     assert "false_acceptance_rate_among_proposed_pooled" not in true_switch
     assert "verifier_acceptance_rate_among_proposed_pooled" in true_switch
+    assert result["family_results"]["smooth_nonlinear"]["families"] == ["smooth_nonlinear"]
+    assert result["multiple_testing_diagnostic"]["adjusted_rejections_by_generator_family"]["smooth_nonlinear"] == 0
+    assert combined_nulls["tasks_requested"] == 3000
     assert combined_nulls["false_acceptance_rate_among_proposed_pooled"] == pytest.approx(0.1)
     assert len(combined_nulls["false_acceptance_rate_among_proposed_95_ci"]) == 2
