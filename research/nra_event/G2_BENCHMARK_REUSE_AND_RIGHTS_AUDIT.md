@@ -52,3 +52,16 @@ For DreamCoder, first run its published list/text domain example in a separate e
 - DreamCoder research implementation: https://github.com/ellisk42/ec
 - DreamCoder architecture (hybrid Python/OCaml and recognition network): https://github.com/ellisk42/ec/blob/master/docs/software-architecture.md
 - Loop-free CEGIS synthesis baseline: https://github.com/shack/synth
+
+
+## Additional bounded version-space artifact — depth 2
+
+A separate `NRA research primitive tests` workflow run produced an `active-version-space-benchmark` artifact:
+- Run: `53094951383`, branch `research/g5-bounded-prefix-confirmatory-20261227`, head `e9be7f04449e64710490a4ee792afea417bbd209`.
+- Artifact ID: `18389845922`; ZIP SHA-256 `9e30e222d317d9aa017230c9dd81a412460567c60b55579c13790b6ebd6f977e`.
+- Raw JSON SHA-256 `d844f685a983696cfc211ead72c95350eea7e608a4d83231528d39e1f79ab908`.
+- 100 synthetic tasks, depth 2, 9 operators in the known DSL, 2 demonstrations/task, query pool 40, 16 independent signature probes, 100 held-out examples/task.
+
+The active, fixed-order, behavior-uniform and MDL-behavior policies each achieved 100/100 held-out exact tasks. Active used a mean 0.20 oracle queries/task versus 0.26 for fixed order (23.08% fewer). It evaluated 28,419 programs versus 29,209 for fixed order. However, measured end-to-end wall time was 0.4993 ms/task for active versus 0.4979 ms/task for fixed order: no wall-time improvement was observed in this small run. Python heap profiling was disabled.
+
+This is additional bounded evidence for query-selection behavior in a known depth-2 DSL. It is not an independent task-family benchmark, does not test open-ended primitive invention, does not establish whole-pipeline cost savings, and cannot pass G2. The workflow was still running later benchmark steps when inspected; this artifact represents only the completed version-space step.
