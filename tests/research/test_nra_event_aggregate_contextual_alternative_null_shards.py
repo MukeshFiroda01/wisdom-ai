@@ -113,8 +113,8 @@ def test_aggregator_reports_fdr_among_proposals_and_keeps_zero_proposal_seed(tmp
     result = aggregate(paths, bootstrap_replicates=1000)
     nulls = result["combined_nulls"]
     assert nulls["false_discovery_rate_among_proposed_pooled"] == pytest.approx(0.10)
-    assert len(nulls["wilson95_false_discovery_rate_among_proposed_descriptive"]) == 2
-    assert len(nulls["seed_cluster_bootstrap_95_ci_false_discovery_rate_among_proposed"]) == 2
+    assert len(nulls["false_discovery_rate_among_proposed_wilson95_descriptive"]) == 2
+    assert len(nulls["false_discovery_rate_among_proposed_95_ci"]) == 2
     assert nulls["seed_count_with_proposed_candidates"] == 29
     assert nulls["seed_count_with_tested_proposals"] == 29
     zero_seed_row = next(row for row in nulls["per_seed"] if row["seed"] == zero_seed)
