@@ -1,0 +1,48 @@
+name: NRA G2 shack-synth finite-demonstration compatibility smoke
+on:
+  push:
+    branches: [research/g2-psb2-gcd-pilot-20270101]
+    paths:
+      - "research/nra_event/shack_synth_demo_spike.py"
+      - ".github/workflows/nra-g2-shack-synth-smoke.yml"
+  pull_request:
+    paths:
+      - "research/nra_event/shack_synth_demo_spike.py"
+      - ".github/workflows/nra-g2-shack-synth-smoke.yml"
+permissions:
+  contents: read
+jobs:
+  finite-demonstration-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install exact upstream comparator revision
+        run: python -m pip install "git+https://github.com/shack/synth.git@556b529433d0f4b73c9cd5c05671528fa48458ed"
+      - name: Verify pinned upstream revision
+        run: |
+          python - <<'PY'
+          import importlib.metadata
+          from pathlib import Path
+          import synth
+          print("synth import:", Path(synth.__file__).resolve())
+          print("installed distributions:", sorted(
+              (d.metadata["Name"], d.version)
+              for d in importlib.metadata.distributions()
+              if d.metadata.get("Name", "").lower() in {"synth", "z3-solver", "tyro", "tinysexpr"}
+          ))
+          PY
+      - name: Run finite-demonstration adapter smoke
+        run: |
+          mkdir -p artifacts
+          python -m research.nra_event.shack_synth_demo_spike --output artifacts/g2-shack-synth-smoke.json
+      - name: Upload raw smoke output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nra-g2-shack-synth-finite-demonstration-smoke
+          path: artifacts/g2-shack-synth-smoke.json
+          if-no-files-found: warn
