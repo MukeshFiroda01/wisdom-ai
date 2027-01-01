@@ -15,6 +15,19 @@ from pathlib import Path
 from typing import Any
 
 
+class _DuplicateJSONKeyError(ValueError):
+    """Reject ambiguous JSON artifacts containing duplicate object keys."""
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJSONKeyError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -28,10 +41,12 @@ def _json_pointer_value(document: Any, pointer: str) -> Any:
         raise ValueError("metric_json_pointer must be a non-root JSON Pointer")
     current = document
     for raw_part in pointer[1:].split("/"):
+        if re.search(r"~(?![01])", raw_part):
+            raise ValueError("metric_json_pointer contains an invalid JSON Pointer escape")
         part = raw_part.replace("~1", "/").replace("~0", "~")
         if isinstance(current, dict) and part in current:
             current = current[part]
-        elif isinstance(current, list) and part.isdigit():
+        elif isinstance(current, list) and (part == "0" or (part.isdigit() and not part.startswith("0"))):
             index = int(part)
             if index >= len(current):
                 raise ValueError("metric_json_pointer array index is out of range")
@@ -96,7 +111,10 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
                                 errors.append(f"{label}.artifact_sha256 does not match artifact bytes")
                     pointer = record.get("metric_json_pointer")
                     try:
-                        artifact_document = json.loads(target.read_text(encoding="utf-8"))
+                        artifact_document = json.loads(
+                            target.read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_json_object,
+                        )
                         artifact_metric = _json_pointer_value(artifact_document, pointer)
                     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                         errors.append(f"{label}.metric_json_pointer could not be verified: {exc}")
@@ -139,7 +157,7 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
         not isinstance(reference_value, bool)
         and isinstance(reference_value, (int, float))
         and math.isfinite(reference_value)
-        and reference_value != 0
+        and reference_value > 0
         and not isinstance(reproduced_value, bool)
         and isinstance(reproduced_value, (int, float))
         and math.isfinite(reproduced_value)
@@ -147,7 +165,7 @@ def compare_reports(report: dict[str, Any], report_dir: Path | None = None) -> d
         relative_difference = abs(reproduced_value - reference_value) / abs(reference_value)
         numerical_pass = relative_difference <= tolerance
     else:
-        errors.append("reference value must be finite and non-zero and reproduction value finite")
+        errors.append("reference value must be finite and strictly positive and reproduction value finite")
 
     return {
         "valid": not errors,
