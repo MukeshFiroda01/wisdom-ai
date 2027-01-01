@@ -8,89 +8,27 @@ normal-reference approximation used by the earlier verifier.
 """
 from __future__ import annotations
 
-from math import exp, isfinite, isnan, lgamma, log, log1p, sqrt
+from math import isfinite, isnan, sqrt
 from typing import Sequence
 
 import numpy as np
-
-
-def _beta_continued_fraction(a: float, b: float, x: float) -> float:
-    """Evaluate the incomplete-beta continued fraction (Numerical Recipes)."""
-    max_iterations = 200
-    epsilon = 3.0e-14
-    floor = 1.0e-300
-    qab = a + b
-    qap = a + 1.0
-    qam = a - 1.0
-    c = 1.0
-    d = 1.0 - qab * x / qap
-    if abs(d) < floor:
-        d = floor
-    d = 1.0 / d
-    result = d
-    for iteration in range(1, max_iterations + 1):
-        twice = 2 * iteration
-        coefficient = (
-            iteration * (b - iteration) * x
-            / ((qam + twice) * (a + twice))
-        )
-        d = 1.0 + coefficient * d
-        if abs(d) < floor:
-            d = floor
-        c = 1.0 + coefficient / c
-        if abs(c) < floor:
-            c = floor
-        d = 1.0 / d
-        result *= d * c
-
-        coefficient = (
-            -(a + iteration) * (qab + iteration) * x
-            / ((a + twice) * (qap + twice))
-        )
-        d = 1.0 + coefficient * d
-        if abs(d) < floor:
-            d = floor
-        c = 1.0 + coefficient / c
-        if abs(c) < floor:
-            c = floor
-        d = 1.0 / d
-        delta = d * c
-        result *= delta
-        if abs(delta - 1.0) < epsilon:
-            return result
-    raise ArithmeticError("incomplete-beta continued fraction did not converge")
-
-
-def _regularized_incomplete_beta(a: float, b: float, x: float) -> float:
-    if a <= 0.0 or b <= 0.0 or not 0.0 <= x <= 1.0:
-        raise ValueError("invalid incomplete-beta arguments")
-    if x == 0.0:
-        return 0.0
-    if x == 1.0:
-        return 1.0
-    log_beta_factor = (
-        lgamma(a + b) - lgamma(a) - lgamma(b)
-        + a * log(x) + b * log1p(-x)
-    )
-    beta_factor = exp(log_beta_factor)
-    if x < (a + 1.0) / (a + b + 2.0):
-        return beta_factor * _beta_continued_fraction(a, b, x) / a
-    return 1.0 - beta_factor * _beta_continued_fraction(b, a, 1.0 - x) / b
+from scipy.stats import t as student_t
 
 
 def _student_t_two_sided_p(statistic: float, degrees_of_freedom: float) -> float:
+    """Two-sided Student-t probability using SciPy's validated distribution."""
     if degrees_of_freedom <= 0.0 or not isfinite(degrees_of_freedom):
         raise ValueError("degrees of freedom must be finite and positive")
-    if statistic == 0.0:
-        return 1.0
     if isnan(statistic):
         raise ValueError("t statistic must not be NaN")
+    if statistic == 0.0:
+        return 1.0
     if not isfinite(statistic):
         return 0.0
-    x = degrees_of_freedom / (degrees_of_freedom + statistic * statistic)
-    return min(1.0, max(0.0, _regularized_incomplete_beta(
-        degrees_of_freedom / 2.0, 0.5, x
-    )))
+    probability = float(2.0 * student_t.sf(abs(statistic), degrees_of_freedom))
+    if not isfinite(probability) or not 0.0 <= probability <= 1.0:
+        raise ArithmeticError("SciPy returned an invalid Student-t probability")
+    return probability
 
 
 def verify_contextual_mean_change(
