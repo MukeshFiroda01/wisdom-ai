@@ -157,7 +157,7 @@ def main() -> None:
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\\n",
+        json.dumps(report, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({
