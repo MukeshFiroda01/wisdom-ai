@@ -159,7 +159,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                 "abstained": sum(row["abstained"] for row in selected),
                 "tested": denominator,
                 "accepted": sum(row["accepted"] for row in selected),
-                "false_discovery_rate_among_proposed": (
+                "verifier_acceptance_rate_among_proposed": (
                     sum(row["accepted"] for row in selected) / sum(row["proposed"] for row in selected)
                     if sum(row["proposed"] for row in selected) else None
                 ),
@@ -217,19 +217,19 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
                            20261222 + sum(map(ord, "+".join(families))))
                 if all(rate is not None for rate in rates) else None
             ),
-            "false_discovery_rate_among_proposed_pooled": (
+            "verifier_acceptance_rate_among_proposed_pooled": (
                 pooled_accepted / pooled_proposed if pooled_proposed else None
             ),
             "wilson95_false_discovery_rate_among_proposed_descriptive": _wilson(
                 pooled_accepted, pooled_proposed
             ),
-            "mean_seed_false_discovery_rate_among_proposed": float(np.mean([
-                row["false_discovery_rate_among_proposed"] for row in per_seed
-                if row["false_discovery_rate_among_proposed"] is not None
+            "mean_seed_verifier_acceptance_rate_among_proposed": float(np.mean([
+                row["verifier_acceptance_rate_among_proposed"] for row in per_seed
+                if row["verifier_acceptance_rate_among_proposed"] is not None
             ])) if pooled_proposed else None,
             "seed_count_with_proposed_candidates": sum(row["proposed"] > 0 for row in per_seed),
-            "seed_cluster_bootstrap_95_ci_false_discovery_rate_among_proposed": fdr_ratio_bootstrap["ci"],
-            "seed_cluster_bootstrap_valid_fraction_false_discovery_rate_among_proposed": fdr_ratio_bootstrap["valid_fraction"],
+            "seed_cluster_bootstrap_95_ci_verifier_acceptance_rate_among_proposed": fdr_ratio_bootstrap["ci"],
+            "seed_cluster_bootstrap_valid_fraction_verifier_acceptance_rate_among_proposed": fdr_ratio_bootstrap["valid_fraction"],
             "mean_seed_verifier_acceptance_rate_among_requested": float(np.mean(requested_rates)),
             "seed_cluster_bootstrap_95_ci_among_requested": _bootstrap(
                 requested_rates, bootstrap_replicates,
@@ -253,6 +253,21 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
     for index, family in enumerate(FAMILIES):
         family_results[family] = summarize((family,))
     null_families = tuple(f for f in FAMILIES if f != "true_switch")
+    combined_nulls = summarize(null_families)
+    # Only known-null mechanisms support the false-discovery interpretation.
+    combined_nulls["false_discovery_rate_among_proposed_pooled"] = (
+        combined_nulls["verifier_acceptance_rate_among_proposed_pooled"]
+    )
+    combined_nulls["false_discovery_rate_among_proposed_95_ci"] = (
+        combined_nulls["seed_cluster_bootstrap_95_ci_verifier_acceptance_rate_among_proposed"]
+    )
+    combined_nulls["per_seed_false_discovery_rate_among_proposed"] = [
+        {
+            "seed": row["seed"],
+            "rate": row["verifier_acceptance_rate_among_proposed"],
+        }
+        for row in combined_nulls["per_seed"]
+    ]
     return {
         "seed_count": len(EXPECTED_SEEDS),
         "shard_count": len(rows),
@@ -261,7 +276,7 @@ def aggregate(paths: list[Path], bootstrap_replicates: int = 20000) -> dict:
         "bootstrap_replicates": bootstrap_replicates,
         "bootstrap_unit": "seed; tasks within seed remain clustered",
         "family_results": family_results,
-        "combined_nulls": summarize(null_families),
+        "combined_nulls": combined_nulls,
         "true_switch": family_results["true_switch"],
         "interpretation": (
             "These synthetic alternative-null mechanisms are separate stress "
