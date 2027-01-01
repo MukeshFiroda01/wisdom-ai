@@ -9,6 +9,10 @@ on:
     paths:
       - "research/nra_event/shack_synth_demo_spike.py"
       - ".github/workflows/nra-g2-shack-synth-smoke.yml"
+concurrency:
+  group: nra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
