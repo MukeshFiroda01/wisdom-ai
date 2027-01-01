@@ -267,3 +267,51 @@ After the source-level compatibility review, added an isolated adapter spike and
 - The only task is an adapter smoke test. It is not an unseen-task benchmark and cannot pass G2.
 
 The new workflow run `53107337878` was queued at the latest inspection; the general test run `53107337791` was pending/queued. No output artifact or successful execution is yet verified. If the pinned package or adapter fails, preserve the failure and diagnose it; do not silently change the upstream pin, grammar, task information, or timeout criteria.
+
+
+## 2027-01-01 continuation — source audit and G2 smoke correction
+
+### Current PR state (rechecked)
+PR #85, #100, #99, and #91 remain open, draft, mergeable, and unmerged. Latest observed heads:
+- G1 #85: `d5a3ae86aae18966340a80945cb863b3a541fdcb`
+- G2 #100: `2a67c3a0a79b5fa22a8f35b4fe356f37d770bf55`
+- G6 #99: `1097559dd077e062712eb2981c90000a2a46d47f`
+- G7 #91: `10ebf3777c50860c9b8e21d44adc902ed711982f`
+
+### CI recheck
+The inspected G1, G2, G6, and G7 workflow jobs remained queued, with no raw artifacts:
+- G1 alternative-null run `53106461028`: both regression-tests and workload-profile queued.
+- G2 PSB2 run `53106432590`: regression queued; rights-gated PSB2 data job absent.
+- G2 finite-demonstration smoke run `53107337878`: queued; no artifact.
+- G6 tuning run `53106522342`: regression queued; no tuning/confirmation artifact.
+- G7 package validation run `53106561087`: queued; no reproduction artifact.
+- General tests: G1 `53106461022`, G6 `53106522363`, G7 `53106561045` queued; G2 `53106432597` cancelled, and later G2 general test `53107337791` queued.
+No run is counted as a pass. No experiment output or gate promotion.
+
+### G1 code-level audit
+Reviewed the strict aggregator at current PR head:
+- Enforces exact 210-shard coverage (30 seeds × 7 families), protocol equality, duplicate rejection, task/p-value row consistency, and candidate count reconciliation.
+- Seed is the bootstrap unit; the ratio-of-totals bootstrap retains zero-test seeds.
+- Calibration diagnostics pool finite null p-values within seed clusters and report six predeclared thresholds, descriptive Wilson intervals, and seed-cluster bootstrap intervals.
+- The implementation explicitly labels calibration as diagnostic, not certification.
+- Methodological boundary remains: empirical CDF checks at six thresholds do not prove full super-uniformity; BY controls multiplicity only if individual p-values are valid. The actual p-value construction and candidate-selection process still need artifact-level scrutiny after the experiment executes.
+No change to G1 code or acceptance criteria in this continuation.
+
+### G2 smoke-test correction
+The first adapter spike used the target `abs` primitive in the grammar, making the smoke task too trivial as a synthesis demonstration. Corrected it to an increment task with grammar containing only integer addition and an explicit constant 1; the target primitive is no longer available to the synthesizer.
+
+- Corrected source commit: `2a67c3a0a79b5fa22a8f35b4fe356f37d770bf55`.
+- Task demonstrations: eight finite input/output pairs; held-out set: seven disjoint inputs.
+- Still no closed-form postcondition is supplied; held-out rows are only sent to the verifier after synthesis.
+- This is still a single-task compatibility smoke, not a G2 result.
+- Source inspection of pinned `shack/synth` confirms the `Spec` constructor's `precond` argument, sample-specific constraint representation, `Problem` function mapping, `LenCegis` default Z3 solver, and upstream verification semantics. The package pins Z3 5.4.1, Tyro 1.0.17, tinysexpr 1.7.1 and Python >=3.12.
+- The exact workflow run triggered by the corrected source was not returned by the commit-run lookup at inspection; prior smoke run `53107337878` was still queued. Do not infer execution from the source commit.
+
+The finite-example encoding gives the solver no target equation or hidden postcondition. The only task-specific grammar information is addition and the allowed constant 1, fixed before synthesis. A passing smoke would establish adapter compatibility only.
+
+### G6/G7 evidence boundary
+- G6's workflow remains conditional: the 30-seed confirmation only runs if the ten-seed tuning artifact selects an eligible configuration. The artifact hash binds the confirmatory run to exact tuning bytes. No tuning output exists yet.
+- G7 validator code and handoff documentation were reviewed. The validator's own output explicitly leaves independence unauthenticated; human verification of the external group's affiliation and execution evidence remains mandatory. No independent group has reproduced the result.
+
+### Status
+The bounded milestone scoreboard remains 3/7. No thresholds changed, no PR merged, and no strict gate pass claimed. Work requiring Actions execution or an unaffiliated external researcher cannot be completed by repository edits alone; the outstanding dependencies are explicitly left open rather than fabricated.
