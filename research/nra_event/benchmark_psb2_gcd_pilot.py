@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from research.nra_event.bounded_loop_synthesis import synthesize_single_loop_integer
-from research.nra_event.psb2_adapter import load_psb2_split
+from research.nra_event.psb2_adapter import load_psb2_split, psb2_source_url
 
 
 def _gcd_example(row: dict[str, Any]) -> tuple[int, int, int]:
@@ -129,7 +129,9 @@ def run(*, cache_dir: str | Path, seed: int = 20270101,
             "not_evaluated": "nine-operator NRA shared-library selector",
         },
         "source_files": {
+            "edge_jsonl_url": psb2_source_url("gcd", "edge"),
             "edge_jsonl_sha256": split.edge_sha256,
+            "random_jsonl_url": psb2_source_url("gcd", "random"),
             "random_jsonl_sha256": split.random_sha256,
         },
         "train_schema": stats(train),
