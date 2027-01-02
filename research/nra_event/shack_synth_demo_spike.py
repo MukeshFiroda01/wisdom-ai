@@ -13,18 +13,31 @@ import resource
 import time
 from pathlib import Path
 
-from z3 import Int, IntSort, IntVal
-from synth.oplib import I
-from synth.spec import Problem, Spec, synth_func_from_ops
-from synth.synth_n import LenCegis
-
 UPSTREAM_COMMIT = "556b529433d0f4b73c9cd5c05671528fa48458ed"
 TRAIN = ((-5, -4), (-3, -2), (-1, 0), (0, 1), (1, 2), (2, 3), (4, 5), (7, 8))
 HELDOUT = ((-100, -99), (-17, -16), (-6, -5), (3, 4), (8, 9), (31, 32), (256, 257))
 
 
+def _validate_disjoint_split(
+    train: tuple[tuple[int, int], ...],
+    heldout: tuple[tuple[int, int], ...],
+) -> None:
+    """Reject duplicate inputs and any training/held-out input overlap."""
+    train_inputs = [input_value for input_value, _ in train]
+    heldout_inputs = [input_value for input_value, _ in heldout]
+    if len(set(train_inputs)) != len(train_inputs):
+        raise ValueError("training demonstration inputs must be unique")
+    if len(set(heldout_inputs)) != len(heldout_inputs):
+        raise ValueError("held-out demonstration inputs must be unique")
+    overlap = set(train_inputs) & set(heldout_inputs)
+    if overlap:
+        raise ValueError(f"training and held-out inputs overlap: {sorted(overlap)}")
+
+
 def _constraints(rows: tuple[tuple[int, int], ...], x, y, name: str):
     """Encode each demonstration as its own sample-specific constraint."""
+    from synth.spec import Spec
+
     return [
         Spec(
             name=name,
@@ -38,6 +51,12 @@ def _constraints(rows: tuple[tuple[int, int], ...], x, y, name: str):
 
 
 def run() -> dict:
+    _validate_disjoint_split(TRAIN, HELDOUT)
+    from z3 import Int, IntSort, IntVal
+    from synth.oplib import I
+    from synth.spec import Problem, synth_func_from_ops
+    from synth.synth_n import LenCegis
+
     x, y = Int("demo_x"), Int("demo_y")
     function_name = "demo_increment"
     constraints = _constraints(TRAIN, x, y, function_name)
