@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "research/nra_event/shack_synth_demo_spike.py"
+      - "tests/research/test_nra_event_shack_synth_demo_spike.py"
       - ".github/workflows/nra-g2-shack-synth-smoke.yml"
 concurrency:
   group: nra-${{ github.workflow }}-${{ github.ref }}
@@ -39,12 +40,13 @@ jobs:
       - name: Verify pinned upstream revision
         run: |
           python - <<'PY'
+          import os
           import subprocess
           from pathlib import Path
           import synth
           expected = "556b529433d0f4b73c9cd5c05671528fa48458ed"
           source = Path(synth.__file__).resolve()
-          root = Path("$RUNNER_TEMP/shack-synth").resolve()
+          root = (Path(os.environ["RUNNER_TEMP"]) / "shack-synth").resolve()
           actual = subprocess.check_output(
               ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
           ).strip()
