@@ -88,11 +88,19 @@ def _download(url: str, destination: Path, timeout: float = 60.0) -> None:
         raise
 
 
+def psb2_source_url(problem: str, kind: str) -> str:
+    """Return the pinned public source URL for one PSB2 JSONL file."""
+    if problem not in PSB2_PROBLEMS:
+        raise ValueError(f"unknown PSB2 problem: {problem!r}")
+    if kind not in {"edge", "random"}:
+        raise ValueError("PSB2 source kind must be 'edge' or 'random'")
+    return f"{_BASE_URL}/{problem}/{problem}-{kind}.json"
+
+
 def _ensure_dataset(cache_dir: Path, problem: str, kind: str) -> Path:
     path = cache_dir / "datasets" / problem / f"{problem}-{kind}.json"
     if not path.is_file() or path.stat().st_size == 0:
-        url = f"{_BASE_URL}/{problem}/{problem}-{kind}.json"
-        _download(url, path)
+        _download(psb2_source_url(problem, kind), path)
     return path
 
 
