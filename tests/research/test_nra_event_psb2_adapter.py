@@ -13,6 +13,7 @@ from research.nra_event.psb2_adapter import (
     _read_jsonl,
     _reservoir_sample,
     load_psb2_split,
+    psb2_source_url,
 )
 import random
 
@@ -260,3 +261,22 @@ def test_psb2_dataset_license_is_pinned_to_the_zenodo_record():
     assert adapter.PSB2_DATASET_VERSION == "1.0.1"
     assert adapter.PSB2_DATASET_LICENSE == "MIT"
     assert adapter.PSB2_DATASET_LICENSE_SOURCE == "https://zenodo.org/records/5084812"
+
+
+
+@pytest.mark.parametrize(
+    ("problem", "kind", "expected"),
+    [
+        ("gcd", "edge", "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets/gcd/gcd-edge.json"),
+        ("gcd", "random", "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets/gcd/gcd-random.json"),
+    ],
+)
+def test_psb2_source_url_is_explicit_and_versioned_by_problem_file(problem, kind, expected):
+    assert psb2_source_url(problem, kind) == expected
+
+
+def test_psb2_source_url_rejects_unknown_problem_or_kind():
+    with pytest.raises(ValueError, match="unknown PSB2 problem"):
+        psb2_source_url("not-a-psb2-task", "edge")
+    with pytest.raises(ValueError, match="source kind"):
+        psb2_source_url("gcd", "test")
