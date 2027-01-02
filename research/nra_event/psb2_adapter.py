@@ -27,12 +27,14 @@ PSB2_PROBLEMS = (
     "solve-boolean", "spin-words", "square-digits", "substitution-cipher",
     "twitter", "vector-distance",
 )
-# Dataset-level license declared on the Zenodo record. This is distinct from
-# the EPL-2.0 license of the optional psb2-python sampling library.
+# The public Zenodo record for dataset version 1.0.1 explicitly displays
+# "MIT License" under Rights -> License. This dataset license is separate from
+# the EPL-2.0 license of the optional psb2-python helper, which is not imported.
 PSB2_DATASET_VERSION = "1.0.1"
 PSB2_DATASET_LICENSE = "MIT"
 PSB2_DATASET_DOI = "10.5281/zenodo.5084812"
 PSB2_DATASET_RECORD_URL = "https://zenodo.org/records/5084812"
+PSB2_DATASET_LICENSE_SOURCE = PSB2_DATASET_RECORD_URL
 _BASE_URL = "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets"
 
 
@@ -86,11 +88,19 @@ def _download(url: str, destination: Path, timeout: float = 60.0) -> None:
         raise
 
 
+def psb2_source_url(problem: str, kind: str) -> str:
+    """Return the pinned public source URL for one PSB2 JSONL file."""
+    if problem not in PSB2_PROBLEMS:
+        raise ValueError(f"unknown PSB2 problem: {problem!r}")
+    if kind not in {"edge", "random"}:
+        raise ValueError("PSB2 source kind must be 'edge' or 'random'")
+    return f"{_BASE_URL}/{problem}/{problem}-{kind}.json"
+
+
 def _ensure_dataset(cache_dir: Path, problem: str, kind: str) -> Path:
     path = cache_dir / "datasets" / problem / f"{problem}-{kind}.json"
     if not path.is_file() or path.stat().st_size == 0:
-        url = f"{_BASE_URL}/{problem}/{problem}-{kind}.json"
-        _download(url, path)
+        _download(psb2_source_url(problem, kind), path)
     return path
 
 
@@ -177,6 +187,7 @@ def load_psb2_split(
     n_train: int = 200,
     n_test: int = 2000,
     seed: int = 0,
+    allow_unverified_dataset: bool = False,
 ) -> PSB2Split:
     """Load one PSB2 task with edge cases in train and disjoint random samples.
 
@@ -187,10 +198,20 @@ def load_psb2_split(
     using one local RNG. The random pool is streamed once; memory use is
     O(n_train+n_test), not O(dataset size).
 
-    The Zenodo dataset record declares MIT for version 1.0.1. The optional
-    psb2-python sampling library has a separate EPL-2.0 license; this adapter
-    does not import that library.
+    The public Zenodo record for dataset version 1.0.1 explicitly lists
+    MIT under Rights -> License. The optional psb2-python sampling library has
+    a separate EPL-2.0 code license; this adapter does not import that library.
+    Raw data-file hashes are recorded to identify the downloaded snapshot.
+    The explicit allow_unverified_dataset override exists only for local
+    synthetic adapter tests; research runs must leave it false.
     """
+    if not isinstance(allow_unverified_dataset, bool):
+        raise TypeError("allow_unverified_dataset must be a boolean")
+    if PSB2_DATASET_LICENSE == "UNVERIFIED" and not allow_unverified_dataset:
+        raise PermissionError(
+            "PSB2 dataset reuse is blocked because its dataset license is unverified; "
+            "confirm the dataset rights and update the recorded license before use"
+        )
     if problem not in PSB2_PROBLEMS:
         raise ValueError(f"unknown PSB2 problem: {problem!r}")
     if type(n_train) is not int or type(n_test) is not int or type(seed) is not int:

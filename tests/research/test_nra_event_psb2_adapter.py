@@ -13,6 +13,7 @@ from research.nra_event.psb2_adapter import (
     _read_jsonl,
     _reservoir_sample,
     load_psb2_split,
+    psb2_source_url,
 )
 import random
 
@@ -46,8 +47,8 @@ def test_psb2_split_keeps_edge_cases_and_disjoins_random_samples(tmp_path: Path)
         return edge_path if kind == "edge" else random_path
 
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
-        first = load_psb2_split("fizz-buzz", tmp_path, n_train=10, n_test=20, seed=7)
-        second = load_psb2_split("fizz-buzz", tmp_path, n_train=10, n_test=20, seed=7)
+        first = load_psb2_split("fizz-buzz", tmp_path, n_train=10, n_test=20, seed=7, allow_unverified_dataset=True)
+        second = load_psb2_split("fizz-buzz", tmp_path, n_train=10, n_test=20, seed=7, allow_unverified_dataset=True)
 
     train_ids = {row["id"] for row in first.train}
     test_ids = {row["id"] for row in first.test}
@@ -75,7 +76,7 @@ def test_psb2_split_rejects_too_small_random_pool(tmp_path: Path) -> None:
 
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
         with pytest.raises(ValueError, match="disjoint split"):
-            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=2, seed=0)
+            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=2, seed=0, allow_unverified_dataset=True)
 
 
 def test_jsonl_reader_reports_corrupt_line(tmp_path: Path) -> None:
@@ -99,7 +100,7 @@ def test_jsonl_reader_reports_corrupt_line(tmp_path: Path) -> None:
 )
 def test_psb2_split_rejects_non_integer_counts_and_seed(tmp_path: Path, kwargs: dict) -> None:
     with pytest.raises(TypeError, match="must be integers"):
-        load_psb2_split("gcd", tmp_path, **kwargs)
+        load_psb2_split("gcd", tmp_path, **kwargs, allow_unverified_dataset=True)
 
 
 @pytest.mark.parametrize("size", [-1, 1.5, True])
@@ -124,7 +125,7 @@ def test_psb2_split_excludes_random_rows_that_duplicate_edge_training(tmp_path: 
         return edge_path if kind == "edge" else random_path
 
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
-        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=3, seed=13)
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=3, seed=13, allow_unverified_dataset=True)
 
     train_keys = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in split.train}
     test_keys = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in split.test}
@@ -146,7 +147,7 @@ def test_psb2_split_deduplicates_repeated_random_rows_before_partition(tmp_path:
         return edge_path if kind == "edge" else random_path
 
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
-        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=2, seed=23)
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=2, seed=23, allow_unverified_dataset=True)
 
     train_keys = {
         json.dumps(row, sort_keys=True, separators=(",", ":"))
@@ -178,7 +179,7 @@ def test_psb2_split_excludes_edge_rows_from_random_test_when_all_edges_fit(tmp_p
         return edge_path if kind == "edge" else random_path
 
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
-        split = load_psb2_split("gcd", tmp_path, n_train=3, n_test=2, seed=0)
+        split = load_psb2_split("gcd", tmp_path, n_train=3, n_test=2, seed=0, allow_unverified_dataset=True)
 
     edge_keys = {
         json.dumps(row, sort_keys=True, separators=(",", ":"))
@@ -209,7 +210,7 @@ def test_psb2_split_rejects_training_budget_smaller_than_edge_set(tmp_path: Path
 
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
         with pytest.raises(ValueError, match="include every edge case"):
-            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=5, seed=7)
+            load_psb2_split("fizz-buzz", tmp_path, n_train=2, n_test=5, seed=7, allow_unverified_dataset=True)
 
 
 
@@ -233,7 +234,7 @@ def test_psb2_split_uses_temporary_disk_backed_dedup_index(tmp_path: Path, monke
 
     monkeypatch.setattr(adapter.sqlite3, "connect", tracking_connect)
     with patch("research.nra_event.psb2_adapter._ensure_dataset", side_effect=ensure):
-        split = load_psb2_split("fizz-buzz", tmp_path, n_train=3, n_test=4, seed=31)
+        split = load_psb2_split("fizz-buzz", tmp_path, n_train=3, n_test=4, seed=31, allow_unverified_dataset=True)
 
     assert len(split.train) == 3
     assert len(split.test) == 4
@@ -241,3 +242,41 @@ def test_psb2_split_uses_temporary_disk_backed_dedup_index(tmp_path: Path, monke
     assert databases[0] != ":memory:"
     assert str(tmp_path) in databases[0]
     assert not Path(databases[0]).exists()
+
+
+def test_psb2_split_blocks_unverified_dataset_rights_before_download(tmp_path: Path, monkeypatch) -> None:
+    import research.nra_event.psb2_adapter as adapter
+
+    calls = []
+    monkeypatch.setattr(adapter, "PSB2_DATASET_LICENSE", "UNVERIFIED")
+    monkeypatch.setattr(adapter, "_ensure_dataset", lambda *args: calls.append(args))
+    with pytest.raises(PermissionError, match="license is unverified"):
+        adapter.load_psb2_split("gcd", tmp_path, n_train=2, n_test=2, seed=0)
+    assert calls == []
+
+
+def test_psb2_dataset_license_is_pinned_to_the_zenodo_record():
+    from research.nra_event import psb2_adapter as adapter
+
+    assert adapter.PSB2_DATASET_VERSION == "1.0.1"
+    assert adapter.PSB2_DATASET_LICENSE == "MIT"
+    assert adapter.PSB2_DATASET_LICENSE_SOURCE == "https://zenodo.org/records/5084812"
+
+
+
+@pytest.mark.parametrize(
+    ("problem", "kind", "expected"),
+    [
+        ("gcd", "edge", "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets/gcd/gcd-edge.json"),
+        ("gcd", "random", "https://psb2-datasets.s3.amazonaws.com/PSB2/datasets/gcd/gcd-random.json"),
+    ],
+)
+def test_psb2_source_url_is_explicit_and_versioned_by_problem_file(problem, kind, expected):
+    assert psb2_source_url(problem, kind) == expected
+
+
+def test_psb2_source_url_rejects_unknown_problem_or_kind():
+    with pytest.raises(ValueError, match="unknown PSB2 problem"):
+        psb2_source_url("not-a-psb2-task", "edge")
+    with pytest.raises(ValueError, match="source kind"):
+        psb2_source_url("gcd", "test")
