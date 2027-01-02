@@ -2270,3 +2270,8 @@ PR #39 artifact 18423439339:
 - G7: open — no independent external reproduction.
 
 No frozen threshold, acceptance rule, comparator budget, or task denominator was changed. All new results are limited to the exact scopes stated above.
+
+
+### 2027-01-02 follow-up — PR #100 provenance regression and latest queue
+
+After the preceding monitor addendum, PR #100 received commit a19cea8dcc67ca6691ce86d58ea70d467d454d2d, adding explicit regression assertions that the PSB2 pilot JSON contains the exact edge and random source URLs. PR #100 remains open and unmerged. Its latest-head push runs 53310069319 (tests) and 53310069330 (PSB2 GCD pilot) were queued; pull-request runs 53310075309 (research tests), 53310075352 (tests), 53310075359 (shack/synth smoke), and 53310075289 (PSB2 workflow) were queued/pending. The PSB2 data job remains guarded to push events, so the pull-request run is not counted as a dataset benchmark. No new raw artifact or scientific result is available yet. The workflow fix and split/provenance tests remain unverified until the push/PR jobs complete.
