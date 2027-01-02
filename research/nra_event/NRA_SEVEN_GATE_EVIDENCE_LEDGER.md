@@ -2147,3 +2147,126 @@ The horizon-8/12/16 strict-disjoint results show state-merging underperforming E
 After the ledger append, PR #39 head advanced to `b0f733678aa42fdb0cfad5e4d5edfd8d59e74094`; push test run `53146961002` is queued, and pull-request runs `53146966489` (tests) and `53146966545` (research tests) are pending/queued. No CI conclusion is available yet for this ledger commit.
 
 PR #98 remains at `c5a64fd4f2a1c8286b41368b0a137a2c78bbca7a`; push test run `53146261449` is pending and no new pull-request run is visible. PR #100 remains at `4067b9f63143c035f31e962edc3734b90a575f49`; its pull-request runs `53146537944` (PSB2 GCD pilot), `53146538041` (finite-demonstration smoke), `53146538076` (tests), and `53146537951` (research tests) are queued. The PR-event PSB2 workflow has a push-only data job, so the queued pull-request run is not a completed PSB2 benchmark. The only observed push run for the head is general tests `53146531623`; no push-triggered PSB2 data run or artifact has appeared. The available GitHub action surface does not expose workflow dispatch, so do not claim that the pilot was run.
+
+
+## 2027-01-02 evening monitor — current-head CI, raw artifacts, and gate re-evaluation
+
+### PR state and CI recheck
+
+The requested PRs remain open, draft, and unmerged. No merge or close action was performed.
+
+| PR | Observed head | pull_request runs | push runs |
+|---|---|---|---|
+| #39 | 85ad8d6b3f201cba320ef4f5763a653c637c65b6 | 53147024234 research tests and 53147024235 tests: success | 53147016662 tests: success |
+| #54 | 9f272b7cb3118590e6a8279ff2b2ad1a0f2acfc8 | 51359023645, 51359023606: success | 51358974315: success |
+| #55 | 2914f66201a98a95bb116fe703c77cc86f0466f2 | 51886360386, 51886360408: success | 51886357266: success |
+| #56 | 3b8b0316380950e8a8e757d90b16e82b2c5aaa58 | 51703989276, 51703989271, 51703989228: success | 51703983992: success |
+| #57 | 2a5d3c9a88dd0a212109028c19309801aa47afb2 | 52130538068, 52130537980: success | 52130530671: success |
+| #58 | fd42d5af138f097a12922b686352dab31b0ae0a7 | 51712043775, 51712043783: success | 51712039176: success |
+| #59 | 3950296613f16d81aafc68d26116db5e34494ec2 | 51369595819, 51369595445, 51369595468: success | 51369582737: success |
+| #64 | 2a616ec6df6b139dc20e779a94eb5e5b340d0bdf | 52472117178, 52472117101: success | 52472111535: success |
+
+Additional active gate branches were also rechecked. PR #65 G4 runs 53098160651 and 53098160711 completed successfully; PR #66 G5 confirmatory run 53098163690 completed successfully. PR #85's alternative-null, heavy-tail and exact-recovery matrix jobs were skipped after regression setup; PR #86's hierarchical confirmatory job failed safely because no tuning configuration had complete retention intervals; PR #91's package validator passed but produced no independent reproduction artifact; PR #93's finite-domain alias audit and PR #97's unseen-motif audit completed successfully; PR #99's selective-denoising tuning and confirmatory jobs completed successfully. PR #98 had only a successful push test run 53146261449 and no current-head pull-request experiment run.
+
+### G1 — new calibration diagnostics remain insufficient
+
+PR #85 contextual alpha artifact 18413838343:
+- ZIP SHA-256: 3cbc5f9ebe8490c2551f19a4561902a24ff9a76ad052b19f68a4c2db82ce7df4.
+- Raw JSON SHA-256: 3075d0fe04ec867554ce48112ea8decb830270b943a95edd2a35c79b0add8717.
+- 30 seeds, 20 tasks/family/seed, 600 tasks per family, training size 350, independent validation size 1,000.
+- At alpha 0.001, the variance-only null accepted 1/506 proposals (0.1976%); its Wilson 95% interval is [0.0349%, 1.1108%], whose upper bound still exceeds the frozen 1% ceiling. At alpha 0.005, 4/506 were accepted (0.7905%; Wilson [0.3078%, 2.0147%]); at alpha 0.01, 7/506 (1.3834%; Wilson [0.6717%, 2.8278%]).
+- True-switch recovery at alpha 0.001 was 527/544 proposed candidates (96.875%), but only 527/600 requested tasks (87.83%); abstentions remain failures for requested-task recovery.
+
+PR #85 contextual Welch artifact 18412915709:
+- ZIP SHA-256: deb51fab7fec26b9d1638ae3fb79395308ae62c94a0008b0b493d6546caf638c.
+- Raw JSON SHA-256: cfccb2bd0511ad2b9ed24382dcf8fc79212c8775bb924cb93ee470c4ac30e52e.
+- The variance-only family still had 36/535 accepted proposals (6.73%; Wilson 95% [4.90%, 9.18%]); true-switch Welch acceptance was 537/539 proposed. The Welch filter therefore does not establish the false-discovery requirement.
+
+The same PR's alternative-null run 53109865774 had successful regression setup but skipped workload profile, all null shards, and aggregation. Heavy-tail run 53109865806 and exact-recovery run 53109865777 also skipped their scientific shards. These are not completed calibration results. G1 remains failed; the full 10,000-task-per-family requirement is unmet.
+
+### G2 — unseen motif-family audit remains below threshold; PSB2 adapter work is still a pilot
+
+PR #97 artifact 18351783350:
+- ZIP SHA-256: 59bda1acf317103e9b551d68a7731f5c3cc68b20b6fccfe23537439f3003751e.
+- phrase-support JSON SHA-256: 137b8fbfbf469a72a460b732d7afb84ae1349d22bdf62b4aabffd73fb8563e77.
+- global-compression JSON SHA-256: c91bfba27af8c9b251933260d015850b058cd0ce96bb57776fcd235da01d3802.
+- unseen-motif-family JSON SHA-256: 817eac0acdc0f9caee42ea34b291d4230ea190bd6caf5ccdd6083ca1c423236b.
+
+The strict motif holdout contains 234 unique held-out programs (26 held-out operator-pair motifs), 30 independent seeds, and 7,020 task-seed units; training and held-out motif sets and finite behavioral-class signatures are disjoint. On this bounded nine-operator DSL, conventional BFS achieved 96.7806% exactness (seed-cluster 95% CI [96.4387%, 97.1225%]); the shared-library method achieved 91.8234% [91.4245%, 92.2222%], paired delta -4.9573 percentage points [−5.3561, −4.5726]. The training-only hybrid fallback reached 96.6809% [96.3248%, 97.0513%], but its paired delta versus BFS was −0.0997 pp [−0.2137, 0.0142]; this is essentially the conventional fallback, not evidence of a library advantage. The learned-library-only method is below the frozen 95% threshold. G2 remains failed.
+
+PR #100's PSB2 v1.0.1 dataset rights are recorded as MIT from the official Zenodo Rights/License section; the optional psb2-python helper remains EPL-2.0 and is not imported. The PSB2 GCD workflow run 53146537944 was skipped on pull_request because the data job is push-only; no PSB2 scientific artifact was produced. The pinned shack/synth smoke run 53146538041 failed before execution because setuptools rejected the upstream flat layout (multiple top-level packages eval, bench, synth, resources); no smoke artifact was produced.
+
+Evidence-backed fixes were made on the existing PR #100 branch:
+- 0bca38e597d463cebdfc9cabad99c3d2505cc7cb: replace the failing upstream wheel build with exact pinned dependency installation and a checkout of the exact upstream source commit; add the regression test path.
+- 9b9c8f7317b3eacad5c369e63bca9646aad5310e: defer upstream imports until the smoke runs and validate demonstration split disjointness.
+- c2cbbace2c62d82acd36b975208b36d93550119d: add explicit PSB2 source-URL validation.
+- 9420e05027f21b1b9c6df323d195eda9b051f731: include the exact edge/random source URLs alongside their SHA-256 values in the PSB2 pilot artifact.
+- 2fefb7fc39615286d63d4235f0a59540bfbd72a0: test PSB2 source URLs and reject invalid source names.
+- 4f58e3c4cf37b63b3ef4e0851ead991dc720a94d: add unique/disjoint finite-demonstration regression tests.
+- da118984a8e988cdaec6dbd8da849cd7b43f40b9: correct the upstream source-path verification and include the split test in pull_request path filters.
+
+PR #100 remains open and unmerged at head da118984a8e988cdaec6dbd8da849cd7b43f40b9. Latest-head push runs 53309849841 (shack/synth smoke) and 53309849844 (tests), and pull-request runs 53309854984 (research tests), 53309855025 (PSB2 pilot workflow), 53309854968 (shack/synth smoke), and 53309855001 (tests), were queued/pending at the latest poll. Earlier PSB2 push run 53309724924 was also queued with regression pending. No new PSB2 or shack/synth result is claimed until those runs complete and their raw artifacts are checked.
+
+### G3 — finite-domain alias audit reinforces the qualification boundary
+
+PR #93 artifact 18279735596:
+- ZIP SHA-256: 2876f9471456eb3a1b5371d18f70dcf1ad51a3c00a1f7f96df84e29847e75013.
+- Raw JSON SHA-256: 908b44b1f3bc83cd0fed9caa8b44b5ffa5a81f6ab8ae3f22f743e21b509d372b.
+- Exhaustive enumeration examined 66,430 programs of depth up to 5 over the nine supplied operators, evaluated on all 156 input tuples of length 0–3 over {-2,-1,0,1,2}. It found 1,798 distinct finite signatures, 1,691 nontrivial equivalence classes, and a largest class of 11,140 programs (the empty-output class).
+- The artifact explicitly limits equivalence to this finite input domain. It is not global semantic equivalence over arbitrary integer sequences. G3 remains passed only within the bounded nine-operator DSL qualification.
+
+### G4 — three-domain shared-estimator evidence verified
+
+PR #65 shared-core artifact 18413514378:
+- ZIP SHA-256: 642e80e3af66549d3a55ce2a87784bccb0dfaffde52706aff7802c4b9c062067.
+- Raw JSON SHA-256 values: dispatch e1efe7a49b89c3e70c45db4939d677beab39344141d6df243b5679bd76c02173; static fcdb40b92c3e307922846d0bcbe7c1756b6d9c66fe03a2a42a98af2886eef98f; temporal 40c90cf928a86a87b53a121482d2fadc4b50bedc6f218ce47a45e3f98521c642.
+- All three use the same OLS-with-intercept estimator; the three adapter/estimator blob identities are recorded in the prior G4 ledger entry. Each domain uses 30 independent seeds. The dispatch artifact reports mean held-out regret reductions of 90.56%, 98.53%, and 99.45% at intervention sizes 250, 1,000, and 4,000, with positive seed-bootstrap 95% lower bounds. Static and temporal synthetic audits also show positive matched-condition RMSE reductions.
+- Separate dynamical-intervention artifact 18414274971: ZIP SHA-256 11110a67ee34dcbe8bf4569f4b652922ed76ce6bc10c9bebdd281af5d79ea112; JSON SHA-256 d396255d09740b554113fdae7394bf6bd5264dc7c9bdef88d5801895e3845e0e.
+- This supports the bounded three-domain synthetic shared-estimator milestone, not real-world domain transfer or proof of general primitive invention. G4 remains qualified to that scope.
+
+### G5 — new 30-seed bounded prefix-cache confirmation meets its local numerical floor
+
+PR #66 confirmatory artifact 18416335369:
+- ZIP SHA-256: 97f82b8aaa27e5150cd1e83c1e8e44caae296a108510bfbc5de2e1c0a162f8f0.
+- Raw JSON SHA-256: f2304440f01362e7e8e4b47680820fd554578aa42253d0407f1eb677878d453e.
+- Thirty independent seeds, depths 2–5, seven alternating randomized timing repeats, with cache construction and version-space enumeration inside the timed call. Equal-weight depth-mix mean wall-time saving was 30.8395%, seed-bootstrap 95% CI [30.3582%, 31.2921%]. Depth-specific savings were 10.42% [9.24%, 11.56%], 25.01% [24.15%, 25.83%], 38.70% [38.04%, 39.37%], and 49.23% [48.71%, 49.74%].
+- Candidate/counter outputs were exactly equivalent in every row. Peak tracemalloc allocations increased at all depths; RSS and energy were not measured.
+- This meets the numerical floor for the bounded prefix-state enumeration subroutine only. Upstream primitive discovery, external oracle/network, process startup, environment setup, library learning/maintenance, and full NRA lifecycle remain excluded. Do not replace the earlier negative active-query benchmark with this narrower result. G5 is qualified to the bounded subroutine; full-pipeline efficiency remains unproven.
+
+### G6 — selective denoising improves clean advantage but fails frozen retention
+
+PR #99 tuning artifact 18424684049:
+- ZIP SHA-256: 76230b2f0198b7f55367b736bf9ad0393dcbcea6ea05773d905920753bdd2aeb.
+- Raw JSON SHA-256: 76989619b276bd62cbf4284dee2f72d635b959fb82132251d6b51c93f4fb0693.
+- The predeclared selector chose hierarchical_selective with context length 1 and prior strength 4.0; its minimum bit-budget-matched retention lower bound was −0.8, not an eligible positive candidate.
+
+PR #99 disjoint confirmatory artifact 18435961748:
+- ZIP SHA-256: 4c825d2ec1bfe53eabb0553520296db3c214ed662a91e507a36588ce8f3362ac.
+- Raw JSON SHA-256: 046eee4187e3cc121d065aa4d3be1193315514821f71d5abaa610044713caecf.
+- Thirty disjoint confirmatory seeds, 16 composed tasks/seed. Mean clean advantage was 0.2833 with 29/30 positive seeds. At 1% noise, primary retention was −0.1912 with 95% CI [−0.3729, −0.0473]; at 5% and 10%, retention was 0.0 [0.0, 0.0]. The bit-budget-matched direct-final-only comparator also failed: 1% retention −0.5032 [−0.7328, −0.3279], 5% −0.00637 [−0.02158, 0.0], 10% 0.0 [0.0, 0.0]. All threshold flags are false.
+- The primary direct comparator receives twice the component learner's aggregate supervised output-bit budget; the matched-budget control is reported separately and also fails. Selective-denoiser correction coverage was zero in the inspected per-seed diagnostics. G6 remains failed.
+
+PR #86's hierarchical confirmatory job 163567561973 failed safely with: “no configuration has complete retention confidence intervals; do not run confirmatory selection”. No eligible confirmation was produced; do not treat this as a CI-only defect or choose a candidate manually.
+
+### G7 — package validation is not independent reproduction
+
+PR #91 current-head package validation run 53160709068 and tests passed, but the validator produced no external reproduction artifact. No unaffiliated group has submitted an independently executed result. G7 remains open.
+
+### G2 bounded-loop GCD diagnostic reverified on the latest PR #39 head
+
+PR #39 artifact 18423439339:
+- ZIP SHA-256: bc8638a6130b68072d08efa5520a7f0383128584f1250c9bf7fe910c49883436.
+- Raw JSON SHA-256: 7e4e191ed5f1d2b8ed81fa23b1e1725249e926e1b6322324989a69bfb72bd150.
+- Five seeds, 200 training examples/cohort/seed, 2,000 positive held-out examples/seed and 1,012 signed-zero boundary examples/seed. Positive-only training produced 10,000/10,000 positive held-out correct but only 2,561/5,060 signed-zero boundary cases correct (50.61%). Signed-zero-inclusive training achieved 5,060/5,060 boundary correct. This remains one synthetic bounded-loop GCD task, not PSB2 and not 200 unseen task families.
+
+### Overall gate decision
+
+- G1: failed — null false-accept uncertainty still crosses 1%, requested-task recovery remains below 99%, and full calibration shards did not run.
+- G2: failed — unseen motif shared-library exactness is 91.82%; the conventional fallback does not demonstrate a library advantage; PSB2 and shack/synth pilots remain incomplete.
+- G3: passed only within the bounded nine-operator DSL; finite-domain signatures do not establish global equivalence.
+- G4: passed only as the bounded three-domain synthetic shared-estimator milestone.
+- G5: passed only for the bounded prefix-state enumeration subroutine; full lifecycle efficiency is not established.
+- G6: failed — the latest selective denoiser has a positive clean advantage but negative/zero stress retention, below the frozen 80% lower-bound criterion.
+- G7: open — no independent external reproduction.
+
+No frozen threshold, acceptance rule, comparator budget, or task denominator was changed. All new results are limited to the exact scopes stated above.
